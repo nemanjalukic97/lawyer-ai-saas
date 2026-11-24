@@ -320,6 +320,7 @@ export type Database = {
           created_at: string | null
           deleted_at: string | null
           deleted_by: string | null
+          document: Json | null
           id: string
           jurisdiction: Database["public"]["Enums"]["jurisdiction"]
           law_firm_id: string | null
@@ -341,6 +342,7 @@ export type Database = {
           created_at?: string | null
           deleted_at?: string | null
           deleted_by?: string | null
+          document?: Json | null
           id?: string
           jurisdiction: Database["public"]["Enums"]["jurisdiction"]
           law_firm_id?: string | null
@@ -362,6 +364,7 @@ export type Database = {
           created_at?: string | null
           deleted_at?: string | null
           deleted_by?: string | null
+          document?: Json | null
           id?: string
           jurisdiction?: Database["public"]["Enums"]["jurisdiction"]
           law_firm_id?: string | null

@@ -18,6 +18,11 @@ import { retrievePredictionLegalContext } from "@/lib/predictionRag"
 import { NextRequest } from "next/server"
 
 import { callAI, OpenAIConfigError, OpenAICallError } from "@/lib/openai"
+import {
+  buildContractRagSystemPrompt,
+  generateContractDocument,
+  type ContractGenerationResult,
+} from "@/lib/contractGeneration"
 import { supabaseAdmin } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
 import type { TablesInsert } from "@/lib/supabase/types"
@@ -75,6 +80,42 @@ interface AiRequestBody {
   outputLanguage?: string
   /** Document generation only. Embedded and keyword-searched in place of userPrompt. */
   retrievalQuery?: string
+  /**
+   * "contract_document": the reply is a typed contract (lib/contractDocument.ts).
+   * The model is asked for JSON, the reply is validated, and one retry is made
+   * with the specific failures before a 422 is returned.
+   */
+  responseFormat?: "contract_document"
+  contract?: {
+    requiredAmountKeys: string[]
+    forbidNet?: boolean
+    reflex?: "ekavian" | "ijekavian" | null
+    reflexAllow?: string[]
+    fixed: {
+      documentNumber: string | null
+      place: string
+      date: string
+      legalBasis: null
+    }
+  }
+}
+
+function readContractSpec(body: AiRequestBody): AiRequestBody["contract"] | null {
+  const c = body.contract
+  if (!c || typeof c !== "object") return null
+  if (!Array.isArray(c.requiredAmountKeys) || !c.requiredAmountKeys.every((k) => typeof k === "string")) return null
+  const f = c.fixed
+  if (!f || typeof f !== "object" || typeof f.place !== "string" || typeof f.date !== "string") return null
+  if (f.documentNumber !== null && typeof f.documentNumber !== "string") return null
+  return {
+    requiredAmountKeys: c.requiredAmountKeys,
+    forbidNet: c.forbidNet === true,
+    reflex: c.reflex === "ekavian" || c.reflex === "ijekavian" ? c.reflex : null,
+    reflexAllow: Array.isArray(c.reflexAllow)
+      ? c.reflexAllow.filter((w): w is string => typeof w === "string").slice(0, 500)
+      : [],
+    fixed: { documentNumber: f.documentNumber, place: f.place, date: f.date, legalBasis: null },
+  }
 }
 
 export async function POST(req: NextRequest) {
@@ -126,6 +167,12 @@ export async function POST(req: NextRequest) {
     !validFeatureTypes.includes(featureType as FeatureType)
   ) {
     return Response.json({ error: "Invalid request body" }, { status: 400 })
+  }
+
+  const contractMode = body.responseFormat === "contract_document"
+  const contractSpec = contractMode ? readContractSpec(body) : null
+  if (contractMode && !contractSpec) {
+    return Response.json({ error: "Invalid contract specification" }, { status: 400 })
   }
 
   try {
@@ -249,7 +296,15 @@ export async function POST(req: NextRequest) {
         if (hasStatutes || hasCases) {
           const answerMode = getAnswerMode(featureType, ragResult.confidence)
 
-          finalSystemPrompt = CASE_LAW_FEATURES.has(featureType)
+          // Contract mode: the knowledge base without the Q&A answer format,
+          // which would otherwise force "STEP 1 … SOURCES" into a contract.
+          finalSystemPrompt = contractMode
+            ? buildContractRagSystemPrompt(
+                systemPrompt,
+                hasStatutes ? ragResult.contextBlock : "(no provisions retrieved)",
+                ragJurisdiction,
+              )
+            : CASE_LAW_FEATURES.has(featureType)
             ? buildCombinedRagPrompt(
                 systemPrompt,
                 ragResult,
@@ -358,12 +413,53 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const { content, tokensUsed, costUsd } = await callAI({
-      systemPrompt: finalSystemPrompt,
-      userPrompt,
-    })
+    let content: string
+    let tokensUsed: number
+    let costUsd: number
+    let contractResult: ContractGenerationResult | null = null
 
-    const cleanedContent = content
+    if (contractMode && contractSpec) {
+      contractResult = await generateContractDocument({
+        call: (s, u) => callAI({ systemPrompt: s, userPrompt: u, maxTokens: 8000, jsonMode: true }),
+        systemPrompt: finalSystemPrompt,
+        userPrompt,
+        validation: {
+          requiredAmountKeys: contractSpec.requiredAmountKeys,
+          forbidNet: contractSpec.forbidNet,
+          reflex: contractSpec.reflex,
+          reflexAllow: contractSpec.reflexAllow,
+        },
+        fixed: contractSpec.fixed,
+        log: (a) => {
+          if (!a.ok) {
+            // Logged in production too: we want to learn which checks trip.
+            console.warn(
+              `[contract] ${featureType} attempt ${a.attempt} failed validation:`,
+              JSON.stringify(a.errors),
+            )
+          }
+        },
+      })
+      content = "document" in contractResult ? JSON.stringify(contractResult.document) : ""
+      tokensUsed = contractResult.tokensUsed
+      costUsd = contractResult.costUsd
+      ragQueryLogMetadata = {
+        ...(ragQueryLogMetadata ?? {}),
+        contract_validation: contractResult.attempts,
+      }
+    } else {
+      const reply = await callAI({
+        systemPrompt: finalSystemPrompt,
+        userPrompt,
+      })
+      content = reply.content
+      tokensUsed = reply.tokensUsed
+      costUsd = reply.costUsd
+    }
+
+    const cleanedContent = contractMode
+      ? content
+      : content
       // Remove redundant defined-term repetition like: Sporazum ("Sporazum") / Sporazum (“Sporazum”)
       .replace(
         /\b(\p{L}{2,})\s*\(\s*(["“”'])\1\2\s*\)/gu,
@@ -379,7 +475,7 @@ export async function POST(req: NextRequest) {
       .replace(/\*(.*?)\*/gs, "$1")
       .replace(/(^|\n)#{1,6}\s+/g, "$1")
 
-    if (ragMetadata.chunksRetrieved > 0) {
+    if (ragMetadata.chunksRetrieved > 0 && content) {
       const chunksForValidation: LegalChunk[] = ragMetadata.sources.map((s) => ({
         id: "",
         jurisdiction: body.jurisdiction ?? "",
@@ -470,9 +566,21 @@ export async function POST(req: NextRequest) {
       )
     }
 
+    if (contractResult && !contractResult.ok) {
+      return Response.json(
+        {
+          error: "contract_validation_failed",
+          details: "errors" in contractResult ? contractResult.errors : [],
+          rag: ragMetadata,
+        },
+        { status: 422 },
+      )
+    }
+
     return Response.json(
       {
         content: cleanedContent,
+        ...(contractResult && "document" in contractResult ? { document: contractResult.document } : {}),
         tokensUsed,
         costUsd,
         rag: ragMetadata,

@@ -76,3 +76,6 @@ scripts/outreach/*.docx
 scripts/outreach/slovenija_odvetniki.json
 scripts/outreach/__pycache__/
 scripts/outreach/Desktop/
+
+# contract generation smoke output (scripts/contract-render-smoke.ts)
+/.contract-smoke/

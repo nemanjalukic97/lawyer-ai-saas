@@ -1,6 +1,6 @@
 "use client"
 
-import { FormEvent, useEffect, useMemo, useState } from "react"
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 
 import { Card } from "@/components/ui/card"
@@ -17,9 +17,28 @@ import {
 import { FileText, Loader2 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import type { TablesInsert } from "@/lib/supabase/types"
-import { saveAs } from "file-saver"
-import { Document as DocxDocument, Packer, Paragraph } from "docx"
 import { useLanguage } from "@/components/LanguageProvider"
+import { ContractDocumentView } from "@/components/ContractDocumentView"
+import {
+  ContractCommonFields,
+  EMPTY_CONTRACT_COMMON,
+  type ContractCommonValues,
+} from "@/components/ContractCommonFields"
+import type { StoredContractDocument } from "@/lib/contractDocument"
+import {
+  DEFAULT_CURRENCY_BY_JURISDICTION,
+  prepareContractRequest,
+  readStoredContract,
+  renderAmounts,
+  toStoredContract,
+  type ContractAmountInput,
+} from "@/lib/contractGeneration"
+import { ContractValidationError, requestContractDocument } from "@/lib/contractClient"
+import { downloadContractDocx, printContractPdf } from "@/lib/contractDownload"
+import {
+  renderContractHtmlFragment,
+  renderContractPlainText,
+} from "@/lib/contractRender"
 import { LawCaseLawRagTabs } from "@/components/LawCaseLawRagTabs"
 import { OutdatedCaseLawWarningBanner } from "@/components/OutdatedCaseLawWarningBanner"
 import { buildCaseLawAppendixSection } from "@/lib/formatCaseLawAppendix"
@@ -58,6 +77,7 @@ type DocumentDetail = {
   jurisdiction: Jurisdiction
   status: string
   content: string
+  stored: StoredContractDocument | null
   created_at: string
 }
 
@@ -103,6 +123,8 @@ type FieldConfig = {
   label: string
   type?: "text" | "date"
   translationKey?: string
+  /** A monetary amount: parsed, rendered in figures and words, sent as a placeholder. */
+  amount?: boolean
 }
 
 const BASE_FIELDS: FieldConfig[] = [
@@ -158,9 +180,15 @@ const ADDITIONAL_FIELDS: Record<DocumentType, FieldConfig[]> = {
       translationKey: "generate.fields.startDate",
     },
     {
-      name: "salary",
-      label: "Salary",
-      translationKey: "generate.fields.salary",
+      name: "grossSalary",
+      label: "Gross salary",
+      translationKey: "contractForm.grossSalary",
+      amount: true,
+    },
+    {
+      name: "workLocation",
+      label: "Place of work (full address)",
+      translationKey: "contractForm.workLocationAddress",
     },
   ],
   nda: [
@@ -179,12 +207,13 @@ const ADDITIONAL_FIELDS: Record<DocumentType, FieldConfig[]> = {
     {
       name: "propertyAddress",
       label: "Property Address",
-      translationKey: "generate.fields.propertyAddress",
+      translationKey: "contractForm.propertyAddressOptional",
     },
     {
       name: "monthlyRent",
       label: "Monthly Rent",
       translationKey: "generate.fields.monthlyRent",
+      amount: true,
     },
     {
       name: "leaseDuration",
@@ -200,6 +229,11 @@ const ADDITIONAL_FIELDS: Record<DocumentType, FieldConfig[]> = {
       name: "tenantName",
       label: "Tenant Name",
       translationKey: "generate.fields.tenantName",
+    },
+    {
+      name: "courtVenue",
+      label: "Competent court",
+      translationKey: "contractForm.courtVenue",
     },
   ],
   sales: [
@@ -222,6 +256,7 @@ const ADDITIONAL_FIELDS: Record<DocumentType, FieldConfig[]> = {
       name: "price",
       label: "Price",
       translationKey: "generate.fields.price",
+      amount: true,
     },
   ],
   service: [
@@ -319,64 +354,8 @@ function buildFileNameBase(documentType: DocumentType, jurisdiction: Jurisdictio
     .replace(/^_+|_+$/g, "")
 }
 
-function cleanMarkdown(text: string): string {
-  return text
-    .replace(/\*\*(.*?)\*\*/g, "$1")
-    .replace(/\*(.*?)\*/g, "$1")
-    .replace(/#{1,6}\s/g, "")
-}
-
-function buildSystemPrompt(jurisdiction: Jurisdiction, documentType: DocumentType): string {
-  const jurisdictionLabel = labelForJurisdiction(jurisdiction)
-  const documentLabel = humanizeDocumentType(documentType)
-
-  return [
-    `You are a specialized legal AI assistant for ${jurisdictionLabel}.`,
-    `Generate a professional ${documentLabel} that complies with ${jurisdictionLabel} law.`,
-    "Use formal legal language.",
-    "Include all mandatory sections.",
-    "Format as a proper legal document with title, preamble, numbered articles, and signature blocks.",
-    "Output must be plain text only (no Markdown). Do not use **bold**, *, # headings, or code fences.",
-    "Do not use bracket placeholders like [NAME] or [DATE]. If information is missing, omit it or use a neutral formulation.",
-    'Do not define terms using quotes/parentheses (e.g. do not write ("Sporazum"), ("Ugovor"), (the "Agreement")).',
-    "Do not repeat a term in parentheses immediately after using the term.",
-    'Do not add defined-term parentheticals like "(dalje u tekstu: Ugovor)" or similar.',
-  ].join(" ")
-}
-
-function buildUserPrompt(
-  documentType: DocumentType,
-  jurisdiction: Jurisdiction,
-  outputLanguageName: string,
-  formValues: FormValues
-): string {
-  const documentLabel = humanizeDocumentType(documentType)
-  const jurisdictionLabel = labelForJurisdiction(jurisdiction)
-
-  const lines: string[] = []
-
-  lines.push(
-    `Generate a ${documentLabel} for ${jurisdictionLabel} in ${outputLanguageName} with these details:`
-  )
-  lines.push("")
-
-  lines.push(`Party 1 full name: ${formValues.party1FullName}`)
-  lines.push(`Party 1 address: ${formValues.party1Address}`)
-  lines.push(`Party 2 full name: ${formValues.party2FullName}`)
-  lines.push(`Party 2 address: ${formValues.party2Address}`)
-  lines.push(`Date: ${formValues.date}`)
-
-  const additionalFields = ADDITIONAL_FIELDS[documentType]
-
-  additionalFields.forEach((field) => {
-    const value = formValues[field.name]
-    if (value && value.trim()) {
-      lines.push(`${field.label}: ${value}`)
-    }
-  })
-
-  return lines.join("\n")
-}
+/** Fields that are not passed to the model as details. */
+const NON_DETAIL_FIELDS = new Set(["date", "courtVenue"])
 
 type Props = {
   selectedId: string | null
@@ -391,9 +370,15 @@ export default function GeneratePageClient({ selectedId, templateId }: Props) {
   const [jurisdiction, setJurisdiction] = useState<Jurisdiction>("serbia")
 
   const [formValues, setFormValues] = useState<FormValues>({})
+  const [common, setCommon] = useState<ContractCommonValues>({
+    ...EMPTY_CONTRACT_COMMON,
+    currency: DEFAULT_CURRENCY_BY_JURISDICTION.serbia,
+  })
+  const currencyTouchedRef = useRef(false)
   const [isGenerating, setIsGenerating] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [generatedContent, setGeneratedContent] = useState<string>("")
+  const [errorDetails, setErrorDetails] = useState<string[]>([])
+  const [stored, setStored] = useState<StoredContractDocument | null>(null)
   const [ragData, setRagData] = useState<RagMetadata | null>(null)
   const [saveSuccess, setSaveSuccess] = useState(false)
 
@@ -404,6 +389,20 @@ export default function GeneratePageClient({ selectedId, templateId }: Props) {
   const [detail, setDetail] = useState<DocumentDetail | null>(null)
   const [detailLoading, setDetailLoading] = useState(false)
   const [detailError, setDetailError] = useState<string | null>(null)
+
+  // Default currency follows the jurisdiction until the user picks one.
+  useEffect(() => {
+    if (currencyTouchedRef.current) return
+    setCommon((prev) => ({ ...prev, currency: DEFAULT_CURRENCY_BY_JURISDICTION[jurisdiction] }))
+  }, [jurisdiction])
+
+  function handleCommonChange<K extends keyof ContractCommonValues>(
+    field: K,
+    value: ContractCommonValues[K]
+  ) {
+    if (field === "currency") currencyTouchedRef.current = true
+    setCommon((prev) => ({ ...prev, [field]: value }))
+  }
 
   useEffect(() => {
     let isMounted = true
@@ -486,23 +485,23 @@ export default function GeneratePageClient({ selectedId, templateId }: Props) {
   )
 
   const isFormComplete = useMemo(() => {
-    return requiredFieldNames.every((name) => {
-      const v = formValues[name]
-      return typeof v === "string" && v.trim().length > 0
-    })
-  }, [formValues, requiredFieldNames])
+    return (
+      common.placeOfSigning.trim().length > 0 &&
+      requiredFieldNames.every((name) => {
+        const v = formValues[name]
+        return typeof v === "string" && v.trim().length > 0
+      })
+    )
+  }, [formValues, requiredFieldNames, common.placeOfSigning])
 
-  const displayedContent = useMemo(() => {
-    const base = generatedContent.replace(/\\n/g, "\n")
-    const appendix = buildCaseLawAppendixSection(
-      ragData?.caseLawSources ?? [],
-      {
+  const caseLawAppendix = useMemo(
+    () =>
+      buildCaseLawAppendixSection(ragData?.caseLawSources ?? [], {
         title: t("generate.result.caseLawSection.title"),
         basedOn: t("generate.result.caseLawSection.basedOn"),
-      },
-    )
-    return appendix ? `${base}\n${appendix}` : base
-  }, [generatedContent, ragData?.caseLawSources, t])
+      }),
+    [ragData?.caseLawSources, t]
+  )
 
   function handleFieldChange(name: string, value: string) {
     setFormValues((prev) => ({
@@ -524,24 +523,66 @@ export default function GeneratePageClient({ selectedId, templateId }: Props) {
     event.preventDefault()
 
     if (!isFormComplete) {
-      setError("Please fill in Full name, Address, and Date before generating.")
+      setError(
+        common.placeOfSigning.trim()
+          ? "Please fill in Full name, Address, and Date before generating."
+          : t("contractForm.placeRequired")
+      )
+      return
+    }
+
+    const fields = ADDITIONAL_FIELDS[documentType]
+    const amountInputs: ContractAmountInput[] = fields
+      .filter((f) => f.amount)
+      .map((f) => ({ key: f.name, label: f.label, raw: formValues[f.name] ?? "" }))
+    const amountCheck = renderAmounts(amountInputs, common.currency, uiLanguage)
+    if (amountCheck.errors.length) {
+      const bad = amountCheck.errors
+        .map((e) => {
+          const f = fields.find((x) => x.name === e.key)
+          return f?.translationKey ? t(f.translationKey) : e.label
+        })
+        .join(", ")
+      setError(`${bad}: ${t("contractForm.amountInvalid")}`)
+      setErrorDetails([])
       return
     }
 
     setError(null)
+    setErrorDetails([])
     setIsGenerating(true)
-    setGeneratedContent("")
+    setStored(null)
     setRagData(null)
     setSaveSuccess(false)
 
+    const courtVenue = documentType === "lease" ? formValues.courtVenue ?? "" : ""
+
     try {
-      const systemPrompt = buildSystemPrompt(jurisdiction, documentType)
-      const userPrompt = buildUserPrompt(
-        documentType,
+      const details = [
+        { label: "Party 1 full name", value: formValues.party1FullName ?? "" },
+        { label: "Party 1 address", value: formValues.party1Address ?? "" },
+        { label: "Party 2 full name", value: formValues.party2FullName ?? "" },
+        { label: "Party 2 address", value: formValues.party2Address ?? "" },
+        ...fields
+          .filter((f) => !f.amount && !NON_DETAIL_FIELDS.has(f.name))
+          .map((f) => ({ label: f.label, value: formValues[f.name] ?? "" })),
+      ]
+
+      const prepared = prepareContractRequest({
+        documentKind: humanizeDocumentType(documentType),
+        documentKey: documentType,
         jurisdiction,
-        outputLanguageName,
-        formValues
-      )
+        secondaryJurisdiction:
+          common.secondaryJurisdiction === "none" ? null : common.secondaryJurisdiction,
+        language: uiLanguage,
+        documentNumber: common.documentNumber,
+        placeOfSigning: common.placeOfSigning,
+        date: formValues.date ?? "",
+        currency: common.currency,
+        details,
+        amounts: amountInputs,
+        courtVenue,
+      })
 
       const documentCategoryMap: Record<string, string> = {
         "nda": "confidentiality",
@@ -552,57 +593,31 @@ export default function GeneratePageClient({ selectedId, templateId }: Props) {
         "service": "civil",
       }
 
-      const mappedCategory = documentCategoryMap[documentType] 
+      const mappedCategory = documentCategoryMap[documentType]
         ?? "civil"
       const retrievalQuery = SHORT_RETRIEVAL_DOCUMENT_TYPES.has(documentType)
         ? retrievalQueryForDocument(documentType, jurisdiction)
         : null
 
-      const response = await fetch("/api/ai", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          systemPrompt,
-          userPrompt,
-          ...(retrievalQuery ? { retrievalQuery } : {}),
-          featureType: "document_generation",
-          jurisdiction: jurisdiction,
-          category: mappedCategory,
-          outputLanguage: outputLanguageName,
-        }),
+      const { document, rag } = await requestContractDocument({
+        prepared,
+        featureType: "document_generation",
+        jurisdiction,
+        category: mappedCategory,
+        outputLanguage: outputLanguageName,
+        retrievalQuery,
       })
 
-      if (!response.ok) {
-        let message = `Failed to generate document (status ${response.status})`
-
-        try {
-          const data = (await response.json()) as { error?: string }
-          if (data?.error) {
-            message = data.error
-          }
-        } catch {
-          // ignore JSON parse errors and use default message
-        }
-
-        throw new Error(message)
-      }
-
-      const data = (await response.json()) as {
-        content?: string
-        rag?: RagMetadata
-      }
-      const content = data.content ?? ""
-      if (data.rag) setRagData(data.rag)
-      setGeneratedContent(content)
+      const nextStored = toStoredContract(document, uiLanguage, prepared.amounts, courtVenue)
+      if (rag) setRagData(rag)
+      setStored(nextStored)
 
       try {
         const {
           data: { user },
         } = await supabase.auth.getUser()
 
-        if (user && content) {
+        if (user) {
           const documentTypeLabel = humanizeDocumentType(documentType)
           const jurisdictionLabel = labelForJurisdiction(jurisdiction)
 
@@ -611,15 +626,17 @@ export default function GeneratePageClient({ selectedId, templateId }: Props) {
             title: `${documentTypeLabel} - ${jurisdictionLabel}`,
             document_type: documentType,
             jurisdiction,
-            content,
-            content_html: null,
+            content: renderContractPlainText(nextStored),
+            content_html: renderContractHtmlFragment(nextStored),
             status: "draft",
             ai_generated: true,
             generation_params: {
               outputLanguage: outputLanguageName,
               uiLanguage,
               formValues,
-            },
+              common,
+              contractDocument: nextStored,
+            } as unknown as TablesInsert<"documents">["generation_params"],
           }
 
           await supabase.from("documents").insert(insertPayload)
@@ -636,11 +653,16 @@ export default function GeneratePageClient({ selectedId, templateId }: Props) {
         }
       }
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Failed to generate document. Please try again."
-      )
+      if (err instanceof ContractValidationError) {
+        setError(t("contractForm.validationFailed"))
+        setErrorDetails(err.details)
+      } else {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Failed to generate document. Please try again."
+        )
+      }
     } finally {
       setIsGenerating(false)
     }
@@ -652,86 +674,14 @@ export default function GeneratePageClient({ selectedId, templateId }: Props) {
   )
 
   function handleDownloadPdf() {
-    if (!generatedContent) return
-
-    try {
-      const cleaned = cleanMarkdown(generatedContent)
-
-      const printWindow = window.open("", "_blank")
-      if (!printWindow) return
-
-      printWindow.document.write(`
-        <!DOCTYPE html>
-        <html>
-          <head>
-            <meta charset="UTF-8">
-            <title>Legal Document</title>
-            <style>
-              body {
-                font-family: Arial, sans-serif;
-                font-size: 12pt;
-                line-height: 1.6;
-                margin: 50px;
-                color: #000;
-              }
-              pre {
-                white-space: pre-wrap;
-                font-family: Arial, sans-serif;
-              }
-            </style>
-          </head>
-          <body>
-            <pre>${cleaned}</pre>
-          </body>
-        </html>
-      `)
-
-      printWindow.document.close()
-      printWindow.focus()
-      printWindow.print()
-    } catch (downloadError) {
-      if (process.env.NODE_ENV !== "production") {
-        // eslint-disable-next-line no-console
-        console.error(
-          "Failed to download PDF:",
-          downloadError instanceof Error
-            ? downloadError.message
-            : String(downloadError)
-        )
-      }
-    }
+    if (!stored) return
+    printContractPdf(stored, buildFileNameBase(documentType, jurisdiction) || "document")
   }
 
   async function handleDownloadDocx() {
-    if (!generatedContent) return
-
+    if (!stored) return
     try {
-      const paragraphs = generatedContent
-        .split(/\r?\n\r?\n/)
-        .map((chunk) => chunk.trim())
-        .filter(Boolean)
-
-      const doc = new DocxDocument({
-        sections: [
-          {
-            properties: {},
-            children:
-              paragraphs.length > 0
-                ? paragraphs.map(
-                    (text) =>
-                      new Paragraph({
-                        text,
-                      })
-                  )
-                : [new Paragraph({ text: generatedContent })],
-          },
-        ],
-      })
-
-      const blob = await Packer.toBlob(doc)
-      const baseName =
-        buildFileNameBase(documentType, jurisdiction) || "document"
-      saveAs(blob, `${baseName}.docx`)
+      await downloadContractDocx(stored, buildFileNameBase(documentType, jurisdiction) || "document")
     } catch (downloadError) {
       if (process.env.NODE_ENV !== "production") {
         // eslint-disable-next-line no-console
@@ -762,19 +712,11 @@ export default function GeneratePageClient({ selectedId, templateId }: Props) {
         const { data, error } = await supabase
           .from("documents")
           .select(
-            "id, title, document_type, jurisdiction, status, content, created_at"
+            "id, title, document_type, jurisdiction, status, content, generation_params, created_at"
           )
           .eq("id", selectedId)
           .is("deleted_at", null)
           .maybeSingle()
-
-        // Temporary debug logs
-        // eslint-disable-next-line no-console
-        console.log("GeneratePageClient.loadDetail selectedId:", selectedId)
-        // eslint-disable-next-line no-console
-        console.log("GeneratePageClient.loadDetail data:", data)
-        // eslint-disable-next-line no-console
-        console.log("GeneratePageClient.loadDetail error:", error)
 
         if (error) {
           throw error
@@ -795,6 +737,9 @@ export default function GeneratePageClient({ selectedId, templateId }: Props) {
           jurisdiction: data.jurisdiction,
           status: data.status,
           content: data.content,
+          stored: readStoredContract(
+            (data.generation_params as { contractDocument?: unknown } | null)?.contractDocument
+          ),
           created_at: data.created_at,
         }
 
@@ -908,6 +853,14 @@ export default function GeneratePageClient({ selectedId, templateId }: Props) {
                     {t("generate.form.details.title")}
                   </p>
 
+                  <ContractCommonFields
+                    values={common}
+                    onChange={handleCommonChange}
+                    jurisdiction={jurisdiction}
+                    jurisdictionOptions={JURISDICTION_OPTIONS}
+                    t={t}
+                  />
+
                   <div className="grid gap-4 md:grid-cols-2">
                     {baseAndAdditionalFields.map((field) => (
                       <div key={field.name} className="space-y-1.5">
@@ -917,12 +870,22 @@ export default function GeneratePageClient({ selectedId, templateId }: Props) {
                         <Input
                           id={field.name}
                           type={field.type ?? "text"}
+                          inputMode={field.amount ? "decimal" : undefined}
                           value={formValues[field.name] ?? ""}
                           required={requiredFieldNames.includes(field.name)}
                           onChange={(event) =>
                             handleFieldChange(field.name, event.target.value)
                           }
                         />
+                        {field.amount ? (
+                          <p className="text-xs text-muted-foreground">
+                            {t("contractForm.amountHelp")} · {common.currency}
+                          </p>
+                        ) : field.name === "courtVenue" ? (
+                          <p className="text-xs text-muted-foreground">
+                            {t("contractForm.courtVenueHelp")}
+                          </p>
+                        ) : null}
                       </div>
                     ))}
                   </div>
@@ -933,9 +896,19 @@ export default function GeneratePageClient({ selectedId, templateId }: Props) {
                 </div>
 
                 {error && (
-                  <p className="text-sm text-destructive" role="alert">
-                    {error}
-                  </p>
+                  <div className="space-y-1 text-sm text-destructive" role="alert">
+                    <p>{error}</p>
+                    {errorDetails.length > 0 && (
+                      <>
+                        <p className="text-xs font-medium">{t("contractForm.validationDetails")}</p>
+                        <ul className="list-disc pl-5 text-xs">
+                          {errorDetails.map((d, i) => (
+                            <li key={i}>{d}</li>
+                          ))}
+                        </ul>
+                      </>
+                    )}
+                  </div>
                 )}
 
                 <div className="flex flex-wrap items-center gap-3">
@@ -964,14 +937,14 @@ export default function GeneratePageClient({ selectedId, templateId }: Props) {
                     {t("generate.result.subtitle")}
                   </p>
                 </div>
-                {generatedContent && (
+                {stored && (
                   <div className="flex flex-wrap items-center gap-2">
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
                       onClick={handleDownloadPdf}
-                      disabled={!generatedContent}
+                      disabled={!stored}
                     >
                       {t("generate.result.downloadPdf")}
                     </Button>
@@ -980,7 +953,7 @@ export default function GeneratePageClient({ selectedId, templateId }: Props) {
                       variant="outline"
                       size="sm"
                       onClick={handleDownloadDocx}
-                      disabled={!generatedContent}
+                      disabled={!stored}
                     >
                       {t("generate.result.downloadDocx")}
                     </Button>
@@ -995,10 +968,15 @@ export default function GeneratePageClient({ selectedId, templateId }: Props) {
               )}
 
               <div className="mt-4 flex-1 rounded-md border bg-muted/40 p-4">
-                {generatedContent ? (
-                  <pre className="max-h-[560px] overflow-y-auto whitespace-pre-wrap text-sm font-serif leading-relaxed text-foreground">
-                    {displayedContent}
-                  </pre>
+                {stored ? (
+                  <div className="max-h-[720px] overflow-y-auto">
+                    <ContractDocumentView stored={stored} />
+                    {caseLawAppendix ? (
+                      <pre className="mt-4 whitespace-pre-wrap text-xs font-serif leading-relaxed text-muted-foreground">
+                        {caseLawAppendix}
+                      </pre>
+                    ) : null}
+                  </div>
                 ) : loadedTemplateTitle ? (
                   <p className="text-sm text-muted-foreground">
                     {t("generate.result.templateLoaded.prefix")}{" "}
@@ -1069,8 +1047,12 @@ export default function GeneratePageClient({ selectedId, templateId }: Props) {
               </div>
               <div className="space-y-1 text-xs text-muted-foreground">
                 <p className="font-medium text-foreground">Content</p>
-                <div className="max-h-64 overflow-y-auto rounded-md border bg-muted/40 p-3">
-                  <pre className="whitespace-pre-wrap">{detail.content}</pre>
+                <div className="max-h-96 overflow-y-auto rounded-md border bg-muted/40 p-3">
+                  {detail.stored ? (
+                    <ContractDocumentView stored={detail.stored} className="text-[10px]" />
+                  ) : (
+                    <pre className="whitespace-pre-wrap">{detail.content}</pre>
+                  )}
                 </div>
               </div>
             </div>

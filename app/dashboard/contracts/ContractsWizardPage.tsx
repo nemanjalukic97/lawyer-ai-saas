@@ -18,9 +18,28 @@ import {
 } from "@/components/ui/select"
 import { FilePen, Loader2 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
-import { saveAs } from "file-saver"
-import { Document as DocxDocument, Packer, Paragraph } from "docx"
 import { useLanguage } from "@/components/LanguageProvider"
+import { ContractDocumentView } from "@/components/ContractDocumentView"
+import {
+  ContractCommonFields,
+  EMPTY_CONTRACT_COMMON,
+  type ContractCommonValues,
+} from "@/components/ContractCommonFields"
+import type { StoredContractDocument } from "@/lib/contractDocument"
+import {
+  DEFAULT_CURRENCY_BY_JURISDICTION,
+  prepareContractRequest,
+  readStoredContract,
+  renderAmounts,
+  toStoredContract,
+  type ContractAmountInput,
+} from "@/lib/contractGeneration"
+import { ContractValidationError, requestContractDocument } from "@/lib/contractClient"
+import { downloadContractDocx, printContractPdf } from "@/lib/contractDownload"
+import {
+  renderContractHtmlFragment,
+  renderContractPlainText,
+} from "@/lib/contractRender"
 import { LawCaseLawRagTabs } from "@/components/LawCaseLawRagTabs"
 import type { RagMetadata } from "@/types/rag"
 import { logActivity } from "@/lib/activity/logActivity"
@@ -76,7 +95,7 @@ type EmploymentDetails = {
   employeeAddress: string
   jobTitle: string
   startDate: string
-  salary: string
+  grossSalary: string
   workLocation: string
   contractDuration: string
 }
@@ -114,6 +133,7 @@ type LeaseAgreementDetails = {
   depositAmount: string
   leaseStartDate: string
   leaseDuration: string
+  courtVenue: string
 }
 
 type NdaDetails = {
@@ -155,6 +175,7 @@ type ContractDetail = {
   jurisdiction: Jurisdiction
   status: string
   content: string
+  stored: StoredContractDocument | null
   created_at: string
 }
 
@@ -181,113 +202,92 @@ function buildFileNameBase(contractType: ContractType, jurisdiction: Jurisdictio
     .replace(/^_+|_+$/g, "")
 }
 
-function cleanMarkdown(text: string): string {
-  return text
-    .replace(/\*\*(.*?)\*\*/g, "$1")
-    .replace(/\*(.*?)\*/g, "$1")
-    .replace(/#{1,6}\s/g, "")
+/** English labels for the model; the form shows translated labels. */
+const WIZARD_FIELD_LABELS: Record<string, string> = {
+  employerName: "Employer full name",
+  employerAddress: "Employer address",
+  employeeName: "Employee full name",
+  employeeAddress: "Employee address",
+  jobTitle: "Job title",
+  startDate: "Start date",
+  grossSalary: "Gross monthly salary",
+  workLocation: "Place of work (full address)",
+  contractDuration: "Contract duration",
+  clientName: "Client full name",
+  clientAddress: "Client address",
+  serviceProviderName: "Service provider full name",
+  serviceProviderAddress: "Service provider address",
+  serviceDescription: "Service description",
+  paymentAmount: "Payment amount",
+  paymentSchedule: "Payment schedule",
+  endDate: "End date",
+  sellerName: "Seller full name",
+  sellerAddress: "Seller address",
+  buyerName: "Buyer full name",
+  buyerAddress: "Buyer address",
+  itemDescription: "Item description",
+  purchasePrice: "Purchase price",
+  paymentTerms: "Payment terms",
+  deliveryDate: "Delivery date",
+  landlordName: "Landlord full name",
+  landlordAddress: "Landlord address",
+  tenantName: "Tenant full name",
+  tenantAddress: "Tenant address",
+  propertyAddress: "Property address",
+  monthlyRent: "Monthly rent",
+  depositAmount: "Deposit amount",
+  leaseStartDate: "Lease start date",
+  leaseDuration: "Lease duration",
+  disclosingParty: "Disclosing party full name",
+  disclosingPartyAddress: "Disclosing party address",
+  receivingParty: "Receiving party full name",
+  receivingPartyAddress: "Receiving party address",
+  purpose: "Purpose",
+  confidentialInfoDescription: "Confidential information",
+  duration: "Duration",
+  partner1Name: "Partner 1 full name",
+  partner1Address: "Partner 1 address",
+  partner2Name: "Partner 2 full name",
+  partner2Address: "Partner 2 address",
+  businessPurpose: "Business purpose",
+  profitSplit: "Profit split (percent to partner 1)",
 }
 
-function buildSystemPrompt(
-  jurisdiction: Jurisdiction,
-  contractType: ContractType,
-  outputLanguageName: string
-): string {
-  const jurisdictionLabel = labelForJurisdiction(jurisdiction)
-  const contractLabel = labelForContractType(contractType)
-
-  return [
-    `You are a legal AI specialized in contract law for ${jurisdictionLabel}.`,
-    `Generate a professional ${contractLabel} that complies with ${jurisdictionLabel} law.`,
-    `Write the contract in ${outputLanguageName}.`,
-    "Output must be plain text only (no Markdown). Do not use **bold**, *, # headings, or code fences.",
-    'Do not define terms using quotes/parentheses (e.g. do not write ("Sporazum"), ("Ugovor"), (the "Agreement")).',
-    "Do not repeat a term in parentheses immediately after using the term.",
-    'Do not add defined-term parentheticals like "(dalje u tekstu: Ugovor)" or similar.',
-    "STRUCTURE:",
-    "- Title in CAPITAL LETTERS",
-    "- Preamble with parties, date, location",
-    "- Numbered Articles covering all key terms",
-    "- Article on Dispute Resolution (specify jurisdiction)",
-    "- Article on Force Majeure",
-    "- Article on Amendments",
-    "- Article on Final Provisions",
-    "- Signature blocks for all parties",
-    "Use formal legal language. Include all mandatory sections required by the applicable law.",
-  ].join(" ")
+/** Monetary fields per contract type: parsed, rendered in figures and words, sent as placeholders. */
+const AMOUNT_FIELDS: Record<ContractType, string[]> = {
+  employment: ["grossSalary"],
+  service: ["paymentAmount"],
+  sales: ["purchasePrice"],
+  lease: ["monthlyRent", "depositAmount"],
+  nda: [],
+  partnership: [],
 }
 
-function buildUserPrompt(
-  contractType: ContractType | null,
-  jurisdiction: Jurisdiction | null,
-  details: ContractDetails | null,
-  additionalInstructions: string
-): string {
-  if (!contractType || !jurisdiction || !details) {
-    return ""
+/** Detail fields that may stay empty. Everything else is required. */
+const OPTIONAL_DETAIL_FIELDS = new Set(["propertyAddress", "courtVenue"])
+
+function buildWizardContractInput(details: ContractDetails): {
+  details: Array<{ label: string; value: string }>
+  amounts: ContractAmountInput[]
+  courtVenue: string
+} {
+  const data = details.data as Record<string, string>
+  const amountKeys = new Set(AMOUNT_FIELDS[details.type])
+  const out: Array<{ label: string; value: string }> = []
+  for (const [key, value] of Object.entries(data)) {
+    if (amountKeys.has(key) || key === "courtVenue") continue
+    const label = WIZARD_FIELD_LABELS[key] ?? key
+    out.push({ label, value: key === "profitSplit" && value ? `${value}%` : value })
   }
-
-  const jurisdictionLabel = labelForJurisdiction(jurisdiction)
-  const contractLabel = labelForContractType(contractType)
-
-  const lines: string[] = []
-
-  lines.push(
-    `Contract type: ${contractLabel}. Jurisdiction: ${jurisdictionLabel}.`
-  )
-
-  switch (details.type) {
-    case "employment": {
-      const d = details.data
-      lines.push(
-        `Employer full name: ${d.employerName}. Employer address: ${d.employerAddress}. Employee full name: ${d.employeeName}. Employee address: ${d.employeeAddress}. Job title: ${d.jobTitle}. Salary: ${d.salary}. Start date: ${d.startDate}. Work location: ${d.workLocation}. Contract duration: ${d.contractDuration}.`
-      )
-      break
-    }
-    case "service": {
-      const d = details.data
-      lines.push(
-        `Client full name: ${d.clientName}. Client address: ${d.clientAddress}. Service provider full name: ${d.serviceProviderName}. Service provider address: ${d.serviceProviderAddress}. Service description: ${d.serviceDescription}. Payment amount: ${d.paymentAmount}. Payment schedule: ${d.paymentSchedule}. Start date: ${d.startDate}. End date: ${d.endDate}.`
-      )
-      break
-    }
-    case "sales": {
-      const d = details.data
-      lines.push(
-        `Seller full name: ${d.sellerName}. Seller address: ${d.sellerAddress}. Buyer full name: ${d.buyerName}. Buyer address: ${d.buyerAddress}. Item description: ${d.itemDescription}. Purchase price: ${d.purchasePrice}. Payment terms: ${d.paymentTerms}. Delivery date: ${d.deliveryDate}.`
-      )
-      break
-    }
-    case "lease": {
-      const d = details.data
-      lines.push(
-        `Landlord full name: ${d.landlordName}. Landlord address: ${d.landlordAddress}. Tenant full name: ${d.tenantName}. Tenant address: ${d.tenantAddress}. Property address: ${d.propertyAddress}. Monthly rent: ${d.monthlyRent}. Deposit amount: ${d.depositAmount}. Lease start date: ${d.leaseStartDate}. Lease duration: ${d.leaseDuration}.`
-      )
-      break
-    }
-    case "nda": {
-      const d = details.data
-      lines.push(
-        `Disclosing party full name: ${d.disclosingParty}. Disclosing party address: ${d.disclosingPartyAddress}. Receiving party full name: ${d.receivingParty}. Receiving party address: ${d.receivingPartyAddress}. Purpose: ${d.purpose}. Confidential information: ${d.confidentialInfoDescription}. Duration: ${d.duration}.`
-      )
-      break
-    }
-    case "partnership": {
-      const d = details.data
-      lines.push(
-        `Partner 1 full name: ${d.partner1Name}. Partner 1 address: ${d.partner1Address}. Partner 2 full name: ${d.partner2Name}. Partner 2 address: ${d.partner2Address}. Business purpose: ${d.businessPurpose}. Profit split: ${d.profitSplit}%. Start date: ${d.startDate}.`
-      )
-      break
-    }
+  return {
+    details: out,
+    amounts: [...amountKeys].map((key) => ({
+      key,
+      label: WIZARD_FIELD_LABELS[key] ?? key,
+      raw: data[key] ?? "",
+    })),
+    courtVenue: details.type === "lease" ? data.courtVenue ?? "" : "",
   }
-
-  if (additionalInstructions.trim()) {
-    lines.push("")
-    lines.push("Additional instructions from lawyer:")
-    lines.push(additionalInstructions.trim())
-  }
-
-  return lines.join("\n")
 }
 
 function initialDetailsForType(contractType: ContractType): ContractDetails {
@@ -302,7 +302,7 @@ function initialDetailsForType(contractType: ContractType): ContractDetails {
           employeeAddress: "",
           jobTitle: "",
           startDate: "",
-          salary: "",
+          grossSalary: "",
           workLocation: "",
           contractDuration: "",
         },
@@ -349,6 +349,7 @@ function initialDetailsForType(contractType: ContractType): ContractDetails {
           depositAmount: "",
           leaseStartDate: "",
           leaseDuration: "",
+          courtVenue: "",
         },
       }
     case "nda":
@@ -444,7 +445,10 @@ export default function ContractsWizardPage({
   const [additionalInstructions, setAdditionalInstructions] = useState("")
   const [validationErrors, setValidationErrors] = useState<ValidationErrors>({})
   const [isGenerating, setIsGenerating] = useState(false)
-  const [generatedContent, setGeneratedContent] = useState("")
+  const [stored, setStored] = useState<StoredContractDocument | null>(null)
+  const [common, setCommon] = useState<ContractCommonValues>(EMPTY_CONTRACT_COMMON)
+  const currencyTouchedRef = useRef(false)
+  const [generateErrorDetails, setGenerateErrorDetails] = useState<string[]>([])
   const [saveSuccess, setSaveSuccess] = useState(false)
   const [contractsListRefreshToken, setContractsListRefreshToken] = useState(0)
   const [saveError, setSaveError] = useState<string | null>(null)
@@ -458,6 +462,26 @@ export default function ContractsWizardPage({
   const [detail, setDetail] = useState<ContractDetail | null>(null)
   const [detailLoading, setDetailLoading] = useState(false)
   const [detailError, setDetailError] = useState<string | null>(null)
+
+  // Default currency follows the jurisdiction until the user picks one.
+  useEffect(() => {
+    if (!jurisdiction || currencyTouchedRef.current) return
+    setCommon((prev) => ({ ...prev, currency: DEFAULT_CURRENCY_BY_JURISDICTION[jurisdiction] }))
+  }, [jurisdiction])
+
+  function handleCommonChange<K extends keyof ContractCommonValues>(
+    field: K,
+    value: ContractCommonValues[K]
+  ) {
+    if (field === "currency") currencyTouchedRef.current = true
+    setCommon((prev) => ({ ...prev, [field]: value }))
+    setValidationErrors((prev) => {
+      if (!(field in prev)) return prev
+      const next = { ...prev }
+      delete next[field as string]
+      return next
+    })
+  }
 
   useEffect(() => {
     if (prefillAppliedRef.current) return
@@ -572,7 +596,7 @@ export default function ContractsWizardPage({
         const { data, error } = await supabase
           .from("contracts")
           .select(
-            "id, title, contract_type, jurisdiction, status, content, created_at"
+            "id, title, contract_type, jurisdiction, status, content, document, created_at"
           )
           .eq("id", selectedId)
           .is("deleted_at", null)
@@ -597,6 +621,7 @@ export default function ContractsWizardPage({
           jurisdiction: data.jurisdiction,
           status: data.status,
           content: data.content,
+          stored: readStoredContract((data as { document?: unknown }).document),
           created_at: data.created_at,
         }
 
@@ -628,6 +653,7 @@ export default function ContractsWizardPage({
   function resetErrors() {
     setValidationErrors({})
     setGenerateError(null)
+    setGenerateErrorDetails([])
     setSaveError(null)
   }
 
@@ -652,10 +678,22 @@ export default function ContractsWizardPage({
       } else {
         const data = details.data as Record<string, string>
         Object.entries(data).forEach(([key, value]) => {
+          if (OPTIONAL_DETAIL_FIELDS.has(key)) return
           if (!value || !value.trim()) {
             errors[key] = t("contracts.validation.requiredField")
           }
         })
+        const amountCheck = renderAmounts(
+          AMOUNT_FIELDS[details.type].map((key) => ({ key, label: key, raw: data[key] ?? "" })),
+          common.currency,
+          language
+        )
+        for (const e of amountCheck.errors) {
+          errors[e.key] = t("contractForm.amountInvalid")
+        }
+      }
+      if (!common.placeOfSigning.trim()) {
+        errors.placeOfSigning = t("contractForm.placeRequired")
       }
     }
 
@@ -711,8 +749,8 @@ export default function ContractsWizardPage({
             map.employeeName = t("contracts.fields.employeeName")
             map.jobTitle = t("contracts.fields.jobTitle")
             map.startDate = t("contracts.fields.startDate")
-            map.salary = t("contracts.fields.salary")
-            map.workLocation = t("contracts.fields.workLocation")
+            map.grossSalary = t("contractForm.grossSalary")
+            map.workLocation = t("contractForm.workLocationAddress")
             map.contractDuration = t("contracts.fields.contractDuration")
             break
           case "service":
@@ -735,7 +773,8 @@ export default function ContractsWizardPage({
           case "lease":
             map.landlordName = t("contracts.fields.landlordName")
             map.tenantName = t("contracts.fields.tenantName")
-            map.propertyAddress = t("contracts.fields.propertyAddress")
+            map.propertyAddress = t("contractForm.propertyAddressOptional")
+            map.courtVenue = t("contractForm.courtVenue")
             map.monthlyRent = t("contracts.fields.monthlyRent")
             map.depositAmount = t("contracts.fields.depositAmount")
             map.leaseStartDate = t("contracts.fields.leaseStartDate")
@@ -771,85 +810,66 @@ export default function ContractsWizardPage({
     setRagData(null)
     resetErrors()
     setIsGenerating(true)
-    setGeneratedContent("")
-    setGenerateError(null)
+    setStored(null)
     setSaveSuccess(false)
 
     try {
-      const systemPrompt = buildSystemPrompt(jurisdiction, contractType, outputLanguageName)
-      const userPrompt = buildUserPrompt(
-        contractType,
+      const wizardInput = buildWizardContractInput(details)
+      const prepared = prepareContractRequest({
+        documentKind: labelForContractType(contractType),
+        documentKey: contractType,
         jurisdiction,
-        details,
-        additionalInstructions
-      )
-
-      const selectedContractType = labelForContractType(contractType)
-
-      const contractCategoryMap: Record<string, string> = {
-        "Employment Contract": "labor",
-        "Sales Contract": "civil",
-        "NDA": "confidentiality",
-        "Service Agreement": "civil",
-        "Lease/Rental Agreement": "civil",
-        "Partnership Agreement": "commercial",
-      }
-
-      const mappedCategory = contractCategoryMap[
-        selectedContractType
-      ] ?? "civil"
-
-      const response = await fetch("/api/ai", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          systemPrompt,
-          userPrompt,
-          featureType: "contract_generation",
-          jurisdiction: jurisdiction,
-          category: mappedCategory,
-          outputLanguage: outputLanguageName,
-        }),
+        secondaryJurisdiction:
+          common.secondaryJurisdiction === "none" ? null : common.secondaryJurisdiction,
+        language,
+        documentNumber: common.documentNumber,
+        placeOfSigning: common.placeOfSigning,
+        date: new Date().toISOString().slice(0, 10),
+        currency: common.currency,
+        details: wizardInput.details,
+        amounts: wizardInput.amounts,
+        courtVenue: wizardInput.courtVenue,
+        additionalInstructions,
       })
 
-      if (!response.ok) {
-        let message = `Failed to generate contract (status ${response.status})`
-
-        try {
-          const data = (await response.json()) as { error?: string }
-          if (data?.error) {
-            message = data.error
-          }
-        } catch {
-          // ignore JSON parse errors
-        }
-
-        throw new Error(message)
+      const contractCategoryMap: Record<ContractType, string> = {
+        employment: "labor",
+        sales: "civil",
+        nda: "confidentiality",
+        service: "civil",
+        lease: "civil",
+        partnership: "commercial",
       }
 
-      const data = (await response.json()) as {
-        content?: string
-        rag?: RagMetadata
-      }
-      const content = data.content ?? ""
-      if (data.rag) setRagData(data.rag)
-      setGeneratedContent(content)
+      const { document, rag } = await requestContractDocument({
+        prepared,
+        featureType: "contract_generation",
+        jurisdiction,
+        category: contractCategoryMap[contractType] ?? "civil",
+        outputLanguage: outputLanguageName,
+      })
+
+      if (rag) setRagData(rag)
+      setStored(toStoredContract(document, language, prepared.amounts, wizardInput.courtVenue))
       setCurrentStep(5)
     } catch (error) {
-      setGenerateError(
-        error instanceof Error
-          ? error.message
-          : t("contracts.errors.generateFailed")
-      )
+      if (error instanceof ContractValidationError) {
+        setGenerateError(t("contractForm.validationFailed"))
+        setGenerateErrorDetails(error.details)
+      } else {
+        setGenerateError(
+          error instanceof Error
+            ? error.message
+            : t("contracts.errors.generateFailed")
+        )
+      }
     } finally {
       setIsGenerating(false)
     }
   }
 
   async function handleSave() {
-    if (!generatedContent || !contractType || !jurisdiction || !details) return
+    if (!stored || !contractType || !jurisdiction || !details) return
 
     setSaveError(null)
     setSaveSuccess(false)
@@ -931,6 +951,8 @@ export default function ContractsWizardPage({
         contract_type: ContractType
         jurisdiction: Jurisdiction
         content: string
+        content_html: string
+        document: StoredContractDocument
         party_names: Record<string, string> | null
         matter_id?: string | null
         status: "draft" | string
@@ -946,7 +968,9 @@ export default function ContractsWizardPage({
         title: titleParts.join(" "),
         contract_type: contractType,
         jurisdiction,
-        content: generatedContent,
+        content: renderContractPlainText(stored),
+        content_html: renderContractHtmlFragment(stored),
+        document: stored,
         party_names: Object.keys(partyNames).length ? partyNames : null,
         matter_id: matterIdToSave,
         status: "draft",
@@ -1001,84 +1025,14 @@ export default function ContractsWizardPage({
   }
 
   function handleDownloadPdf() {
-    if (!generatedContent || !contractType || !jurisdiction) return
-
-    try {
-      const cleaned = cleanMarkdown(generatedContent)
-      const baseName = buildFileNameBase(contractType, jurisdiction) || "contract"
-
-      const printWindow = window.open("", "_blank")
-      if (!printWindow) return
-
-      printWindow.document.write(`
-        <!DOCTYPE html>
-        <html>
-          <head>
-            <meta charset="UTF-8">
-            <title>${baseName}</title>
-            <style>
-              body {
-                font-family: Arial, sans-serif;
-                font-size: 12pt;
-                line-height: 1.6;
-                margin: 50px;
-                color: #000;
-              }
-              pre {
-                white-space: pre-wrap;
-                font-family: Arial, sans-serif;
-              }
-            </style>
-          </head>
-          <body>
-            <pre>${cleaned}</pre>
-          </body>
-        </html>
-      `)
-
-      printWindow.document.close()
-      printWindow.focus()
-      printWindow.print()
-    } catch (error) {
-      if (process.env.NODE_ENV !== "production") {
-        // eslint-disable-next-line no-console
-        console.error(
-          "Failed to download PDF:",
-          error instanceof Error ? error.message : String(error)
-        )
-      }
-    }
+    if (!stored || !contractType || !jurisdiction) return
+    printContractPdf(stored, buildFileNameBase(contractType, jurisdiction) || "contract")
   }
 
   async function handleDownloadDocx() {
-    if (!generatedContent || !contractType || !jurisdiction) return
-
+    if (!stored || !contractType || !jurisdiction) return
     try {
-      const paragraphs = generatedContent
-        .split(/\r?\n\r?\n/)
-        .map((chunk) => chunk.trim())
-        .filter(Boolean)
-
-      const doc = new DocxDocument({
-        sections: [
-          {
-            properties: {},
-            children:
-              paragraphs.length > 0
-                ? paragraphs.map(
-                    (text) =>
-                      new Paragraph({
-                        text,
-                      })
-                  )
-                : [new Paragraph({ text: generatedContent })],
-          },
-        ],
-      })
-
-      const blob = await Packer.toBlob(doc)
-      const baseName = buildFileNameBase(contractType, jurisdiction) || "contract"
-      saveAs(blob, `${baseName}.docx`)
+      await downloadContractDocx(stored, buildFileNameBase(contractType, jurisdiction) || "contract")
     } catch (error) {
       if (process.env.NODE_ENV !== "production") {
         // eslint-disable-next-line no-console
@@ -1222,6 +1176,18 @@ export default function ContractsWizardPage({
               </SelectContent>
             </Select>
 
+            <ContractCommonFields
+              values={common}
+              onChange={handleCommonChange}
+              jurisdiction={jurisdiction}
+              jurisdictionOptions={JURISDICTION_OPTIONS.map((o) => ({
+                value: o.value,
+                label: uiLabelForJurisdiction(o.value),
+              }))}
+              t={t}
+              show={["secondaryJurisdiction", "currency"]}
+            />
+
             <div className="space-y-2">
               <Label>{t("matters.title")}</Label>
               <Select
@@ -1255,7 +1221,7 @@ export default function ContractsWizardPage({
     if (currentStep === 3) {
       const data = details?.data as Record<string, string> | null
 
-      const fieldConfigs: { name: string; label: string; type?: "date" }[] = []
+      const fieldConfigs: { name: string; label: string; type?: "date"; help?: string }[] = []
 
       if (details?.type === "employment") {
         fieldConfigs.push(
@@ -1265,8 +1231,8 @@ export default function ContractsWizardPage({
           { name: "employeeAddress", label: t("contracts.fields.employeeAddress") },
           { name: "jobTitle", label: t("contracts.fields.jobTitle") },
           { name: "startDate", label: t("contracts.fields.startDate"), type: "date" },
-          { name: "salary", label: t("contracts.fields.salary") },
-          { name: "workLocation", label: t("contracts.fields.workLocation") },
+          { name: "grossSalary", label: t("contractForm.grossSalary") },
+          { name: "workLocation", label: t("contractForm.workLocationAddress") },
           { name: "contractDuration", label: t("contracts.fields.contractDuration") }
         )
       } else if (details?.type === "service") {
@@ -1298,11 +1264,12 @@ export default function ContractsWizardPage({
           { name: "landlordAddress", label: t("contracts.fields.landlordAddress") },
           { name: "tenantName", label: t("contracts.fields.tenantName") },
           { name: "tenantAddress", label: t("contracts.fields.tenantAddress") },
-          { name: "propertyAddress", label: t("contracts.fields.propertyAddress") },
+          { name: "propertyAddress", label: t("contractForm.propertyAddressOptional") },
           { name: "monthlyRent", label: t("contracts.fields.monthlyRent") },
           { name: "depositAmount", label: t("contracts.fields.depositAmount") },
           { name: "leaseStartDate", label: t("contracts.fields.leaseStartDate"), type: "date" },
-          { name: "leaseDuration", label: t("contracts.fields.leaseDuration") }
+          { name: "leaseDuration", label: t("contracts.fields.leaseDuration") },
+          { name: "courtVenue", label: t("contractForm.courtVenue"), help: t("contractForm.courtVenueHelp") }
         )
       } else if (details?.type === "nda") {
         fieldConfigs.push(
@@ -1334,25 +1301,46 @@ export default function ContractsWizardPage({
               .replace("{total}", String(totalSteps))}
           </p>
 
+          <ContractCommonFields
+            values={common}
+            onChange={handleCommonChange}
+            jurisdiction={jurisdiction}
+            jurisdictionOptions={[]}
+            t={t}
+            errors={{ placeOfSigning: validationErrors.placeOfSigning }}
+            show={["placeOfSigning", "documentNumber"]}
+          />
+
           <div className="grid gap-4 md:grid-cols-2">
-            {fieldConfigs.map((field) => (
+            {fieldConfigs.map((field) => {
+              const isAmount = details ? AMOUNT_FIELDS[details.type].includes(field.name) : false
+              return (
               <div key={field.name} className="space-y-1.5">
                 <Label htmlFor={field.name}>{field.label}</Label>
                 <Input
                   id={field.name}
                   type={field.type ?? "text"}
+                  inputMode={isAmount ? "decimal" : undefined}
                   value={data?.[field.name] ?? ""}
                   onChange={(event) =>
                     handleDetailsChange(field.name, event.target.value)
                   }
                 />
+                {isAmount ? (
+                  <p className="text-xs text-muted-foreground">
+                    {t("contractForm.amountHelp")} · {common.currency}
+                  </p>
+                ) : field.help ? (
+                  <p className="text-xs text-muted-foreground">{field.help}</p>
+                ) : null}
                 {validationErrors[field.name] && (
                   <p className="text-xs text-destructive">
                     {validationErrors[field.name]}
                   </p>
                 )}
               </div>
-            ))}
+              )
+            })}
           </div>
 
           {validationErrors.details && (
@@ -1429,9 +1417,19 @@ export default function ContractsWizardPage({
           </div>
 
           {generateError && (
-            <p className="text-sm text-destructive" role="alert">
-              {generateError}
-            </p>
+            <div className="space-y-1 text-sm text-destructive" role="alert">
+              <p>{generateError}</p>
+              {generateErrorDetails.length > 0 && (
+                <>
+                  <p className="text-xs font-medium">{t("contractForm.validationDetails")}</p>
+                  <ul className="list-disc pl-5 text-xs">
+                    {generateErrorDetails.map((d, i) => (
+                      <li key={i}>{d}</li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </div>
           )}
 
           <div className="flex flex-wrap items-center gap-3">
@@ -1470,7 +1468,7 @@ export default function ContractsWizardPage({
             variant="outline"
             size="sm"
             onClick={handleDownloadPdf}
-            disabled={!generatedContent}
+            disabled={!stored}
           >
             {t("contracts.actions.downloadPdf")}
           </Button>
@@ -1479,7 +1477,7 @@ export default function ContractsWizardPage({
             variant="outline"
             size="sm"
             onClick={handleDownloadDocx}
-            disabled={!generatedContent}
+            disabled={!stored}
           >
             {t("contracts.actions.downloadDocx")}
           </Button>
@@ -1487,7 +1485,7 @@ export default function ContractsWizardPage({
             type="button"
             size="sm"
             onClick={handleSave}
-            disabled={!generatedContent}
+            disabled={!stored}
           >
             {t("contracts.actions.saveToContracts")}
           </Button>
@@ -1505,10 +1503,10 @@ export default function ContractsWizardPage({
         )}
 
         <div className="mt-2 rounded-md border bg-muted/40 p-4">
-          {generatedContent ? (
-            <pre className="max-h-[560px] overflow-y-auto whitespace-pre-wrap text-sm font-serif leading-relaxed text-foreground">
-              {generatedContent}
-            </pre>
+          {stored ? (
+            <div className="max-h-[720px] overflow-y-auto">
+              <ContractDocumentView stored={stored} />
+            </div>
           ) : (
             <p className="text-sm text-muted-foreground">
               {t("contracts.preview.empty")}
@@ -1605,10 +1603,10 @@ export default function ContractsWizardPage({
                   {t("contracts.preview.subtitle")}
                 </p>
                 <div className="mt-2 rounded-md border bg-background p-3">
-                  {generatedContent ? (
-                    <pre className="max-h-[520px] overflow-y-auto whitespace-pre-wrap text-sm font-serif leading-relaxed text-foreground">
-                      {generatedContent}
-                    </pre>
+                  {stored ? (
+                    <div className="max-h-[720px] overflow-y-auto">
+                      <ContractDocumentView stored={stored} />
+                    </div>
                   ) : (
                     <p className="text-sm text-muted-foreground">
                       {t("contracts.preview.empty")}
@@ -1668,8 +1666,12 @@ export default function ContractsWizardPage({
                   <p className="font-medium text-foreground">
                     {t("contracts.sidebar.content")}
                   </p>
-                  <div className="max-h-64 overflow-y-auto rounded-md border bg-muted/40 p-3">
-                    <pre className="whitespace-pre-wrap">{detail.content}</pre>
+                  <div className="max-h-96 overflow-y-auto rounded-md border bg-muted/40 p-3">
+                    {detail.stored ? (
+                      <ContractDocumentView stored={detail.stored} className="text-[10px]" />
+                    ) : (
+                      <pre className="whitespace-pre-wrap">{detail.content}</pre>
+                    )}
                   </div>
                 </div>
               </div>

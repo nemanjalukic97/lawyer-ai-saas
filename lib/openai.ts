@@ -4,6 +4,8 @@ export interface CallAIParams {
   systemPrompt: string
   userPrompt: string
   maxTokens?: number
+  /** Ask the model for a single JSON object (OpenAI json_object response format). */
+  jsonMode?: boolean
 }
 
 export interface CallAIResult {
@@ -34,6 +36,7 @@ export async function callAI({
   systemPrompt,
   userPrompt,
   maxTokens = 4000,
+  jsonMode = false,
 }: CallAIParams): Promise<CallAIResult> {
   if (!apiKey || !openai) {
     throw new OpenAIConfigError("OPENAI_API_KEY is not set")
@@ -46,6 +49,7 @@ export async function callAI({
       model: "gpt-4o",
       temperature: 0.3,
       max_tokens: safeMaxTokens,
+      ...(jsonMode ? { response_format: { type: "json_object" as const } } : {}),
       messages: [
         { role: "system", content: systemPrompt },
         { role: "user", content: userPrompt },
