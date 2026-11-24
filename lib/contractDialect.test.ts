@@ -172,37 +172,64 @@ test("št/šć pairs: Serbian takes the first, Bosnian and Croatian the second",
   assert.deepEqual(stsc("Zakupac koristi stan u svoju korist.", "serbian"), [])
 })
 
-/* ---------------- euro name follows the jurisdiction ---------------- */
+/* ---------------- euro name follows the LANGUAGE ---------------- */
 
-test("the euro's name follows the jurisdiction; declension follows the language", () => {
-  assert.equal(resolveContractDialect("sr", "montenegro").euroName, "euro")
-  assert.equal(resolveContractDialect("sr", "croatia").euroName, "euro")
-  assert.equal(resolveContractDialect("bs", "slovenia").euroName, "evro")
-  assert.equal(resolveContractDialect("hr", "slovenia").euroName, "evro")
-  assert.equal(resolveContractDialect("sr", "serbia").euroName, "evro")
-  assert.equal(resolveContractDialect("bs", "bih_fbih").euroName, "euro")
-  assert.equal(resolveContractDialect("sl", "croatia").euroName, null)
-
-  const words = (lang: "sr" | "bs" | "hr", j: "montenegro" | "slovenia" | "serbia" | "croatia") => {
-    const d = resolveContractDialect(lang, j)
-    return amountInWords(125000, "EUR", d.amountLocale, d.amountOptions)
+test("the euro's name follows the language, wherever the contract applies", () => {
+  const jurisdictions = ["serbia", "croatia", "bih_fbih", "bih_rs", "bih_brcko", "montenegro", "slovenia"] as const
+  for (const j of jurisdictions) {
+    assert.equal(resolveContractDialect("sr", j).euroName, "evro", `sr ${j}`)
+    assert.equal(resolveContractDialect("hr", j).euroName, "euro", `hr ${j}`)
+    assert.equal(resolveContractDialect("bs", j).euroName, "euro", `bs ${j}`)
+    assert.equal(resolveContractDialect("me", j).euroName, "euro", `me ${j}`)
+    assert.equal(resolveContractDialect("sl", j).euroName, "evro", `sl ${j}`)
+    assert.equal(resolveContractDialect("en", j).euroName, null, `en ${j}`)
   }
-  assert.equal(words("sr", "montenegro"), "hiljadu dvjesta pedeset eura")
+
+  const words = (lang: "sr" | "bs" | "hr" | "me" | "sl", j: (typeof jurisdictions)[number]) => {
+    const d = resolveContractDialect(lang, j)
+    return amountInWords(125000, "EUR", d.amountLocale)
+  }
+  // The two cases that came out wrong under the jurisdiction rule.
+  assert.equal(words("sr", "montenegro"), "hiljadu dvjesta pedeset evra")
+  assert.equal(words("hr", "slovenia"), "tisuću dvjesto pedeset eura")
+  // And the rest of the language rule.
   assert.equal(words("sr", "serbia"), "hiljadu dvesta pedeset evra")
-  assert.equal(words("hr", "slovenia"), "tisuću dvjesto pedeset evra")
-  assert.equal(words("bs", "slovenia"), "hiljadu dvjesta pedeset evra")
-  assert.equal(words("hr", "croatia"), "tisuću dvjesto pedeset eura")
-  // KM is konvertibilna marka whatever the language.
-  for (const lang of ["sr", "bs", "hr"] as const) {
+  assert.equal(words("me", "montenegro"), "hiljadu dvjesta pedeset eura")
+  assert.equal(words("bs", "slovenia"), "hiljadu dvjesta pedeset eura")
+  assert.equal(words("sl", "croatia"), "tisoč dvesto petdeset evrov")
+  assert.equal(words("sl", "slovenia"), "tisoč dvesto petdeset evrov")
+  // KM and RSD keep one name in every language.
+  for (const lang of ["sr", "bs", "hr", "me"] as const) {
     const d = resolveContractDialect(lang, "bih_rs")
-    assert.match(amountInWords(80000, "BAM", d.amountLocale, d.amountOptions) ?? "", /konvertibilnih maraka$/)
+    assert.match(amountInWords(80000, "BAM", d.amountLocale) ?? "", /konvertibilnih maraka$/)
+    assert.match(amountInWords(80000, "RSD", d.amountLocale) ?? "", /dinara$/)
   }
 })
 
-test("the wrong euro name in prose is caught", () => {
-  const m = findVarietyMismatches("Plaćanje se vrši u evrima, iznos u evrima.", "serbian", "euro")
-  assert.deepEqual(m.map((x) => [x.found, x.use, x.kind]), [["evrima", "eurima", "euro"]])
-  assert.deepEqual(findVarietyMismatches("Plaćanje u eurima.", "bosnian", "evro").map((x) => x.use), ["evrima"])
+test("the wrong euro name in prose is caught against the language's name", () => {
+  const sr = resolveContractDialect("sr", "montenegro")
+  assert.deepEqual(
+    findVarietyMismatches("Plaćanje se vrši u eurima, iznos u eurima.", sr.variety, sr.euroName).map((x) => [x.found, x.use, x.kind]),
+    [["eurima", "evrima", "euro"]],
+  )
+  const hr = resolveContractDialect("hr", "slovenia")
+  assert.deepEqual(findVarietyMismatches("Plaćanje u evrima.", hr.variety, hr.euroName).map((x) => x.use), ["eurima"])
+  const sl = resolveContractDialect("sl", "croatia")
+  assert.deepEqual(findVarietyMismatches("Plačilo v eurih.", sl.variety, sl.euroName).map((x) => x.use), ["evrih"])
+  assert.deepEqual(findVarietyMismatches("Plačilo v evrih.", sl.variety, sl.euroName), [])
+})
+
+test("Montenegrin takes korišćenje; its future tense and other pairs are not checked", () => {
+  const me = resolveContractDialect("me", "montenegro")
+  assert.equal(me.variety, "montenegrin")
+  assert.match(me.promptRules.join("\n"), /korišćenje \(not korištenje\)/)
+  const m = findVarietyMismatches(
+    "Korištenje stana je opće pravo; sporovi rješavat će se, a izvješće se šalje.",
+    me.variety,
+    me.euroName,
+  )
+  assert.deepEqual(m.map((x) => [x.found, x.use]), [["Korištenje", "korišćenje"]])
+  assert.deepEqual(findVarietyMismatches("Korišćenje stana.", me.variety, me.euroName), [])
 })
 
 test("one decision: Serbian in RS gets the ijekavian, merged-future and korišćenje rules", () => {
@@ -214,5 +241,4 @@ test("one decision: Serbian in RS gets the ijekavian, merged-future and korišć
   assert.match(rules, /korišćenje \(not korištenje\)/)
   const bs = resolveContractDialect("bs", "bih_fbih").promptRules.join("\n")
   assert.match(bs, /Bosnian writes it split — rješavat će se/)
-  assert.equal(resolveContractDialect("me", "montenegro").variety, null)
 })

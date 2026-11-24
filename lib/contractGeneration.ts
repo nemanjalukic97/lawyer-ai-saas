@@ -8,7 +8,6 @@ import {
   formatAmount,
   parseAmountToCents,
   type AmountLocale,
-  type AmountOptions,
   type Currency,
 } from "./amountInWords"
 import { reflexAllowList, resolveContractDialect } from "./contractDialect"
@@ -135,8 +134,6 @@ export function renderAmounts(
   currency: Currency,
   /** From resolveContractDialect(): Serbian words depend on the jurisdiction too. */
   locale: AmountLocale,
-  /** From resolveContractDialect(): the euro's name follows the jurisdiction. */
-  options: AmountOptions = {},
 ): { rendered: Record<string, string>; errors: AmountParseError[] } {
   const rendered: Record<string, string> = {}
   const errors: AmountParseError[] = []
@@ -147,7 +144,7 @@ export function renderAmounts(
       errors.push({ key: a.key, label: a.label })
       continue
     }
-    rendered[a.key] = formatAmount(cents, currency, locale, options)
+    rendered[a.key] = formatAmount(cents, currency, locale)
   }
   return { rendered, errors }
 }
@@ -163,7 +160,7 @@ export function prepareContractRequest(input: ContractGenerationInput): Prepared
       : null
   const isEmployment = input.documentKey === "employment"
 
-  const { rendered } = renderAmounts(input.amounts, input.currency, dialect.amountLocale, dialect.amountOptions)
+  const { rendered } = renderAmounts(input.amounts, input.currency, dialect.amountLocale)
   const amountKeys = Object.keys(rendered)
 
   const fixed = {
@@ -178,8 +175,12 @@ export function prepareContractRequest(input: ContractGenerationInput): Prepared
     `Write every string in ${lang}.`,
     ...dialect.promptRules,
     input.currency === "EUR" && dialect.euroName
-      ? `CURRENCY NAME: where this contract applies the euro is called "${dialect.euroName}" (${
-          dialect.euroName === "euro" ? "euro, eura, eurima" : "evro, evra, evrima"
+      ? `CURRENCY NAME: in ${dialect.promptLanguage.split(",")[0]} the euro is called "${dialect.euroName}" (${
+          dialect.language === "sl"
+            ? "evro, evra, evri, evrov"
+            : dialect.euroName === "euro"
+            ? "euro, eura, eurima"
+            : "evro, evra, evrima"
         }). If you name the currency outside a placeholder, use that name.`
       : "",
     secondary

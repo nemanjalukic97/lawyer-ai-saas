@@ -14,30 +14,31 @@
  *   future tense   Serbian merges (rješavaće se, platiće); Bosnian and Croatian
  *                  split (rješavat će se, platit će). Enforced for Serbian only.
  *   št / šć        korišćenje / korištenje, opšti / opći, izvještaj / izvješće.
- *   Montenegrin gets neither check: its norm was not verified here.
+ *   Montenegrin takes the Serbian korišćenje; its future tense and the
+ *   other pairs are not checked (its norm was not verified here).
  *
- * The euro's NAME follows the jurisdiction (euro in Croatia and Montenegro,
- * evro in Slovenia); elsewhere it is the language's default.
+ * Which currency a contract uses follows the jurisdiction (contractGeneration's
+ * DEFAULT_CURRENCY_BY_JURISDICTION). What the euro is CALLED follows the
+ * language — sr evro, hr/bs/me euro, sl evro — taken from amountInWords.
  */
 
-import type { AmountLocale, AmountOptions } from "./amountInWords"
+import { euroNameForLocale, type AmountLocale } from "./amountInWords"
 import type { ContractLanguage } from "./contractDocument"
 import type { ContractJurisdiction } from "./contractGeneration"
 
 export type Reflex = "ekavian" | "ijekavian"
-export type Variety = "serbian" | "bosnian" | "croatian"
+export type Variety = "serbian" | "bosnian" | "croatian" | "montenegrin"
 export type EuroName = "euro" | "evro"
 
 export type ContractDialect = {
   language: ContractLanguage
   /** null: no jat reflex to enforce (Slovenian, English) */
   reflex: Reflex | null
-  /** null: no morphology check (Montenegrin, Slovenian, English) */
+  /** null: no morphology check (Slovenian, English) */
   variety: Variety | null
-  /** Serbo-Croatian languages only; null for Slovenian and English. */
+  /** What this language calls the euro; null for English. */
   euroName: EuroName | null
   amountLocale: AmountLocale
-  amountOptions: AmountOptions
   /** How the prompt names the output language. */
   promptLanguage: string
   /** Prompt rules pinning reflex and morphology. */
@@ -74,13 +75,7 @@ const BOSNIAN_MORPHOLOGY =
 const CROATIAN_MORPHOLOGY =
   `FUTURE TENSE: Croatian writes it split — rješavat će se, platit će, bit će. Write korištenje (not korišćenje), opći / općina (not opšti / opština).`
 
-/** The euro's legal name where the contract applies; the language's own default elsewhere. */
-function euroNameFor(language: ContractLanguage, jurisdiction: ContractJurisdiction): EuroName | null {
-  if (language === "sl" || language === "en") return null
-  if (jurisdiction === "croatia" || jurisdiction === "montenegro") return "euro"
-  if (jurisdiction === "slovenia") return "evro"
-  return language === "sr" ? "evro" : "euro"
-}
+const MONTENEGRIN_MORPHOLOGY = `Write korišćenje (not korištenje).`
 
 const RUBRIKA_IJEKAVIAN = `"Rješavanje sporova", not "Rješavanje Sporova"; "Viša sila", not "Viša Sila"`
 
@@ -88,8 +83,6 @@ export function resolveContractDialect(
   language: ContractLanguage,
   jurisdiction: ContractJurisdiction,
 ): ContractDialect {
-  const euroName = euroNameFor(language, jurisdiction)
-  const amountOptions: AmountOptions = euroName ? { euroName } : {}
   switch (language) {
     case "sr": {
       const ijekavian = IJEKAVIAN_SERBIAN.has(jurisdiction)
@@ -97,9 +90,8 @@ export function resolveContractDialect(
         language,
         reflex: ijekavian ? "ijekavian" : "ekavian",
         variety: "serbian",
-        euroName,
         amountLocale: ijekavian ? "sr-ijekavian" : "sr",
-        amountOptions,
+        euroName: euroNameForLocale(ijekavian ? "sr-ijekavian" : "sr"),
         promptLanguage: `Serbian, ${ijekavian ? "ijekavian" : "ekavian"} pronunciation, Latin script`,
         promptRules: [ijekavian ? IJEKAVIAN_RULE : EKAVIAN_RULE, SERBIAN_MORPHOLOGY(ijekavian)],
         rubrikaExample: ijekavian
@@ -112,9 +104,8 @@ export function resolveContractDialect(
         language,
         reflex: "ijekavian",
         variety: "bosnian",
-        euroName,
         amountLocale: "bs",
-        amountOptions,
+        euroName: euroNameForLocale("bs"),
         promptLanguage: "Bosnian, ijekavian pronunciation, Latin script",
         promptRules: [IJEKAVIAN_RULE, BOSNIAN_MORPHOLOGY],
         rubrikaExample: RUBRIKA_IJEKAVIAN,
@@ -123,12 +114,11 @@ export function resolveContractDialect(
       return {
         language,
         reflex: "ijekavian",
-        variety: null,
-        euroName,
+        variety: "montenegrin",
         amountLocale: "me",
-        amountOptions,
+        euroName: euroNameForLocale("me"),
         promptLanguage: "Montenegrin, ijekavian pronunciation, Latin script",
-        promptRules: [IJEKAVIAN_RULE],
+        promptRules: [IJEKAVIAN_RULE, MONTENEGRIN_MORPHOLOGY],
         rubrikaExample: RUBRIKA_IJEKAVIAN,
       }
     case "hr":
@@ -136,9 +126,8 @@ export function resolveContractDialect(
         language,
         reflex: "ijekavian",
         variety: "croatian",
-        euroName,
         amountLocale: "hr",
-        amountOptions,
+        euroName: euroNameForLocale("hr"),
         promptLanguage: "Croatian, Latin script",
         promptRules: [CROATIAN_MORPHOLOGY],
         rubrikaExample: RUBRIKA_IJEKAVIAN,
@@ -148,9 +137,8 @@ export function resolveContractDialect(
         language,
         reflex: null,
         variety: null,
-        euroName: null,
         amountLocale: "sl",
-        amountOptions: {},
+        euroName: euroNameForLocale("sl"),
         promptLanguage: "Slovenian",
         promptRules: [],
         rubrikaExample: `"Reševanje sporov", not "Reševanje Sporov"; "Višja sila", not "Višja Sila"`,
@@ -160,9 +148,8 @@ export function resolveContractDialect(
         language,
         reflex: null,
         variety: null,
-        euroName: null,
         amountLocale: "en",
-        amountOptions: {},
+        euroName: euroNameForLocale("en"),
         promptLanguage: "English",
         promptRules: [],
         rubrikaExample: `"Dispute resolution", not "Dispute Resolution"`,
@@ -275,30 +262,55 @@ const T_FINAL_NON_VERBS = new Set([
 /** Modals cut to -t take an infinitive after the auxiliary and are still split futures. */
 const T_FINAL_MODALS = new Set(["morat", "trebat", "htjet", "htet", "smjet", "smet", "željet", "želet"])
 
-/** [Serbian pattern, Bosnian/Croatian pattern, Serbian hint, B/C hint, flag in bs, flag in hr] */
-const ST_SC_PAIRS: Array<[string, string, string, string, boolean, boolean]> = [
-  // korišćenje / korištenje: Bosnian and Croatian both reject the Serbian šć.
-  ["(?:is|pri)?korišć\\p{L}*", "(?:is|pri)?korišt\\p{L}*", "korišćenje", "korištenje", true, true],
-  // opšti / opći: Croatian rejects opšti; Bosnian accepts both, so it is not flagged there.
-  ["u?opšt\\p{L}*", "u?opć\\p{L}*", "opšti / opština", "opći / općina", false, true],
-  // izvještaj / izvješće: Serbian rejects izvješće. Bosnian and Croatian also use
-  // izvještaj, so it is never flagged for them.
-  ["izvj?eštaj\\p{L}*", "izvješć\\p{L}*", "izvještaj", "izvješće", false, false],
+/**
+ * A closed list of št/šć pairs. Each says which side each variety requires:
+ * "sr" = the Serbian form (first), "bc" = the Bosnian/Croatian form (second),
+ * null = both accepted there, so never flagged.
+ */
+const ST_SC_PAIRS: Array<{
+  sr: string
+  bc: string
+  srHint: string
+  bcHint: string
+  require: Record<Variety, "sr" | "bc" | null>
+}> = [
+  // korišćenje / korištenje: Serbian and Montenegrin šć, Bosnian and Croatian št.
+  {
+    sr: "(?:is|pri)?korišć\\p{L}*",
+    bc: "(?:is|pri)?korišt\\p{L}*",
+    srHint: "korišćenje",
+    bcHint: "korištenje",
+    require: { serbian: "sr", montenegrin: "sr", bosnian: "bc", croatian: "bc" },
+  },
+  // opšti / opći: Bosnian accepts both; Montenegrin not verified.
+  {
+    sr: "u?opšt\\p{L}*",
+    bc: "u?opć\\p{L}*",
+    srHint: "opšti / opština",
+    bcHint: "opći / općina",
+    require: { serbian: "sr", montenegrin: null, bosnian: null, croatian: "bc" },
+  },
+  // izvještaj / izvješće: Serbian rejects izvješće; Bosnian and Croatian also use izvještaj.
+  {
+    sr: "izvj?eštaj\\p{L}*",
+    bc: "izvješć\\p{L}*",
+    srHint: "izvještaj",
+    bcHint: "izvješće",
+    require: { serbian: "sr", montenegrin: null, bosnian: null, croatian: null },
+  },
 ]
 
-const SERBIAN_FORMS = ST_SC_PAIRS.map(([sr, , , bcHint, inBs, inHr]) => ({
-  re: new RegExp(`^(?:${sr})$`, "u"),
-  use: bcHint,
-  inBs,
-  inHr,
-}))
-const BC_FORMS = ST_SC_PAIRS.map(([, bc, srHint]) => ({
-  re: new RegExp(`^(?:${bc})$`, "u"),
-  use: srHint,
+const PAIR_RES = ST_SC_PAIRS.map((p) => ({
+  srRe: new RegExp(`^(?:${p.sr})$`, "u"),
+  bcRe: new RegExp(`^(?:${p.bc})$`, "u"),
+  srHint: p.srHint,
+  bcHint: p.bcHint,
+  require: p.require,
 }))
 
-const EVRO_FORMS = /^evr(?:o|a|u|om|ima|i)$/u
-const EURO_FORMS = /^eur(?:o|a|u|om|ima|i)$/u
+// Serbo-Croatian and Slovenian case endings of evro / euro.
+const EVRO_FORMS = /^evr(?:o|a|u|om|ima|i|ov|ih|oma)$/u
+const EURO_FORMS = /^eur(?:o|a|u|om|ima|i|ov|ih|oma)$/u
 
 export type VarietyMismatch = { found: string; use: string; kind: "future" | "st-sc" | "euro" }
 
@@ -330,18 +342,15 @@ export function findVarietyMismatches(
     const word = m[0]
     const lower = word.toLocaleLowerCase()
     if (seen.has(lower) || allow.has(lower)) continue
-    if (variety === "serbian") {
-      const hit = BC_FORMS.find((f) => f.re.test(lower))
+    if (variety) {
+      const hit = PAIR_RES.find(
+        (p) =>
+          (p.require[variety] === "sr" && p.bcRe.test(lower)) ||
+          (p.require[variety] === "bc" && p.srRe.test(lower)),
+      )
       if (hit) {
         seen.add(lower)
-        out.push({ found: word, use: hit.use, kind: "st-sc" })
-        continue
-      }
-    } else if (variety === "bosnian" || variety === "croatian") {
-      const hit = SERBIAN_FORMS.find((f) => f.re.test(lower) && (variety === "bosnian" ? f.inBs : f.inHr))
-      if (hit) {
-        seen.add(lower)
-        out.push({ found: word, use: hit.use, kind: "st-sc" })
+        out.push({ found: word, use: hit.require[variety] === "sr" ? hit.srHint : hit.bcHint, kind: "st-sc" })
         continue
       }
     }

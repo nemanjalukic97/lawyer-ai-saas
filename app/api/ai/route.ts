@@ -91,7 +91,7 @@ interface AiRequestBody {
     forbidNet?: boolean
     reflex?: "ekavian" | "ijekavian" | null
     reflexAllow?: string[]
-    variety?: "serbian" | "bosnian" | "croatian" | null
+    variety?: "serbian" | "bosnian" | "croatian" | "montenegrin" | null
     euroName?: "euro" | "evro" | null
     fixed: {
       documentNumber: string | null
@@ -116,7 +116,10 @@ function readContractSpec(body: AiRequestBody): AiRequestBody["contract"] | null
     reflexAllow: Array.isArray(c.reflexAllow)
       ? c.reflexAllow.filter((w): w is string => typeof w === "string").slice(0, 500)
       : [],
-    variety: c.variety === "serbian" || c.variety === "bosnian" || c.variety === "croatian" ? c.variety : null,
+    variety:
+      c.variety === "serbian" || c.variety === "bosnian" || c.variety === "croatian" || c.variety === "montenegrin"
+        ? c.variety
+        : null,
     euroName: c.euroName === "euro" || c.euroName === "evro" ? c.euroName : null,
     fixed: { documentNumber: f.documentNumber, place: f.place, date: f.date, legalBasis: null },
   }

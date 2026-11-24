@@ -452,7 +452,7 @@ export function validateContractDocument(input: unknown, ctx: ValidationContext)
         } else if (m.kind === "st-sc") {
           errors.push(`${where} uses "${m.found}", which is not ${varietyName} — write "${m.use}"`)
         } else {
-          errors.push(`${where} calls the currency "${m.found}"; where this contract applies it is "${m.use}"`)
+          errors.push(`${where} calls the euro "${m.found}"; in the language of this contract it is "${m.use}"`)
         }
       }
     }
