@@ -73,6 +73,8 @@ test("prepareContractRequest renders amounts, names both jurisdictions, marks mi
     requiredAmountKeys: ["monthlyRent"],
     forbidNet: false,
     reflex: "ijekavian",
+    variety: "bosnian",
+    euroName: "euro",
     reflexAllow: ["bijeljina", "marko", "marković"],
   })
   assert.deepEqual(p.fixed, { documentNumber: null, place: "Bijeljina", date: "24.11.2026.", legalBasis: null })

@@ -8,23 +8,40 @@
  *   Serbian in Republika Srpska, FBiH, Brčko, Montenegro  ijekavian  prije, dvije, dvjesta
  *   Bosnian, Montenegrin, Croatian                       ijekavian
  *   Slovenian, English                                    no reflex check
+ *
+ * A second, separate axis is the VARIETY's morphology (Serbian vs Bosnian vs
+ * Croatian), independent of the reflex:
+ *   future tense   Serbian merges (rješavaće se, platiće); Bosnian and Croatian
+ *                  split (rješavat će se, platit će). Enforced for Serbian only.
+ *   št / šć        korišćenje / korištenje, opšti / opći, izvještaj / izvješće.
+ *   Montenegrin gets neither check: its norm was not verified here.
+ *
+ * The euro's NAME follows the jurisdiction (euro in Croatia and Montenegro,
+ * evro in Slovenia); elsewhere it is the language's default.
  */
 
-import type { AmountLocale } from "./amountInWords"
+import type { AmountLocale, AmountOptions } from "./amountInWords"
 import type { ContractLanguage } from "./contractDocument"
 import type { ContractJurisdiction } from "./contractGeneration"
 
 export type Reflex = "ekavian" | "ijekavian"
+export type Variety = "serbian" | "bosnian" | "croatian"
+export type EuroName = "euro" | "evro"
 
 export type ContractDialect = {
   language: ContractLanguage
   /** null: no jat reflex to enforce (Slovenian, English) */
   reflex: Reflex | null
+  /** null: no morphology check (Montenegrin, Slovenian, English) */
+  variety: Variety | null
+  /** Serbo-Croatian languages only; null for Slovenian and English. */
+  euroName: EuroName | null
   amountLocale: AmountLocale
+  amountOptions: AmountOptions
   /** How the prompt names the output language. */
   promptLanguage: string
-  /** Extra prompt rule pinning the reflex, or null. */
-  promptRule: string | null
+  /** Prompt rules pinning reflex and morphology. */
+  promptRules: string[]
   rubrikaExample: string
 }
 
@@ -46,66 +63,108 @@ const IJEKAVIAN_RULE =
   `Never write ekavian forms (pre, mesec, primerak, dve, obaveštenje, izmene, cena, vreme, rešavanje, mesto). ` +
   `Rewrite descriptive values from the details into ijekavian (a duration "12 meseci" becomes "12 mjeseci"); keep names and addresses exactly as given.`
 
+const SERBIAN_MORPHOLOGY = (ijekavian: boolean) =>
+  `FUTURE TENSE: Serbian writes it merged — ${ijekavian ? "rješavaće se" : "rešavaće se"}, platiće, obavljaće, biće, radiću. ` +
+  `Never the split infinitive form (${ijekavian ? "rješavat će se" : "rešavat će se"}, platit će, bit će). ` +
+  `Write korišćenje (not korištenje), opšti / opština (not opći / općina), ${ijekavian ? "izvještaj" : "izveštaj"} (not izvješće).`
+
+const BOSNIAN_MORPHOLOGY =
+  `FUTURE TENSE: Bosnian writes it split — rješavat će se, platit će, bit će. Write korištenje (not korišćenje).`
+
+const CROATIAN_MORPHOLOGY =
+  `FUTURE TENSE: Croatian writes it split — rješavat će se, platit će, bit će. Write korištenje (not korišćenje), opći / općina (not opšti / opština).`
+
+/** The euro's legal name where the contract applies; the language's own default elsewhere. */
+function euroNameFor(language: ContractLanguage, jurisdiction: ContractJurisdiction): EuroName | null {
+  if (language === "sl" || language === "en") return null
+  if (jurisdiction === "croatia" || jurisdiction === "montenegro") return "euro"
+  if (jurisdiction === "slovenia") return "evro"
+  return language === "sr" ? "evro" : "euro"
+}
+
+const RUBRIKA_IJEKAVIAN = `"Rješavanje sporova", not "Rješavanje Sporova"; "Viša sila", not "Viša Sila"`
+
 export function resolveContractDialect(
   language: ContractLanguage,
   jurisdiction: ContractJurisdiction,
 ): ContractDialect {
+  const euroName = euroNameFor(language, jurisdiction)
+  const amountOptions: AmountOptions = euroName ? { euroName } : {}
   switch (language) {
     case "sr": {
       const ijekavian = IJEKAVIAN_SERBIAN.has(jurisdiction)
-      return ijekavian
-        ? {
-            language,
-            reflex: "ijekavian",
-            amountLocale: "sr-ijekavian",
-            promptLanguage: "Serbian, ijekavian pronunciation, Latin script",
-            promptRule: IJEKAVIAN_RULE,
-            rubrikaExample: `"Rješavanje sporova", not "Rješavanje Sporova"; "Viša sila", not "Viša Sila"`,
-          }
-        : {
-            language,
-            reflex: "ekavian",
-            amountLocale: "sr",
-            promptLanguage: "Serbian, ekavian pronunciation, Latin script",
-            promptRule: EKAVIAN_RULE,
-            rubrikaExample: `"Rešavanje sporova", not "Rešavanje Sporova"; "Viša sila", not "Viša Sila"`,
-          }
+      return {
+        language,
+        reflex: ijekavian ? "ijekavian" : "ekavian",
+        variety: "serbian",
+        euroName,
+        amountLocale: ijekavian ? "sr-ijekavian" : "sr",
+        amountOptions,
+        promptLanguage: `Serbian, ${ijekavian ? "ijekavian" : "ekavian"} pronunciation, Latin script`,
+        promptRules: [ijekavian ? IJEKAVIAN_RULE : EKAVIAN_RULE, SERBIAN_MORPHOLOGY(ijekavian)],
+        rubrikaExample: ijekavian
+          ? RUBRIKA_IJEKAVIAN
+          : `"Rešavanje sporova", not "Rešavanje Sporova"; "Viša sila", not "Viša Sila"`,
+      }
     }
     case "bs":
+      return {
+        language,
+        reflex: "ijekavian",
+        variety: "bosnian",
+        euroName,
+        amountLocale: "bs",
+        amountOptions,
+        promptLanguage: "Bosnian, ijekavian pronunciation, Latin script",
+        promptRules: [IJEKAVIAN_RULE, BOSNIAN_MORPHOLOGY],
+        rubrikaExample: RUBRIKA_IJEKAVIAN,
+      }
     case "me":
       return {
         language,
         reflex: "ijekavian",
-        amountLocale: language,
-        promptLanguage: `${language === "bs" ? "Bosnian" : "Montenegrin"}, ijekavian pronunciation, Latin script`,
-        promptRule: IJEKAVIAN_RULE,
-        rubrikaExample: `"Rješavanje sporova", not "Rješavanje Sporova"; "Viša sila", not "Viša Sila"`,
+        variety: null,
+        euroName,
+        amountLocale: "me",
+        amountOptions,
+        promptLanguage: "Montenegrin, ijekavian pronunciation, Latin script",
+        promptRules: [IJEKAVIAN_RULE],
+        rubrikaExample: RUBRIKA_IJEKAVIAN,
       }
     case "hr":
       return {
         language,
         reflex: "ijekavian",
+        variety: "croatian",
+        euroName,
         amountLocale: "hr",
+        amountOptions,
         promptLanguage: "Croatian, Latin script",
-        promptRule: null,
-        rubrikaExample: `"Rješavanje sporova", not "Rješavanje Sporova"; "Viša sila", not "Viša Sila"`,
+        promptRules: [CROATIAN_MORPHOLOGY],
+        rubrikaExample: RUBRIKA_IJEKAVIAN,
       }
     case "sl":
       return {
         language,
         reflex: null,
+        variety: null,
+        euroName: null,
         amountLocale: "sl",
+        amountOptions: {},
         promptLanguage: "Slovenian",
-        promptRule: null,
+        promptRules: [],
         rubrikaExample: `"Reševanje sporov", not "Reševanje Sporov"; "Višja sila", not "Višja Sila"`,
       }
     default:
       return {
         language,
         reflex: null,
+        variety: null,
+        euroName: null,
         amountLocale: "en",
+        amountOptions: {},
         promptLanguage: "English",
-        promptRule: null,
+        promptRules: [],
         rubrikaExample: `"Dispute resolution", not "Dispute Resolution"`,
       }
   }
@@ -193,4 +252,106 @@ export function reflexAllowList(values: string[]): string[] {
     for (const m of v.matchAll(/\p{L}+/gu)) words.add(m[0].toLocaleLowerCase())
   }
   return [...words]
+}
+
+/* ------------------------------------------------------------------ */
+/* Variety check: future tense, št/šć, euro name                       */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Split future: an infinitive cut to -t, then the auxiliary. "rješavat će se",
+ * "platit će", "bit ćemo". Captures the word, the auxiliary, an optional "se"
+ * and the next word (to tell a noun subject from a cut infinitive, below).
+ */
+const SPLIT_FUTURE = /(?<!\p{L})(\p{L}+t)\s+(će|ću|ćeš|ćemo|ćete)(?!\p{L})(\s+se(?!\p{L}))?(?:\s+(\p{L}+))?/gu
+
+/** Nouns and numerals ending in -t that are subjects, not cut infinitives: "depozit će biti …". */
+const T_FINAL_NON_VERBS = new Set([
+  "depozit", "predmet", "kredit", "dokument", "objekat", "objekt", "projekat", "projekt",
+  "kvalitet", "rezultat", "subjekt", "aspekt", "efekat", "akt", "kontakt", "transport",
+  "kapital", "savjet", "savet", "komitet", "budžet", "paket", "list", "put", "svijet", "svet",
+  "posjet", "poset", "most", "advokat", "kandidat", "pet", "šest", "deset",
+])
+/** Modals cut to -t take an infinitive after the auxiliary and are still split futures. */
+const T_FINAL_MODALS = new Set(["morat", "trebat", "htjet", "htet", "smjet", "smet", "željet", "želet"])
+
+/** [Serbian pattern, Bosnian/Croatian pattern, Serbian hint, B/C hint, flag in bs, flag in hr] */
+const ST_SC_PAIRS: Array<[string, string, string, string, boolean, boolean]> = [
+  // korišćenje / korištenje: Bosnian and Croatian both reject the Serbian šć.
+  ["(?:is|pri)?korišć\\p{L}*", "(?:is|pri)?korišt\\p{L}*", "korišćenje", "korištenje", true, true],
+  // opšti / opći: Croatian rejects opšti; Bosnian accepts both, so it is not flagged there.
+  ["u?opšt\\p{L}*", "u?opć\\p{L}*", "opšti / opština", "opći / općina", false, true],
+  // izvještaj / izvješće: Serbian rejects izvješće. Bosnian and Croatian also use
+  // izvještaj, so it is never flagged for them.
+  ["izvj?eštaj\\p{L}*", "izvješć\\p{L}*", "izvještaj", "izvješće", false, false],
+]
+
+const SERBIAN_FORMS = ST_SC_PAIRS.map(([sr, , , bcHint, inBs, inHr]) => ({
+  re: new RegExp(`^(?:${sr})$`, "u"),
+  use: bcHint,
+  inBs,
+  inHr,
+}))
+const BC_FORMS = ST_SC_PAIRS.map(([, bc, srHint]) => ({
+  re: new RegExp(`^(?:${bc})$`, "u"),
+  use: srHint,
+}))
+
+const EVRO_FORMS = /^evr(?:o|a|u|om|ima|i)$/u
+const EURO_FORMS = /^eur(?:o|a|u|om|ima|i)$/u
+
+export type VarietyMismatch = { found: string; use: string; kind: "future" | "st-sc" | "euro" }
+
+export function findVarietyMismatches(
+  text: string,
+  variety: Variety | null,
+  euroName: EuroName | null,
+  allow: ReadonlySet<string> = new Set(),
+): VarietyMismatch[] {
+  const out: VarietyMismatch[] = []
+  const seen = new Set<string>()
+
+  if (variety === "serbian") {
+    for (const m of text.matchAll(SPLIT_FUTURE)) {
+      const word = m[1]
+      const lower = word.toLocaleLowerCase()
+      if (allow.has(lower) || T_FINAL_NON_VERBS.has(lower) || /(?:naest|deset)$/u.test(lower)) continue
+      const next = (m[4] ?? "").toLocaleLowerCase()
+      // "Depozit će se vratiti": a subject, the auxiliary, then an infinitive.
+      if (!T_FINAL_MODALS.has(lower) && /(?:ti|ći)$/u.test(next)) continue
+      const phrase = `${word} ${m[2]}${m[3] ? " se" : ""}`
+      if (seen.has(phrase)) continue
+      seen.add(phrase)
+      out.push({ found: phrase, use: `${word.slice(0, -1)}${m[2]}${m[3] ? " se" : ""}`, kind: "future" })
+    }
+  }
+
+  for (const m of text.matchAll(/\p{L}+/gu)) {
+    const word = m[0]
+    const lower = word.toLocaleLowerCase()
+    if (seen.has(lower) || allow.has(lower)) continue
+    if (variety === "serbian") {
+      const hit = BC_FORMS.find((f) => f.re.test(lower))
+      if (hit) {
+        seen.add(lower)
+        out.push({ found: word, use: hit.use, kind: "st-sc" })
+        continue
+      }
+    } else if (variety === "bosnian" || variety === "croatian") {
+      const hit = SERBIAN_FORMS.find((f) => f.re.test(lower) && (variety === "bosnian" ? f.inBs : f.inHr))
+      if (hit) {
+        seen.add(lower)
+        out.push({ found: word, use: hit.use, kind: "st-sc" })
+        continue
+      }
+    }
+    if (euroName === "euro" && EVRO_FORMS.test(lower)) {
+      seen.add(lower)
+      out.push({ found: word, use: `eur${lower.slice(3)}`, kind: "euro" })
+    } else if (euroName === "evro" && EURO_FORMS.test(lower)) {
+      seen.add(lower)
+      out.push({ found: word, use: `evr${lower.slice(3)}`, kind: "euro" })
+    }
+  }
+  return out
 }

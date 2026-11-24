@@ -7,7 +7,13 @@
  */
 
 import type { AmountLanguage } from "./amountInWords"
-import { findReflexMismatches, type Reflex } from "./contractDialect"
+import {
+  findReflexMismatches,
+  findVarietyMismatches,
+  type EuroName,
+  type Reflex,
+  type Variety,
+} from "./contractDialect"
 
 export type ContractLanguage = AmountLanguage
 
@@ -235,6 +241,10 @@ export type ValidationContext = {
   reflex?: Reflex | null
   /** Lower-cased words the user typed (names, addresses), exempt from the reflex check. */
   reflexAllow?: string[]
+  /** Morphology of the variety (future tense, št/šć); null/absent: no check. */
+  variety?: Variety | null
+  /** The euro's name where the contract applies; null/absent: no check. */
+  euroName?: EuroName | null
 }
 
 export type ValidationResult =
@@ -418,7 +428,7 @@ export function validateContractDocument(input: unknown, ctx: ValidationContext)
       }
     }
   }
-  if (ctx.reflex) {
+  if (ctx.reflex || ctx.variety || ctx.euroName) {
     const allow = new Set(ctx.reflexAllow ?? [])
     const prose: Array<{ where: string; text: string }> = []
     if (isStr(o.title)) prose.push({ where: "title", text: o.title })
@@ -428,9 +438,22 @@ export function validateContractDocument(input: unknown, ctx: ValidationContext)
     parties.forEach((p, i) => prose.push({ where: `parties[${i}].role`, text: p.role }))
     signatories.forEach((sg, i) => prose.push({ where: `signatories[${i}].role`, text: sg.role }))
     const other = ctx.reflex === "ijekavian" ? "ekavian" : "ijekavian"
+    const varietyName = ctx.variety ? ctx.variety.charAt(0).toUpperCase() + ctx.variety.slice(1) : ""
     for (const { where, text } of prose) {
-      for (const m of findReflexMismatches(stripPlaceholders(text), ctx.reflex, allow)) {
-        errors.push(`${where} uses the ${other} form "${m.word}"; the whole contract must be ${ctx.reflex} — write "${m.use}"`)
+      const plain = stripPlaceholders(text)
+      if (ctx.reflex) {
+        for (const m of findReflexMismatches(plain, ctx.reflex, allow)) {
+          errors.push(`${where} uses the ${other} form "${m.word}"; the whole contract must be ${ctx.reflex} — write "${m.use}"`)
+        }
+      }
+      for (const m of findVarietyMismatches(plain, ctx.variety ?? null, ctx.euroName ?? null, allow)) {
+        if (m.kind === "future") {
+          errors.push(`${where} uses the split future "${m.found}"; ${varietyName} merges it — write "${m.use}"`)
+        } else if (m.kind === "st-sc") {
+          errors.push(`${where} uses "${m.found}", which is not ${varietyName} — write "${m.use}"`)
+        } else {
+          errors.push(`${where} calls the currency "${m.found}"; where this contract applies it is "${m.use}"`)
+        }
       }
     }
   }

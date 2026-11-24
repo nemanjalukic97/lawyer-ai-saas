@@ -91,6 +91,8 @@ interface AiRequestBody {
     forbidNet?: boolean
     reflex?: "ekavian" | "ijekavian" | null
     reflexAllow?: string[]
+    variety?: "serbian" | "bosnian" | "croatian" | null
+    euroName?: "euro" | "evro" | null
     fixed: {
       documentNumber: string | null
       place: string
@@ -114,6 +116,8 @@ function readContractSpec(body: AiRequestBody): AiRequestBody["contract"] | null
     reflexAllow: Array.isArray(c.reflexAllow)
       ? c.reflexAllow.filter((w): w is string => typeof w === "string").slice(0, 500)
       : [],
+    variety: c.variety === "serbian" || c.variety === "bosnian" || c.variety === "croatian" ? c.variety : null,
+    euroName: c.euroName === "euro" || c.euroName === "evro" ? c.euroName : null,
     fixed: { documentNumber: f.documentNumber, place: f.place, date: f.date, legalBasis: null },
   }
 }
@@ -428,6 +432,8 @@ export async function POST(req: NextRequest) {
           forbidNet: contractSpec.forbidNet,
           reflex: contractSpec.reflex,
           reflexAllow: contractSpec.reflexAllow,
+          variety: contractSpec.variety,
+          euroName: contractSpec.euroName,
         },
         fixed: contractSpec.fixed,
         log: (a) => {

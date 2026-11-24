@@ -5,7 +5,8 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import { findReflexMismatches, resolveContractDialect } from "./contractDialect"
+import { findReflexMismatches, findVarietyMismatches, resolveContractDialect } from "./contractDialect"
+import { amountInWords } from "./amountInWords"
 import { prepareContractRequest } from "./contractGeneration"
 import { validateContractDocument } from "./contractDocument"
 
@@ -106,4 +107,112 @@ test("the validator rejects a mixed contract and names the fix", () => {
     { requiredAmountKeys: [], reflex: "ijekavian" },
   )
   assert.ok(ok.ok)
+})
+
+/* ---------------- variety: future tense ---------------- */
+
+const futures = (text: string, variety: "serbian" | "bosnian" | "croatian") =>
+  findVarietyMismatches(text, variety, null).filter((m) => m.kind === "future")
+
+test("Serbian: the split future is caught and the merged form named, in both reflexes", () => {
+  assert.deepEqual(
+    futures("Svi sporovi rješavat će se sporazumno.", "serbian").map((m) => [m.found, m.use]),
+    [["rješavat će se", "rješavaće se"]],
+  )
+  assert.deepEqual(
+    futures("Sporovi rešavat će se sporazumno, a zakupac platit će zakupninu i bit ćemo obaviješteni.", "serbian").map((m) => m.use),
+    ["rešavaće se", "platiće", "bićemo"],
+  )
+  assert.deepEqual(futures("Radnik obavljat ću poslove.", "serbian").map((m) => m.use), ["obavljaću"])
+  // A modal cut to -t is still a split future even before an infinitive.
+  assert.deepEqual(futures("Zakupac morat će platiti.", "serbian").map((m) => m.use), ["moraće"])
+})
+
+test("Serbian: merged futures, -ći infinitives and noun subjects pass", () => {
+  const fine = [
+    "Sporovi će se rješavati sporazumno.",
+    "Sporovi rješavaće se sporazumno, a zakupac platiće zakupninu.",
+    "Radnik će obavljati poslove.",
+    "Ugovor može doći će u obzir.",
+    "Depozit će biti vraćen zakupcu.",
+    "Depozit će se vratiti zakupcu.",
+    "Predmet će biti predat.",
+    "Dokument će sadržati podatke.",
+  ]
+  for (const s of fine) assert.deepEqual(futures(s, "serbian"), [], s)
+})
+
+test("Bosnian and Croatian: the split future is correct and never flagged", () => {
+  assert.deepEqual(futures("Svi sporovi rješavat će se sporazumno.", "bosnian"), [])
+  assert.deepEqual(futures("Zakupac platit će zakupninu.", "croatian"), [])
+})
+
+/* ---------------- variety: št / šć ---------------- */
+
+const stsc = (text: string, variety: "serbian" | "bosnian" | "croatian") =>
+  findVarietyMismatches(text, variety, null).filter((m) => m.kind === "st-sc").map((m) => [m.found, m.use])
+
+test("št/šć pairs: Serbian takes the first, Bosnian and Croatian the second", () => {
+  const bc = "Zakupac koristi stan, a korištenje je opće pravo; izvješće se dostavlja općini."
+  assert.deepEqual(stsc(bc, "serbian"), [
+    ["korištenje", "korišćenje"],
+    ["opće", "opšti / opština"],
+    ["izvješće", "izvještaj"],
+    ["općini", "opšti / opština"],
+  ])
+  const sr = "Korišćenje stana je opšte pravo; izvještaj se dostavlja opštini."
+  assert.deepEqual(stsc(sr, "croatian"), [
+    ["Korišćenje", "korištenje"],
+    ["opšte", "opći / općina"],
+    ["opštini", "opći / općina"],
+  ])
+  // Bosnian accepts opšti and izvještaj; only korišćenje is wrong there.
+  assert.deepEqual(stsc(sr, "bosnian"), [["Korišćenje", "korištenje"]])
+  // "koristi" / "korist" are not the derived noun and never flagged.
+  assert.deepEqual(stsc("Zakupac koristi stan u svoju korist.", "serbian"), [])
+})
+
+/* ---------------- euro name follows the jurisdiction ---------------- */
+
+test("the euro's name follows the jurisdiction; declension follows the language", () => {
+  assert.equal(resolveContractDialect("sr", "montenegro").euroName, "euro")
+  assert.equal(resolveContractDialect("sr", "croatia").euroName, "euro")
+  assert.equal(resolveContractDialect("bs", "slovenia").euroName, "evro")
+  assert.equal(resolveContractDialect("hr", "slovenia").euroName, "evro")
+  assert.equal(resolveContractDialect("sr", "serbia").euroName, "evro")
+  assert.equal(resolveContractDialect("bs", "bih_fbih").euroName, "euro")
+  assert.equal(resolveContractDialect("sl", "croatia").euroName, null)
+
+  const words = (lang: "sr" | "bs" | "hr", j: "montenegro" | "slovenia" | "serbia" | "croatia") => {
+    const d = resolveContractDialect(lang, j)
+    return amountInWords(125000, "EUR", d.amountLocale, d.amountOptions)
+  }
+  assert.equal(words("sr", "montenegro"), "hiljadu dvjesta pedeset eura")
+  assert.equal(words("sr", "serbia"), "hiljadu dvesta pedeset evra")
+  assert.equal(words("hr", "slovenia"), "tisuću dvjesto pedeset evra")
+  assert.equal(words("bs", "slovenia"), "hiljadu dvjesta pedeset evra")
+  assert.equal(words("hr", "croatia"), "tisuću dvjesto pedeset eura")
+  // KM is konvertibilna marka whatever the language.
+  for (const lang of ["sr", "bs", "hr"] as const) {
+    const d = resolveContractDialect(lang, "bih_rs")
+    assert.match(amountInWords(80000, "BAM", d.amountLocale, d.amountOptions) ?? "", /konvertibilnih maraka$/)
+  }
+})
+
+test("the wrong euro name in prose is caught", () => {
+  const m = findVarietyMismatches("Plaćanje se vrši u evrima, iznos u evrima.", "serbian", "euro")
+  assert.deepEqual(m.map((x) => [x.found, x.use, x.kind]), [["evrima", "eurima", "euro"]])
+  assert.deepEqual(findVarietyMismatches("Plaćanje u eurima.", "bosnian", "evro").map((x) => x.use), ["evrima"])
+})
+
+test("one decision: Serbian in RS gets the ijekavian, merged-future and korišćenje rules", () => {
+  const d = resolveContractDialect("sr", "bih_rs")
+  assert.equal(d.variety, "serbian")
+  const rules = d.promptRules.join("\n")
+  assert.match(rules, /rješavaće se/)
+  assert.match(rules, /Never the split infinitive form \(rješavat će se/)
+  assert.match(rules, /korišćenje \(not korištenje\)/)
+  const bs = resolveContractDialect("bs", "bih_fbih").promptRules.join("\n")
+  assert.match(bs, /Bosnian writes it split — rješavat će se/)
+  assert.equal(resolveContractDialect("me", "montenegro").variety, null)
 })

@@ -8,6 +8,7 @@ import {
   formatAmount,
   parseAmountToCents,
   type AmountLocale,
+  type AmountOptions,
   type Currency,
 } from "./amountInWords"
 import { reflexAllowList, resolveContractDialect } from "./contractDialect"
@@ -134,6 +135,8 @@ export function renderAmounts(
   currency: Currency,
   /** From resolveContractDialect(): Serbian words depend on the jurisdiction too. */
   locale: AmountLocale,
+  /** From resolveContractDialect(): the euro's name follows the jurisdiction. */
+  options: AmountOptions = {},
 ): { rendered: Record<string, string>; errors: AmountParseError[] } {
   const rendered: Record<string, string> = {}
   const errors: AmountParseError[] = []
@@ -144,7 +147,7 @@ export function renderAmounts(
       errors.push({ key: a.key, label: a.label })
       continue
     }
-    rendered[a.key] = formatAmount(cents, currency, locale)
+    rendered[a.key] = formatAmount(cents, currency, locale, options)
   }
   return { rendered, errors }
 }
@@ -160,7 +163,7 @@ export function prepareContractRequest(input: ContractGenerationInput): Prepared
       : null
   const isEmployment = input.documentKey === "employment"
 
-  const { rendered } = renderAmounts(input.amounts, input.currency, dialect.amountLocale)
+  const { rendered } = renderAmounts(input.amounts, input.currency, dialect.amountLocale, dialect.amountOptions)
   const amountKeys = Object.keys(rendered)
 
   const fixed = {
@@ -173,7 +176,12 @@ export function prepareContractRequest(input: ContractGenerationInput): Prepared
   const system: string[] = [
     `You are a legal drafting assistant. You draft a ${input.documentKind} governed by the law of ${primary}.`,
     `Write every string in ${lang}.`,
-    dialect.promptRule ?? "",
+    ...dialect.promptRules,
+    input.currency === "EUR" && dialect.euroName
+      ? `CURRENCY NAME: where this contract applies the euro is called "${dialect.euroName}" (${
+          dialect.euroName === "euro" ? "euro, eura, eurima" : "evro, evra, evrima"
+        }). If you name the currency outside a placeholder, use that name.`
+      : "",
     secondary
       ? `JURISDICTIONS: the contract is GOVERNED by the law of ${primary}. The law of ${secondary} is ADDITIONALLY relevant (for example where property is located, registered or used, or where work or performance takes place there). Name both jurisdictions in the contract and refer to the law of each where it applies. They are not interchangeable: the governing-law clause names ${primary}.`
       : "",
@@ -255,6 +263,8 @@ export function prepareContractRequest(input: ContractGenerationInput): Prepared
       requiredAmountKeys: amountKeys,
       forbidNet: isEmployment,
       reflex: dialect.reflex,
+      variety: dialect.variety,
+      euroName: dialect.euroName,
       // Names and addresses are the user's own spelling and never flagged.
       reflexAllow: reflexAllowList([
         input.placeOfSigning,

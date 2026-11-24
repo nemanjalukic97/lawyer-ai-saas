@@ -20,9 +20,17 @@ export type AmountLanguage = "sr" | "bs" | "me" | "hr" | "sl" | "en"
 /**
  * The number-word rule set. Serbian has two: ekavian ("sr": dvesta, dve) and
  * ijekavian ("sr-ijekavian": dvjesta, dvije), chosen together with the
- * jurisdiction in lib/contractDialect.ts. Serbian keeps "evro" in both.
+ * jurisdiction in lib/contractDialect.ts.
  */
 export type AmountLocale = AmountLanguage | "sr-ijekavian"
+
+/**
+ * The euro's NAME follows the jurisdiction, not the language: Croatia and
+ * Montenegro say euro, Slovenia evro. Declension still follows the language
+ * (dva eura / dva evra). Absent: the language's own default (Serbian evro,
+ * Bosnian/Montenegrin/Croatian euro). Slovenian and English ignore it.
+ */
+export type AmountOptions = { euroName?: "euro" | "evro" }
 export type Currency = "BAM" | "EUR" | "RSD"
 
 export const CURRENCIES: Currency[] = ["BAM", "EUR", "RSD"]
@@ -169,7 +177,7 @@ function shInteger(n: number, gender: Gender, v: ShVariant): string[] {
 
 type ShNoun = { gender: Gender; forms: ShForms }
 
-function shCurrencyNoun(currency: Currency, v: ShVariant): ShNoun {
+function shCurrencyNoun(currency: Currency, v: ShVariant, euroName?: "euro" | "evro"): ShNoun {
   switch (currency) {
     case "BAM":
       return {
@@ -177,7 +185,7 @@ function shCurrencyNoun(currency: Currency, v: ShVariant): ShNoun {
         forms: ["konvertibilna marka", "konvertibilne marke", "konvertibilnih maraka"],
       }
     case "EUR":
-      return v === "sr" || v === "sr-ijekavian"
+      return (euroName ?? (v === "sr" || v === "sr-ijekavian" ? "evro" : "euro")) === "evro"
         ? { gender: "m", forms: ["evro", "evra", "evra"] }
         : { gender: "m", forms: ["euro", "eura", "eura"] }
     case "RSD":
@@ -201,10 +209,10 @@ function shCounted(n: number, noun: ShNoun, v: ShVariant): string {
   return [...shInteger(n, noun.gender, v), form].join(" ")
 }
 
-function shWords(cents: number, currency: Currency, v: ShVariant): string {
+function shWords(cents: number, currency: Currency, v: ShVariant, euroName?: "euro" | "evro"): string {
   const units = Math.floor(cents / 100)
   const sub = cents % 100
-  const main = shCounted(units, shCurrencyNoun(currency, v), v)
+  const main = shCounted(units, shCurrencyNoun(currency, v, euroName), v)
   if (!sub) return main
   return `${main} i ${shCounted(sub, shSubunitNoun(currency), v)}`
 }
@@ -380,7 +388,12 @@ function enWords(cents: number, currency: Currency): string {
 /* ------------------------------------------------------------------ */
 
 /** The amount and currency spelled out, or null when the language has no rule set. */
-export function amountInWords(cents: number, currency: Currency, lang: AmountLocale): string | null {
+export function amountInWords(
+  cents: number,
+  currency: Currency,
+  lang: AmountLocale,
+  opts: AmountOptions = {},
+): string | null {
   if (!Number.isInteger(cents) || cents < 0 || cents / 100 > MAX_UNITS) return null
   switch (lang) {
     case "sr":
@@ -388,7 +401,7 @@ export function amountInWords(cents: number, currency: Currency, lang: AmountLoc
     case "bs":
     case "me":
     case "hr":
-      return shWords(cents, currency, lang)
+      return shWords(cents, currency, lang, opts.euroName)
     case "sl":
       return slWords(cents, currency)
     case "en":
@@ -399,8 +412,13 @@ export function amountInWords(cents: number, currency: Currency, lang: AmountLoc
 }
 
 /** "800,00 KM (osamsto konvertibilnih maraka)"; figures only when there are no words. */
-export function formatAmount(cents: number, currency: Currency, lang: AmountLocale): string {
+export function formatAmount(
+  cents: number,
+  currency: Currency,
+  lang: AmountLocale,
+  opts: AmountOptions = {},
+): string {
   const figure = formatAmountFigure(cents, currency)
-  const words = amountInWords(cents, currency, lang)
+  const words = amountInWords(cents, currency, lang, opts)
   return words ? `${figure} (${words})` : figure
 }

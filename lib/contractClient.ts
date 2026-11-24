@@ -42,6 +42,8 @@ export async function requestContractDocument(opts: {
         forbidNet: prepared.validation.forbidNet === true,
         reflex: prepared.validation.reflex ?? null,
         reflexAllow: prepared.validation.reflexAllow ?? [],
+        variety: prepared.validation.variety ?? null,
+        euroName: prepared.validation.euroName ?? null,
         fixed: prepared.fixed,
       },
     }),
