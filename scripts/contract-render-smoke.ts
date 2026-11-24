@@ -225,6 +225,30 @@ const CASES: Case[] = [
     amounts: [{ key: "grossSalary", label: "Gross monthly salary", raw: "2.850,50" }],
     courtVenue: "",
   },
+  {
+    id: "me-lease-me",
+    documentKind: "Lease/Rental Agreement",
+    documentKey: "lease",
+    jurisdiction: "montenegro",
+    language: "me",
+    category: "civil",
+    documentNumber: "UZ-04/2026",
+    place: "Nikšić",
+    details: [
+      { label: "Landlord full name", value: "Dragan Šćepanović" },
+      { label: "Landlord address", value: "Njegoševa 30, 81400 Nikšić" },
+      { label: "Tenant full name", value: "Jelena Vukčević" },
+      { label: "Tenant address", value: "Vuka Karadžića 9, 81000 Podgorica" },
+      { label: "Property address", value: "Trg slobode 5, stan 7, 81400 Nikšić" },
+      { label: "Lease start date", value: "2027-02-01" },
+      { label: "Lease duration", value: "24 mjeseca" },
+    ],
+    amounts: [
+      { key: "monthlyRent", label: "Monthly rent", raw: "650" },
+      { key: "depositAmount", label: "Deposit amount", raw: "1.300" },
+    ],
+    courtVenue: "",
+  },
 ]
 
 async function main() {

@@ -111,7 +111,7 @@ test("the validator rejects a mixed contract and names the fix", () => {
 
 /* ---------------- variety: future tense ---------------- */
 
-const futures = (text: string, variety: "serbian" | "bosnian" | "croatian") =>
+const futures = (text: string, variety: "serbian" | "bosnian" | "croatian" | "montenegrin") =>
   findVarietyMismatches(text, variety, null).filter((m) => m.kind === "future")
 
 test("Serbian: the split future is caught and the merged form named, in both reflexes", () => {
@@ -219,17 +219,63 @@ test("the wrong euro name in prose is caught against the language's name", () =>
   assert.deepEqual(findVarietyMismatches("Plačilo v evrih.", sl.variety, sl.euroName), [])
 })
 
-test("Montenegrin takes korišćenje; its future tense and other pairs are not checked", () => {
+test("Montenegrin merges the future and takes korišćenje; opšti and izvještaj are not checked", () => {
   const me = resolveContractDialect("me", "montenegro")
   assert.equal(me.variety, "montenegrin")
-  assert.match(me.promptRules.join("\n"), /korišćenje \(not korištenje\)/)
+  const rules = me.promptRules.join("\n")
+  assert.match(rules, /Montenegrin writes it merged — rješavaće se, platiće/)
+  assert.match(rules, /Never the split infinitive form \(rješavat će se/)
+  assert.match(rules, /korišćenje \(not korištenje\)/)
+  assert.doesNotMatch(rules, /opšti|izvještaj/)
   const m = findVarietyMismatches(
     "Korištenje stana je opće pravo; sporovi rješavat će se, a izvješće se šalje.",
     me.variety,
     me.euroName,
   )
-  assert.deepEqual(m.map((x) => [x.found, x.use]), [["Korištenje", "korišćenje"]])
-  assert.deepEqual(findVarietyMismatches("Korišćenje stana.", me.variety, me.euroName), [])
+  assert.deepEqual(m.map((x) => [x.found, x.use, x.kind]), [
+    ["rješavat će se", "rješavaće se", "future"],
+    ["Korištenje", "korišćenje", "st-sc"],
+  ])
+  assert.deepEqual(findVarietyMismatches("Korišćenje stana; sporovi rješavaće se.", me.variety, me.euroName), [])
+})
+
+test("Montenegrin: the split future is caught like Serbian, with the same guards", () => {
+  assert.deepEqual(
+    futures("Zakupac platit će zakupninu i bit ćemo obaviješteni.", "montenegrin").map((m) => m.use),
+    ["platiće", "bićemo"],
+  )
+  assert.deepEqual(futures("Zakupac morat će platiti.", "montenegrin").map((m) => m.use), ["moraće"])
+  for (const s of ["Depozit će se vratiti zakupcu.", "Sporovi će se rješavati sporazumno.", "Predmet će biti predat."]) {
+    assert.deepEqual(futures(s, "montenegrin"), [], s)
+  }
+})
+
+test("the validator rejects a split future in a Montenegrin contract and names the merged form", () => {
+  const me = resolveContractDialect("me", "montenegro")
+  const doc = {
+    documentNumber: "",
+    place: "Podgorica",
+    date: "01.01.2027.",
+    legalBasis: "",
+    title: "Ugovor o zakupu",
+    parties: [
+      { role: "Zakupodavac", name: "A", address: "B" },
+      { role: "Zakupac", name: "C", address: "D" },
+    ],
+    recital: "",
+    articles: [{ number: 1, rubrika: "Rješavanje sporova", body: "Sporovi rješavat će se sporazumno." }],
+    signatories: [
+      { role: "Zakupodavac", name: "A" },
+      { role: "Zakupac", name: "C" },
+    ],
+    closing: "",
+  }
+  const r = validateContractDocument(doc, { requiredAmountKeys: [], reflex: me.reflex, variety: me.variety, euroName: me.euroName })
+  assert.ok("errors" in r, "expected a validation failure")
+  assert.ok(
+    r.errors.some((e) => e.includes(`split future "rješavat će se"; Montenegrin merges it — write "rješavaće se"`)),
+    r.errors.join("\n"),
+  )
 })
 
 test("one decision: Serbian in RS gets the ijekavian, merged-future and korišćenje rules", () => {

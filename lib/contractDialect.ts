@@ -11,11 +11,12 @@
  *
  * A second, separate axis is the VARIETY's morphology (Serbian vs Bosnian vs
  * Croatian), independent of the reflex:
- *   future tense   Serbian merges (rješavaće se, platiće); Bosnian and Croatian
- *                  split (rješavat će se, platit će). Enforced for Serbian only.
+ *   future tense   Serbian and Montenegrin merge (rješavaće se, platiće);
+ *                  Bosnian and Croatian split (rješavat će se, platit će).
+ *                  The merged form is enforced; the split one is never "fixed".
  *   št / šć        korišćenje / korištenje, opšti / opći, izvještaj / izvješće.
- *   Montenegrin takes the Serbian korišćenje; its future tense and the
- *   other pairs are not checked (its norm was not verified here).
+ *   Montenegrin takes the Serbian korišćenje; its opšti and izvještaj pairs
+ *   are not checked.
  *
  * Which currency a contract uses follows the jurisdiction (contractGeneration's
  * DEFAULT_CURRENCY_BY_JURISDICTION). What the euro is CALLED follows the
@@ -64,9 +65,15 @@ const IJEKAVIAN_RULE =
   `Never write ekavian forms (pre, mesec, primerak, dve, obaveštenje, izmene, cena, vreme, rešavanje, mesto). ` +
   `Rewrite descriptive values from the details into ijekavian (a duration "12 meseci" becomes "12 mjeseci"); keep names and addresses exactly as given.`
 
+/** Varieties that merge the cut infinitive with the auxiliary. Drives the prompt and the validator. */
+const MERGED_FUTURE_VARIETIES: ReadonlySet<Variety> = new Set<Variety>(["serbian", "montenegrin"])
+
+const MERGED_FUTURE_RULE = (languageName: string, ijekavian: boolean) =>
+  `FUTURE TENSE: ${languageName} writes it merged — ${ijekavian ? "rješavaće se" : "rešavaće se"}, platiće, obavljaće, biće, radiću. ` +
+  `Never the split infinitive form (${ijekavian ? "rješavat će se" : "rešavat će se"}, platit će, bit će).`
+
 const SERBIAN_MORPHOLOGY = (ijekavian: boolean) =>
-  `FUTURE TENSE: Serbian writes it merged — ${ijekavian ? "rješavaće se" : "rešavaće se"}, platiće, obavljaće, biće, radiću. ` +
-  `Never the split infinitive form (${ijekavian ? "rješavat će se" : "rešavat će se"}, platit će, bit će). ` +
+  `${MERGED_FUTURE_RULE("Serbian", ijekavian)} ` +
   `Write korišćenje (not korištenje), opšti / opština (not opći / općina), ${ijekavian ? "izvještaj" : "izveštaj"} (not izvješće).`
 
 const BOSNIAN_MORPHOLOGY =
@@ -75,7 +82,7 @@ const BOSNIAN_MORPHOLOGY =
 const CROATIAN_MORPHOLOGY =
   `FUTURE TENSE: Croatian writes it split — rješavat će se, platit će, bit će. Write korištenje (not korišćenje), opći / općina (not opšti / opština).`
 
-const MONTENEGRIN_MORPHOLOGY = `Write korišćenje (not korištenje).`
+const MONTENEGRIN_MORPHOLOGY = `${MERGED_FUTURE_RULE("Montenegrin", true)} Write korišćenje (not korištenje).`
 
 const RUBRIKA_IJEKAVIAN = `"Rješavanje sporova", not "Rješavanje Sporova"; "Viša sila", not "Viša Sila"`
 
@@ -282,7 +289,7 @@ const ST_SC_PAIRS: Array<{
     bcHint: "korištenje",
     require: { serbian: "sr", montenegrin: "sr", bosnian: "bc", croatian: "bc" },
   },
-  // opšti / opći: Bosnian accepts both; Montenegrin not verified.
+  // opšti / opći: Bosnian accepts both; Montenegrin left unchecked.
   {
     sr: "u?opšt\\p{L}*",
     bc: "u?opć\\p{L}*",
@@ -323,7 +330,7 @@ export function findVarietyMismatches(
   const out: VarietyMismatch[] = []
   const seen = new Set<string>()
 
-  if (variety === "serbian") {
+  if (variety && MERGED_FUTURE_VARIETIES.has(variety)) {
     for (const m of text.matchAll(SPLIT_FUTURE)) {
       const word = m[1]
       const lower = word.toLocaleLowerCase()
