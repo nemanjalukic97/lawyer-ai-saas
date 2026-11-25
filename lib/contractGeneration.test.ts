@@ -27,6 +27,10 @@ const input: ContractGenerationInput = {
     { label: "Property address", value: "" },
   ],
   amounts: [{ key: "monthlyRent", label: "Monthly rent", raw: "800" }],
+  dates: [
+    { key: "leaseStartDate", label: "Lease start date", iso: "2027-02-01" },
+    { key: "handoverDate", label: "Handover date", iso: "" },
+  ],
   courtVenue: "",
 }
 
@@ -43,7 +47,7 @@ function doc(body: string, numbers = [1, 2]) {
     ],
     recital: null,
     articles: [
-      { number: numbers[0], rubrika: "Zakupnina", body },
+      { number: numbers[0], rubrika: "Zakupnina", body: `${body} Zakup počinje {{date:leaseStartDate}}.` },
       { number: numbers[1], rubrika: "Rješavanje Sporova", body: "Nadležan je {{courtVenue}}." },
     ],
     signatories: [
@@ -71,17 +75,66 @@ test("prepareContractRequest renders amounts, names both jurisdictions, marks mi
   assert.equal(p.amounts.monthlyRent, "800,00 KM (osamsto konvertibilnih maraka)")
   assert.deepEqual(p.validation, {
     requiredAmountKeys: ["monthlyRent"],
+    requiredDateKeys: ["leaseStartDate"],
+    optionalDateKeys: ["contractDate"],
     forbidNet: false,
     reflex: "ijekavian",
     variety: "bosnian",
     euroName: "euro",
     reflexAllow: ["bijeljina", "marko", "marković"],
   })
-  assert.deepEqual(p.fixed, { documentNumber: null, place: "Bijeljina", date: "24.11.2026.", legalBasis: null })
+  assert.deepEqual(p.fixed, { documentNumber: null, place: "Bijeljina", date: "24.11.2026. godine", legalBasis: null })
   assert.match(p.systemPrompt, /GOVERNED by the law of Republika Srpska/)
   assert.match(p.systemPrompt, /ADDITIONALLY relevant/)
   assert.match(p.systemPrompt, /\{\{amount:monthlyRent\}\}/)
   assert.match(p.userPrompt, /Property address: not given — write \{\{blank\}\}/)
+})
+
+test("dates reach the model only as placeholders, with their long form shown", () => {
+  const p = prepareContractRequest(input)
+  assert.deepEqual(p.dates, {
+    leaseStartDate: "1. februara 2027. godine",
+    contractDate: "24. novembra 2026. godine",
+  })
+  assert.match(p.systemPrompt, /DATES — STRICT/)
+  assert.match(p.systemPrompt, /\{\{date:leaseStartDate\}\} {2}— Lease start date: 1\. februara 2027\. godine/)
+  assert.match(p.systemPrompt, /\{\{date:contractDate\}\} {2}— the date of this contract \(optional/)
+  assert.match(p.systemPrompt, /never write "godine" after it/)
+  assert.match(p.userPrompt, /- Lease start date: use \{\{date:leaseStartDate\}\}/)
+  assert.match(p.userPrompt, /- Handover date: not given — write \{\{blank\}\}/)
+  // The ISO value never reaches the model.
+  assert.doesNotMatch(p.systemPrompt + p.userPrompt, /2027-02-01|2026-11-24/)
+
+  const sl = prepareContractRequest({ ...input, language: "sl" })
+  assert.equal(sl.fixed.date, "24. 11. 2026")
+  assert.equal(sl.dates.leaseStartDate, "1. februarja 2027")
+  assert.doesNotMatch(sl.systemPrompt, /godine/)
+  const hr = prepareContractRequest({ ...input, language: "hr" })
+  assert.equal(hr.dates.leaseStartDate, "1. veljače 2027. godine")
+  assert.equal(hr.fixed.date, "24.11.2026. godine")
+})
+
+test("a bare date from the model is rejected and the retry names the placeholder", async () => {
+  const p = prepareContractRequest(input)
+  const prompts: string[] = []
+  const replies = [
+    doc("Zakupnina iznosi {{amount:monthlyRent}}, počevši od 2027-02-01.").replace("Zakup počinje {{date:leaseStartDate}}.", ""),
+    doc("Zakupnina iznosi {{amount:monthlyRent}}."),
+  ]
+  const r = await generateContractDocument({
+    call: async (_s, u) => {
+      prompts.push(u)
+      return { content: replies[prompts.length - 1], tokensUsed: 1, costUsd: 0 }
+    },
+    systemPrompt: p.systemPrompt,
+    userPrompt: p.userPrompt,
+    validation: p.validation,
+    fixed: p.fixed,
+  })
+  assert.equal(prompts.length, 2)
+  assert.match(prompts[1], /a date appears outside a placeholder in article 1: "2027-02-01"/)
+  assert.match(prompts[1], /\{\{date:leaseStartDate\}\} is missing/)
+  assert.ok("document" in r)
 })
 
 test("the court the user typed never reaches the model", () => {
@@ -129,7 +182,7 @@ test("a failed first attempt is retried once with the specific failures", async 
   assert.equal(r.tokensUsed, 20)
   // Fields we own override whatever the model returned.
   assert.equal(r.document.place, "Bijeljina")
-  assert.equal(r.document.date, "24.11.2026.")
+  assert.equal(r.document.date, "24.11.2026. godine")
   assert.equal(r.document.documentNumber, null)
   assert.equal(r.document.legalBasis, null)
   assert.equal(r.document.articles[1].rubrika, "Rješavanje sporova")

@@ -56,7 +56,7 @@ function paragraphs(text: string | null): string[] {
 
 export function buildContractLayout(stored: StoredContractDocument): ContractLayout {
   const { document: doc, language, amounts, courtVenue } = stored
-  const fill = (s: string) => resolvePlaceholders(s, amounts, courtVenue)
+  const fill = (s: string) => resolvePlaceholders(s, amounts, courtVenue, stored.dates ?? {})
 
   const numberValue = doc.documentNumber?.trim() ? doc.documentNumber.trim() : FILL_IN_LINE
   const placeDate = [doc.place.trim(), doc.date.trim()].filter(Boolean).join(", ")

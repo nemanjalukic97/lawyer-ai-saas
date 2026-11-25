@@ -33,6 +33,7 @@ import {
   renderAmounts,
   toStoredContract,
   type ContractAmountInput,
+  type ContractDateInput,
 } from "@/lib/contractGeneration"
 import { ContractValidationError, requestContractDocument } from "@/lib/contractClient"
 import { downloadContractDocx, printContractPdf } from "@/lib/contractDownload"
@@ -263,19 +264,31 @@ const AMOUNT_FIELDS: Record<ContractType, string[]> = {
   partnership: [],
 }
 
+/** Date fields per contract type: formatted by the renderer, sent as {{date:key}} placeholders. */
+const DATE_FIELDS: Record<ContractType, string[]> = {
+  employment: ["startDate"],
+  service: ["startDate", "endDate"],
+  sales: ["deliveryDate"],
+  lease: ["leaseStartDate"],
+  nda: [],
+  partnership: ["startDate"],
+}
+
 /** Detail fields that may stay empty. Everything else is required. */
 const OPTIONAL_DETAIL_FIELDS = new Set(["propertyAddress", "courtVenue"])
 
 function buildWizardContractInput(details: ContractDetails): {
   details: Array<{ label: string; value: string }>
   amounts: ContractAmountInput[]
+  dates: ContractDateInput[]
   courtVenue: string
 } {
   const data = details.data as Record<string, string>
   const amountKeys = new Set(AMOUNT_FIELDS[details.type])
+  const dateKeys = new Set(DATE_FIELDS[details.type])
   const out: Array<{ label: string; value: string }> = []
   for (const [key, value] of Object.entries(data)) {
-    if (amountKeys.has(key) || key === "courtVenue") continue
+    if (amountKeys.has(key) || dateKeys.has(key) || key === "courtVenue") continue
     const label = WIZARD_FIELD_LABELS[key] ?? key
     out.push({ label, value: key === "profitSplit" && value ? `${value}%` : value })
   }
@@ -285,6 +298,11 @@ function buildWizardContractInput(details: ContractDetails): {
       key,
       label: WIZARD_FIELD_LABELS[key] ?? key,
       raw: data[key] ?? "",
+    })),
+    dates: [...dateKeys].map((key) => ({
+      key,
+      label: WIZARD_FIELD_LABELS[key] ?? key,
+      iso: data[key] ?? "",
     })),
     courtVenue: details.type === "lease" ? data.courtVenue ?? "" : "",
   }
@@ -828,6 +846,7 @@ export default function ContractsWizardPage({
         currency: common.currency,
         details: wizardInput.details,
         amounts: wizardInput.amounts,
+        dates: wizardInput.dates,
         courtVenue: wizardInput.courtVenue,
         additionalInstructions,
       })
@@ -850,7 +869,7 @@ export default function ContractsWizardPage({
       })
 
       if (rag) setRagData(rag)
-      setStored(toStoredContract(document, language, prepared.amounts, wizardInput.courtVenue))
+      setStored(toStoredContract(document, language, prepared.amounts, wizardInput.courtVenue, prepared.dates))
       setCurrentStep(5)
     } catch (error) {
       if (error instanceof ContractValidationError) {

@@ -39,6 +39,8 @@ type Case = {
   place: string
   details: Array<{ label: string; value: string }>
   amounts: Array<{ key: string; label: string; raw: string }>
+  /** Picked dates (ISO), sent as {{date:key}} placeholders like the forms do. */
+  dates: Array<{ key: string; label: string; iso: string }>
   courtVenue: string
 }
 
@@ -58,9 +60,9 @@ const CASES: Case[] = [
       { label: "Tenant full name", value: "Jovana Petrović" },
       { label: "Tenant address", value: "Karađorđeva 5, 76330 Ugljevik" },
       { label: "Property address", value: "" },
-      { label: "Lease start date", value: "2026-12-01" },
       { label: "Lease duration", value: "12 mjeseci" },
     ],
+    dates: [{ key: "leaseStartDate", label: "Lease start date", iso: "2026-12-01" }],
     amounts: [
       { key: "monthlyRent", label: "Monthly rent", raw: "800" },
       { key: "depositAmount", label: "Deposit amount", raw: "1.600" },
@@ -82,10 +84,10 @@ const CASES: Case[] = [
       { label: "Employee full name", value: "Nikola Savić" },
       { label: "Employee address", value: "Cara Lazara 14, 78000 Banja Luka" },
       { label: "Job title", value: "Programer" },
-      { label: "Start date", value: "2027-01-04" },
       { label: "Place of work (full address)", value: "Kralja Petra I Karađorđevića 83, 78000 Banja Luka" },
       { label: "Contract duration", value: "neodređeno vrijeme" },
     ],
+    dates: [{ key: "startDate", label: "Start date", iso: "2027-01-04" }],
     amounts: [{ key: "grossSalary", label: "Gross monthly salary", raw: "2.450,00" }],
     courtVenue: "",
   },
@@ -104,10 +106,10 @@ const CASES: Case[] = [
       { label: "Employee full name", value: "Amra Hodžić" },
       { label: "Employee address", value: "Titova 18, 71000 Sarajevo" },
       { label: "Job title", value: "Projektni menadžer" },
-      { label: "Start date", value: "2027-01-04" },
       { label: "Place of work (full address)", value: "Zmaja od Bosne 7, 71000 Sarajevo" },
       { label: "Contract duration", value: "određeno vrijeme od 12 mjeseci" },
     ],
+    dates: [{ key: "startDate", label: "Start date", iso: "2027-01-04" }],
     amounts: [{ key: "grossSalary", label: "Gross monthly salary", raw: "2.100" }],
     courtVenue: "",
   },
@@ -126,9 +128,9 @@ const CASES: Case[] = [
       { label: "Tenant full name", value: "Ivana Radović" },
       { label: "Tenant address", value: "Njegoševa 14, 81250 Cetinje" },
       { label: "Property address", value: "Ulica slobode 40, stan 3, 81000 Podgorica" },
-      { label: "Lease start date", value: "2027-01-01" },
       { label: "Lease duration", value: "12 mjeseci" },
     ],
+    dates: [{ key: "leaseStartDate", label: "Lease start date", iso: "2027-01-01" }],
     amounts: [
       { key: "monthlyRent", label: "Monthly rent", raw: "1.250" },
       { key: "depositAmount", label: "Deposit amount", raw: "2.500" },
@@ -150,10 +152,10 @@ const CASES: Case[] = [
       { label: "Employee full name", value: "Petra Kovačević" },
       { label: "Employee address", value: "Celovška cesta 25, 1000 Ljubljana" },
       { label: "Job title", value: "Računovođa" },
-      { label: "Start date", value: "2027-01-11" },
       { label: "Place of work (full address)", value: "Dunajska cesta 156, 1000 Ljubljana" },
       { label: "Contract duration", value: "neodređeno vrijeme" },
     ],
+    dates: [{ key: "startDate", label: "Start date", iso: "2027-01-11" }],
     amounts: [{ key: "grossSalary", label: "Gross monthly salary", raw: "1.250,00" }],
     courtVenue: "",
   },
@@ -172,9 +174,9 @@ const CASES: Case[] = [
       { label: "Tenant full name", value: "Milica Stojanović" },
       { label: "Tenant address", value: "Kneza Miloša 20, 11000 Beograd" },
       { label: "Property address", value: "Bulevar oslobođenja 45, stan 7, 21000 Novi Sad" },
-      { label: "Lease start date", value: "2027-01-01" },
       { label: "Lease duration", value: "24 meseca" },
     ],
+    dates: [{ key: "leaseStartDate", label: "Lease start date", iso: "2027-01-01" }],
     amounts: [
       { key: "monthlyRent", label: "Monthly rent", raw: "45.000" },
       { key: "depositAmount", label: "Deposit amount", raw: "90.000" },
@@ -196,10 +198,10 @@ const CASES: Case[] = [
       { label: "Employee full name", value: "Stefan Jovanović" },
       { label: "Employee address", value: "Takovska 31, 11000 Beograd" },
       { label: "Job title", value: "Referent logistike" },
-      { label: "Start date", value: "2027-02-01" },
       { label: "Place of work (full address)", value: "Bulevar Mihajla Pupina 10, 11070 Novi Beograd" },
       { label: "Contract duration", value: "određeno vreme od 12 meseci" },
     ],
+    dates: [{ key: "startDate", label: "Start date", iso: "2027-02-01" }],
     amounts: [{ key: "grossSalary", label: "Gross monthly salary", raw: "185.000" }],
     courtVenue: "",
   },
@@ -218,10 +220,10 @@ const CASES: Case[] = [
       { label: "Employee full name", value: "Maja Novak" },
       { label: "Employee address", value: "Celovška cesta 25, 1000 Ljubljana" },
       { label: "Job title", value: "Računovodja" },
-      { label: "Start date", value: "2027-01-11" },
       { label: "Place of work (full address)", value: "Dunajska cesta 156, 1000 Ljubljana" },
       { label: "Contract duration", value: "nedoločen čas" },
     ],
+    dates: [{ key: "startDate", label: "Start date", iso: "2027-01-11" }],
     amounts: [{ key: "grossSalary", label: "Gross monthly salary", raw: "2.850,50" }],
     courtVenue: "",
   },
@@ -240,9 +242,9 @@ const CASES: Case[] = [
       { label: "Tenant full name", value: "Jelena Vukčević" },
       { label: "Tenant address", value: "Vuka Karadžića 9, 81000 Podgorica" },
       { label: "Property address", value: "Trg slobode 5, stan 7, 81400 Nikšić" },
-      { label: "Lease start date", value: "2027-02-01" },
       { label: "Lease duration", value: "24 mjeseca" },
     ],
+    dates: [{ key: "leaseStartDate", label: "Lease start date", iso: "2027-02-01" }],
     amounts: [
       { key: "monthlyRent", label: "Monthly rent", raw: "650" },
       { key: "depositAmount", label: "Deposit amount", raw: "1.300" },
@@ -288,6 +290,7 @@ async function main() {
       currency: DEFAULT_CURRENCY_BY_JURISDICTION[c.jurisdiction],
       details: c.details,
       amounts: c.amounts,
+      dates: c.dates,
       courtVenue: c.courtVenue,
     })
 
@@ -326,7 +329,7 @@ async function main() {
       continue
     }
 
-    const stored = toStoredContract(result.document, c.language, prepared.amounts, c.courtVenue)
+    const stored = toStoredContract(result.document, c.language, prepared.amounts, c.courtVenue, prepared.dates)
     writeFileSync(path.join(outDir, `${c.id}.json`), JSON.stringify(stored, null, 2))
     writeFileSync(path.join(outDir, `${c.id}.html`), renderContractPrintHtml(stored, c.id))
     writeFileSync(path.join(outDir, `${c.id}.txt`), renderContractPlainText(stored))

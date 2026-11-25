@@ -41,6 +41,7 @@ test("one decision drives prompt and amount words together", () => {
     currency: "BAM" as const,
     details: [{ label: "Landlord address", value: "Mjesečeva 4, Bijeljina" }],
     amounts: [{ key: "monthlyRent", label: "Monthly rent", raw: "200" }],
+    dates: [],
     courtVenue: "",
   }
   const rs = prepareContractRequest({ ...base, jurisdiction: "bih_rs" })

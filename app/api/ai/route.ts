@@ -88,6 +88,8 @@ interface AiRequestBody {
   responseFormat?: "contract_document"
   contract?: {
     requiredAmountKeys: string[]
+    requiredDateKeys?: string[]
+    optionalDateKeys?: string[]
     forbidNet?: boolean
     reflex?: "ekavian" | "ijekavian" | null
     reflexAllow?: string[]
@@ -109,8 +111,15 @@ function readContractSpec(body: AiRequestBody): AiRequestBody["contract"] | null
   const f = c.fixed
   if (!f || typeof f !== "object" || typeof f.place !== "string" || typeof f.date !== "string") return null
   if (f.documentNumber !== null && typeof f.documentNumber !== "string") return null
+  const keyList = (v: unknown): string[] | null =>
+    v === undefined ? [] : Array.isArray(v) && v.every((k) => typeof k === "string") ? (v as string[]) : null
+  const requiredDateKeys = keyList(c.requiredDateKeys)
+  const optionalDateKeys = keyList(c.optionalDateKeys)
+  if (!requiredDateKeys || !optionalDateKeys) return null
   return {
     requiredAmountKeys: c.requiredAmountKeys,
+    requiredDateKeys,
+    optionalDateKeys,
     forbidNet: c.forbidNet === true,
     reflex: c.reflex === "ekavian" || c.reflex === "ijekavian" ? c.reflex : null,
     reflexAllow: Array.isArray(c.reflexAllow)
@@ -432,6 +441,8 @@ export async function POST(req: NextRequest) {
         userPrompt,
         validation: {
           requiredAmountKeys: contractSpec.requiredAmountKeys,
+          requiredDateKeys: contractSpec.requiredDateKeys,
+          optionalDateKeys: contractSpec.optionalDateKeys,
           forbidNet: contractSpec.forbidNet,
           reflex: contractSpec.reflex,
           reflexAllow: contractSpec.reflexAllow,

@@ -1,12 +1,14 @@
 /**
  * The typed contract document both generation surfaces share.
  *
- * The model returns this shape as JSON. It never writes a monetary amount or
- * a court name itself: it writes {{amount:<key>}} and {{courtVenue}}
- * placeholders, and the renderer fills them from what the user typed.
+ * The model returns this shape as JSON. It never writes a monetary amount, a
+ * date or a court name itself: it writes {{amount:<key>}}, {{date:<key>}} and
+ * {{courtVenue}} placeholders, and the renderer fills them from what the user
+ * typed.
  */
 
 import type { AmountLanguage } from "./amountInWords"
+import { findBareDates } from "./contractDate"
 import {
   findReflexMismatches,
   findVarietyMismatches,
@@ -58,6 +60,8 @@ export type StoredContractDocument = {
   document: ContractDocument
   /** placeholder key → rendered amount, e.g. monthlyRent → "800,00 KM (osamsto …)" */
   amounts: Record<string, string>
+  /** placeholder key → long-form date, e.g. leaseStartDate → "1. februara 2027. godine" */
+  dates: Record<string, string>
   /** what the user typed; null renders a blank fill-in line */
   courtVenue: string | null
 }
@@ -92,22 +96,6 @@ export function documentNumberLabel(lang: ContractLanguage): string {
 }
 
 export const FILL_IN_LINE = "______________________"
-
-/** 2026-11-24 → "24.11.2026." (sl: "24. 11. 2026", en: "24 November 2026") */
-export function formatContractDate(isoDate: string, lang: ContractLanguage): string {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate.trim())
-  if (!m) return isoDate.trim()
-  const [, y, mo, d] = m
-  if (lang === "sl") return `${Number(d)}. ${Number(mo)}. ${y}`
-  if (lang === "en") {
-    const months = [
-      "January", "February", "March", "April", "May", "June",
-      "July", "August", "September", "October", "November", "December",
-    ]
-    return `${Number(d)} ${months[Number(mo) - 1]} ${y}`
-  }
-  return `${d}.${mo}.${y}.`
-}
 
 /* ------------------------------------------------------------------ */
 /* Rubrika normalisation                                               */
@@ -160,12 +148,13 @@ export function normaliseRubrika(raw: string): string {
 /* Placeholders                                                        */
 /* ------------------------------------------------------------------ */
 
-const PLACEHOLDER_RE = /\{\{\s*(amount\s*:\s*([A-Za-z][A-Za-z0-9_]*)|courtVenue|blank)\s*\}\}/g
+/** Groups: 1 kind (amount | date), 2 key, 3 courtVenue | blank. */
+const PLACEHOLDER_RE = /\{\{\s*(?:(amount|date)\s*:\s*([A-Za-z][A-Za-z0-9_]*)|(courtVenue|blank))\s*\}\}/g
 
-/** Rewrites tolerated spacing variants to the canonical {{amount:key}} / {{courtVenue}} / {{blank}}. */
+/** Rewrites tolerated spacing variants to the canonical {{amount:key}} / {{date:key}} / {{courtVenue}} / {{blank}}. */
 function canonicalisePlaceholders(text: string): string {
-  return text.replace(PLACEHOLDER_RE, (_m, whole: string, key?: string) =>
-    key ? `{{amount:${key}}}` : whole.trim() === "blank" ? "{{blank}}" : "{{courtVenue}}",
+  return text.replace(PLACEHOLDER_RE, (_m, kind?: string, key?: string, name?: string) =>
+    kind ? `{{${kind}:${key}}}` : `{{${name}}}`,
   )
 }
 
@@ -173,10 +162,12 @@ export function resolvePlaceholders(
   text: string,
   amounts: Record<string, string>,
   courtVenue: string | null,
+  dates: Record<string, string> = {},
 ): string {
-  return text.replace(PLACEHOLDER_RE, (_m, whole: string, key?: string) => {
-    if (key) return amounts[key] ?? FILL_IN_LINE
-    if (whole.trim() === "blank") return FILL_IN_LINE
+  return text.replace(PLACEHOLDER_RE, (_m, kind?: string, key?: string, name?: string) => {
+    if (kind === "amount") return amounts[key!] ?? FILL_IN_LINE
+    if (kind === "date") return dates[key!] ?? FILL_IN_LINE
+    if (name === "blank") return FILL_IN_LINE
     const venue = courtVenue?.trim()
     return venue ? venue : FILL_IN_LINE
   })
@@ -235,6 +226,10 @@ function stripPlaceholders(text: string): string {
 export type ValidationContext = {
   /** Every key here must appear at least once as {{amount:key}}. */
   requiredAmountKeys: string[]
+  /** Every key here must appear at least once as {{date:key}}. */
+  requiredDateKeys?: string[]
+  /** Date keys that may appear but need not (the contract's own date). */
+  optionalDateKeys?: string[]
   /** Employment: the salary is gross and net is never mentioned. */
   forbidNet?: boolean
   /** Jat reflex the whole contract must use (lib/contractDialect.ts); null/absent: no check. */
@@ -395,17 +390,27 @@ export function validateContractDocument(input: unknown, ctx: ValidationContext)
 
   const seenKeys = new Set<string>()
   const known = new Set(ctx.requiredAmountKeys)
+  const seenDateKeys = new Set<string>()
+  const requiredDateKeys = ctx.requiredDateKeys ?? []
+  const knownDates = [...new Set([...requiredDateKeys, ...(ctx.optionalDateKeys ?? [])])]
   for (const { where, text } of texts) {
     for (const m of text.matchAll(PLACEHOLDER_RE)) {
-      if (m[2]) {
+      if (m[1] === "amount") {
         seenKeys.add(m[2])
         if (!known.has(m[2])) errors.push(`${where} uses unknown placeholder {{amount:${m[2]}}}; the only amount keys are: ${ctx.requiredAmountKeys.join(", ") || "(none)"}`)
+      } else if (m[1] === "date") {
+        seenDateKeys.add(m[2])
+        if (!knownDates.includes(m[2])) errors.push(`${where} uses unknown placeholder {{date:${m[2]}}}; the only date keys are: ${knownDates.join(", ") || "(none)"}`)
+        const after = text.slice((m.index ?? 0) + m[0].length)
+        if (/^\s*(?:godine|godina|god\.)(?!\p{L})/u.test(after)) {
+          errors.push(`${where} writes "godine" after {{date:${m[2]}}}; the date already ends in "godine" — remove the extra word`)
+        }
       }
     }
     const stripped = stripPlaceholders(text)
     const leftover = /\{\{[^}]*\}\}|\{\{|\}\}/.exec(stripped)
     if (leftover) {
-      errors.push(`${where} has a malformed placeholder "${snippet(stripped, leftover.index, leftover[0].length)}"; use exactly {{amount:<key>}}, {{courtVenue}} or {{blank}}`)
+      errors.push(`${where} has a malformed placeholder "${snippet(stripped, leftover.index, leftover[0].length)}"; use exactly {{amount:<key>}}, {{date:<key>}}, {{courtVenue}} or {{blank}}`)
     }
     for (const m of stripped.matchAll(MONEY_PATTERN)) {
       errors.push(`an amount appears outside a placeholder in ${where}: "${m[0].trim()}" (${snippet(stripped, m.index ?? 0, m[0].length)}); write {{amount:<key>}} instead`)
@@ -426,6 +431,21 @@ export function validateContractDocument(input: unknown, ctx: ValidationContext)
       for (const m of stripped.matchAll(re)) {
         errors.push(`${where} names a court: "${m[0].trim()}"; never name a court — write {{courtVenue}} where the court goes`)
       }
+    }
+  }
+
+  // A date is formatted by the renderer, never written by the model — anywhere.
+  const dateTexts = [
+    ...texts,
+    ...(isStr(o.title) ? [{ where: "title", text: o.title }] : []),
+    ...articles.map((a) => ({ where: `article ${a.number} rubrika`, text: a.rubrika })),
+    ...signatories.map((sg, i) => ({ where: `signatories[${i}]`, text: `${sg.role} ${sg.name}` })),
+  ]
+  const dateHint = knownDates.length ? knownDates.map((k) => `{{date:${k}}}`).join(", ") : "no date at all"
+  for (const { where, text } of dateTexts) {
+    const stripped = stripPlaceholders(text)
+    for (const d of findBareDates(stripped)) {
+      errors.push(`a date appears outside a placeholder in ${where}: "${d.match.trim()}" (${snippet(stripped, d.index, d.match.length)}); never write a date — use ${dateHint}`)
     }
   }
   if (ctx.reflex || ctx.variety || ctx.euroName) {
@@ -460,6 +480,9 @@ export function validateContractDocument(input: unknown, ctx: ValidationContext)
 
   for (const key of ctx.requiredAmountKeys) {
     if (!seenKeys.has(key)) errors.push(`the placeholder {{amount:${key}}} is missing; every amount the user gave must appear`)
+  }
+  for (const key of requiredDateKeys) {
+    if (!seenDateKeys.has(key)) errors.push(`the placeholder {{date:${key}}} is missing; every date the user gave must appear`)
   }
 
   if (errors.length) return { ok: false, errors }

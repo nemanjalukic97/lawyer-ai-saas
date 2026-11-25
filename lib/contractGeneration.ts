@@ -10,9 +10,10 @@ import {
   type AmountLocale,
   type Currency,
 } from "./amountInWords"
+import { formatDateLong, formatDateShort } from "./contractDate"
 import { reflexAllowList, resolveContractDialect } from "./contractDialect"
 import {
-  formatContractDate,
+  FILL_IN_LINE,
   parseContractJson,
   validateContractDocument,
   type ContractDocument,
@@ -95,6 +96,18 @@ export type ContractAmountInput = {
   raw: string
 }
 
+export type ContractDateInput = {
+  /** placeholder key, e.g. leaseStartDate */
+  key: string
+  /** English description for the model, e.g. "Lease start date" */
+  label: string
+  /** what the date input gave: ISO yyyy-mm-dd, or empty */
+  iso: string
+}
+
+/** The contract's own date, available to the text as {{date:contractDate}}. */
+export const CONTRACT_DATE_KEY = "contractDate"
+
 export type ContractGenerationInput = {
   /** English name of the document type, e.g. "Lease Agreement" */
   documentKind: string
@@ -105,12 +118,14 @@ export type ContractGenerationInput = {
   language: ContractLanguage
   documentNumber: string | null
   placeOfSigning: string
-  /** ISO yyyy-mm-dd */
+  /** The contract's own date, ISO yyyy-mm-dd: the header's short form and {{date:contractDate}}. */
   date: string
   currency: Currency
-  /** Non-monetary details, English label → value. Empty values become "not given" ({{blank}}). */
+  /** Details that are neither amounts nor dates, English label → value. Empty values become "not given" ({{blank}}). */
   details: Array<{ label: string; value: string }>
   amounts: ContractAmountInput[]
+  /** Dates the user picked (start date, delivery date …); the model only ever sees placeholders. */
+  dates: ContractDateInput[]
   /** What the user typed; never shown to the model. */
   courtVenue: string | null
   additionalInstructions?: string
@@ -122,6 +137,8 @@ export type PreparedContractRequest = {
   validation: ValidationContext
   /** placeholder key → "800,00 KM (osamsto konvertibilnih maraka)" */
   amounts: Record<string, string>
+  /** placeholder key → "1. februara 2027. godine" (includes contractDate) */
+  dates: Record<string, string>
   /** Fields we own and set after parsing, whatever the model returned. */
   fixed: Pick<ContractDocument, "documentNumber" | "place" | "date" | "legalBasis">
 }
@@ -149,6 +166,16 @@ export function renderAmounts(
   return { rendered, errors }
 }
 
+/** Renders every picked date in the long form; empty or unparseable dates are left out (→ "not given"). */
+export function renderDates(dates: ContractDateInput[], language: ContractLanguage): Record<string, string> {
+  const rendered: Record<string, string> = {}
+  for (const d of dates) {
+    const long = formatDateLong(d.iso, language)
+    if (long) rendered[d.key] = long
+  }
+  return rendered
+}
+
 export function prepareContractRequest(input: ContractGenerationInput): PreparedContractRequest {
   // One decision for prompt, amount words and the validator's mixing check.
   const dialect = resolveContractDialect(input.language, input.jurisdiction)
@@ -163,10 +190,28 @@ export function prepareContractRequest(input: ContractGenerationInput): Prepared
   const { rendered } = renderAmounts(input.amounts, input.currency, dialect.amountLocale)
   const amountKeys = Object.keys(rendered)
 
+  // Dates: the user's (required in the text) and the contract's own (optional).
+  const userDates = renderDates(input.dates, input.language)
+  const requiredDateKeys = Object.keys(userDates)
+  const contractDateLong = formatDateLong(input.date, input.language)
+  const dates: Record<string, string> = { ...userDates }
+  if (contractDateLong) dates[CONTRACT_DATE_KEY] = contractDateLong
+  const dateLines = [
+    ...requiredDateKeys.map((k) => {
+      const d = input.dates.find((x) => x.key === k)!
+      return `    {{date:${k}}}  — ${d.label}: ${userDates[k]}`
+    }),
+    ...(contractDateLong
+      ? [`    {{date:${CONTRACT_DATE_KEY}}}  — the date of this contract (optional; only where the text mentions it): ${contractDateLong}`]
+      : []),
+  ]
+  const exampleKey = requiredDateKeys[0] ?? (contractDateLong ? CONTRACT_DATE_KEY : null)
+  const endsInGodine = Object.values(dates).some((v) => v.endsWith(" godine"))
+
   const fixed = {
     documentNumber: input.documentNumber?.trim() ? input.documentNumber.trim() : null,
     place: input.placeOfSigning.trim(),
-    date: formatContractDate(input.date, input.language),
+    date: formatDateShort(input.date, input.language) ?? FILL_IN_LINE,
     legalBasis: null,
   }
 
@@ -222,6 +267,19 @@ export function prepareContractRequest(input: ContractGenerationInput): Prepared
       ? `- The salary is the GROSS amount. Call it ${GROSS_WORDING[input.language]} (gross). Never mention net pay or a net amount anywhere.`
       : "",
     "",
+    "DATES — STRICT:",
+    "- Never write a date: no digits in any form (dd.mm.yyyy, yyyy-mm-dd, dd/mm/yyyy), and no day with a month name and a year.",
+    dateLines.length
+      ? "- Wherever a date belongs, write its placeholder exactly as given:"
+      : "- No dates were given. Do not invent any.",
+    ...dateLines,
+    requiredDateKeys.length ? "- Every placeholder above that is not marked optional must appear at least once." : "",
+    exampleKey
+      ? `- The placeholder is replaced with the whole date: "{{date:${exampleKey}}}" becomes "${dates[exampleKey]}". Do not repeat the date around it.${
+          endsInGodine ? ` It already ends in "godine": never write "godine" after it.` : ""
+        }`
+      : "",
+    "",
     "COURTS — STRICT:",
     `- Never name a court or a town of a court. Where the competent court is named (the dispute-resolution article), write exactly {{courtVenue}} in place of the court's name, e.g. "${COURT_EXAMPLE[input.language]}"`,
     "",
@@ -239,7 +297,10 @@ export function prepareContractRequest(input: ContractGenerationInput): Prepared
     `Governing jurisdiction: ${primary}.`,
     secondary ? `Additionally relevant jurisdiction: ${secondary}.` : "",
     `Output language: ${lang}.`,
-    `Place of signing: ${fixed.place}. Date: ${fixed.date}.`,
+    `Place of signing: ${fixed.place}.`,
+    contractDateLong
+      ? `Date of this contract: set in the header; where the text mentions it, use {{date:${CONTRACT_DATE_KEY}}}.`
+      : "",
     "",
     "Details:",
     ...input.details.map((d) =>
@@ -249,6 +310,11 @@ export function prepareContractRequest(input: ContractGenerationInput): Prepared
       const a = input.amounts.find((x) => x.key === k)!
       return `- ${a.label}: use {{amount:${k}}}`
     }),
+    ...input.dates.map((d) =>
+      userDates[d.key]
+        ? `- ${d.label}: use {{date:${d.key}}}`
+        : `- ${d.label}: not given — write {{blank}} where it belongs`,
+    ),
     input.courtVenue?.trim()
       ? "- Competent court: chosen by the user; write {{courtVenue}} where it is named."
       : "- Competent court: not given; write {{courtVenue}} where it is named — it renders as a blank line to fill in.",
@@ -262,6 +328,8 @@ export function prepareContractRequest(input: ContractGenerationInput): Prepared
     userPrompt: user.join("\n").replace(/\n{3,}/g, "\n\n"),
     validation: {
       requiredAmountKeys: amountKeys,
+      requiredDateKeys,
+      optionalDateKeys: contractDateLong ? [CONTRACT_DATE_KEY] : [],
       forbidNet: isEmployment,
       reflex: dialect.reflex,
       variety: dialect.variety,
@@ -273,6 +341,7 @@ export function prepareContractRequest(input: ContractGenerationInput): Prepared
       ]),
     },
     amounts: rendered,
+    dates,
     fixed,
   }
 }
@@ -384,12 +453,14 @@ export function toStoredContract(
   language: ContractLanguage,
   amounts: Record<string, string>,
   courtVenue: string | null,
+  dates: Record<string, string>,
 ): StoredContractDocument {
   return {
     version: 1,
     language,
     document,
     amounts,
+    dates,
     courtVenue: courtVenue?.trim() ? courtVenue.trim() : null,
   }
 }
@@ -404,6 +475,8 @@ export function readStoredContract(value: unknown): StoredContractDocument | nul
     language: v.language,
     document: v.document,
     amounts: v.amounts ?? {},
+    // Rows saved before dates became placeholders have none.
+    dates: v.dates ?? {},
     courtVenue: v.courtVenue ?? null,
   } as StoredContractDocument
 }

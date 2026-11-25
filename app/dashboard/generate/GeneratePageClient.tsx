@@ -32,6 +32,7 @@ import {
   renderAmounts,
   toStoredContract,
   type ContractAmountInput,
+  type ContractDateInput,
 } from "@/lib/contractGeneration"
 import { ContractValidationError, requestContractDocument } from "@/lib/contractClient"
 import { downloadContractDocx, printContractPdf } from "@/lib/contractDownload"
@@ -535,6 +536,10 @@ export default function GeneratePageClient({ selectedId, templateId }: Props) {
     const amountInputs: ContractAmountInput[] = fields
       .filter((f) => f.amount)
       .map((f) => ({ key: f.name, label: f.label, raw: formValues[f.name] ?? "" }))
+    // Date fields become {{date:key}} placeholders, formatted by the renderer.
+    const dateInputs: ContractDateInput[] = fields
+      .filter((f) => f.type === "date" && !NON_DETAIL_FIELDS.has(f.name))
+      .map((f) => ({ key: f.name, label: f.label, iso: formValues[f.name] ?? "" }))
     const amountCheck = renderAmounts(amountInputs, common.currency, uiLanguage)
     if (amountCheck.errors.length) {
       const bad = amountCheck.errors
@@ -564,7 +569,7 @@ export default function GeneratePageClient({ selectedId, templateId }: Props) {
         { label: "Party 2 full name", value: formValues.party2FullName ?? "" },
         { label: "Party 2 address", value: formValues.party2Address ?? "" },
         ...fields
-          .filter((f) => !f.amount && !NON_DETAIL_FIELDS.has(f.name))
+          .filter((f) => !f.amount && f.type !== "date" && !NON_DETAIL_FIELDS.has(f.name))
           .map((f) => ({ label: f.label, value: formValues[f.name] ?? "" })),
       ]
 
@@ -581,6 +586,7 @@ export default function GeneratePageClient({ selectedId, templateId }: Props) {
         currency: common.currency,
         details,
         amounts: amountInputs,
+        dates: dateInputs,
         courtVenue,
       })
 
@@ -608,7 +614,7 @@ export default function GeneratePageClient({ selectedId, templateId }: Props) {
         retrievalQuery,
       })
 
-      const nextStored = toStoredContract(document, uiLanguage, prepared.amounts, courtVenue)
+      const nextStored = toStoredContract(document, uiLanguage, prepared.amounts, courtVenue, prepared.dates)
       if (rag) setRagData(rag)
       setStored(nextStored)
 
