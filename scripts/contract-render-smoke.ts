@@ -109,7 +109,8 @@ const CASES: Case[] = [
       { label: "Place of work (full address)", value: "Zmaja od Bosne 7, 71000 Sarajevo" },
       { label: "Contract duration", value: "određeno vrijeme od 12 mjeseci" },
     ],
-    dates: [{ key: "startDate", label: "Start date", iso: "2027-01-04" }],
+    // August: Bosnian writes "augusta" (Serbian and Montenegrin "avgusta").
+    dates: [{ key: "startDate", label: "Start date", iso: "2027-08-02" }],
     amounts: [{ key: "grossSalary", label: "Gross monthly salary", raw: "2.100" }],
     courtVenue: "",
   },

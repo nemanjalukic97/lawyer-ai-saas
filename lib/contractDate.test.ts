@@ -14,9 +14,9 @@ const ISO = [
   "2027-07-04", "2027-08-31", "2027-09-09", "2027-10-15", "2026-11-24", "2026-12-31",
 ]
 
-/* ---------------- Serbian, Bosnian, Montenegrin ---------------- */
+/* ---------------- Serbian and Montenegrin; Bosnian ---------------- */
 
-const SH_LONG = [
+const SR_LONG = [
   "5. januara 2027. godine", "1. februara 2027. godine", "15. marta 2027. godine",
   "30. aprila 2027. godine", "1. maja 2027. godine", "21. juna 2027. godine",
   "4. jula 2027. godine", "31. avgusta 2027. godine", "9. septembra 2027. godine",
@@ -28,14 +28,32 @@ const SH_HR_SHORT = [
   "09.09.2027. godine", "15.10.2027. godine", "24.11.2026. godine", "31.12.2026. godine",
 ]
 
-for (const lang of ["sr", "bs", "me"] as const) {
+/** Bosnian: the Serbian list with one substitution, augusta for avgusta. */
+const BS_LONG = [
+  "5. januara 2027. godine", "1. februara 2027. godine", "15. marta 2027. godine",
+  "30. aprila 2027. godine", "1. maja 2027. godine", "21. juna 2027. godine",
+  "4. jula 2027. godine", "31. augusta 2027. godine", "9. septembra 2027. godine",
+  "15. oktobra 2027. godine", "24. novembra 2026. godine", "31. decembra 2026. godine",
+]
+
+const LONG_BY_LANG = { sr: SR_LONG, me: SR_LONG, bs: BS_LONG } as const
+
+for (const lang of ["sr", "me", "bs"] as const) {
   test(`${lang}: genitive month names, long and short form, every month`, () => {
     ISO.forEach((iso, i) => {
-      assert.equal(formatDateLong(iso, lang), SH_LONG[i], `${lang} long ${iso}`)
+      assert.equal(formatDateLong(iso, lang), LONG_BY_LANG[lang][i], `${lang} long ${iso}`)
       assert.equal(formatDateShort(iso, lang), SH_HR_SHORT[i], `${lang} short ${iso}`)
     })
   })
 }
+
+test("August is the only month where Bosnian differs from Serbian and Montenegrin", () => {
+  assert.equal(formatDateLong("2027-08-02", "bs"), "2. augusta 2027. godine")
+  assert.equal(formatDateLong("2027-08-02", "sr"), "2. avgusta 2027. godine")
+  assert.equal(formatDateLong("2027-08-02", "me"), "2. avgusta 2027. godine")
+  const differs = ISO.filter((iso) => formatDateLong(iso, "bs") !== formatDateLong(iso, "sr"))
+  assert.deepEqual(differs, ["2027-08-31"])
+})
 
 /* ---------------- Croatian ---------------- */
 

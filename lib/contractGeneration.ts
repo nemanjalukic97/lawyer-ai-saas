@@ -10,10 +10,9 @@ import {
   type AmountLocale,
   type Currency,
 } from "./amountInWords"
-import { formatDateLong, formatDateShort } from "./contractDate"
+import { formatDateLong, formatDateShort, UnparseableDateError } from "./contractDate"
 import { reflexAllowList, resolveContractDialect } from "./contractDialect"
 import {
-  FILL_IN_LINE,
   parseContractJson,
   validateContractDocument,
   type ContractDocument,
@@ -166,12 +165,18 @@ export function renderAmounts(
   return { rendered, errors }
 }
 
-/** Renders every picked date in the long form; empty or unparseable dates are left out (→ "not given"). */
+/**
+ * Renders every picked date in the long form. An empty date was not given
+ * (→ {{blank}}); a date that was given but does not parse throws
+ * UnparseableDateError rather than vanish from the contract.
+ */
 export function renderDates(dates: ContractDateInput[], language: ContractLanguage): Record<string, string> {
   const rendered: Record<string, string> = {}
   for (const d of dates) {
+    if (!d.iso.trim()) continue
     const long = formatDateLong(d.iso, language)
-    if (long) rendered[d.key] = long
+    if (!long) throw new UnparseableDateError(d.label, d.iso)
+    rendered[d.key] = long
   }
   return rendered
 }
@@ -190,28 +195,28 @@ export function prepareContractRequest(input: ContractGenerationInput): Prepared
   const { rendered } = renderAmounts(input.amounts, input.currency, dialect.amountLocale)
   const amountKeys = Object.keys(rendered)
 
-  // Dates: the user's (required in the text) and the contract's own (optional).
+  // Dates: the user's (required in the text) and the contract's own (optional
+  // in the text, always in the header). Either one failing to parse stops here.
   const userDates = renderDates(input.dates, input.language)
   const requiredDateKeys = Object.keys(userDates)
   const contractDateLong = formatDateLong(input.date, input.language)
-  const dates: Record<string, string> = { ...userDates }
-  if (contractDateLong) dates[CONTRACT_DATE_KEY] = contractDateLong
+  const contractDateShort = formatDateShort(input.date, input.language)
+  if (!contractDateLong || !contractDateShort) throw new UnparseableDateError("Contract date", input.date)
+  const dates: Record<string, string> = { ...userDates, [CONTRACT_DATE_KEY]: contractDateLong }
   const dateLines = [
     ...requiredDateKeys.map((k) => {
       const d = input.dates.find((x) => x.key === k)!
       return `    {{date:${k}}}  — ${d.label}: ${userDates[k]}`
     }),
-    ...(contractDateLong
-      ? [`    {{date:${CONTRACT_DATE_KEY}}}  — the date of this contract (optional; only where the text mentions it): ${contractDateLong}`]
-      : []),
+    `    {{date:${CONTRACT_DATE_KEY}}}  — the date of this contract (optional; only where the text mentions it): ${contractDateLong}`,
   ]
-  const exampleKey = requiredDateKeys[0] ?? (contractDateLong ? CONTRACT_DATE_KEY : null)
+  const exampleKey = requiredDateKeys[0] ?? CONTRACT_DATE_KEY
   const endsInGodine = Object.values(dates).some((v) => v.endsWith(" godine"))
 
   const fixed = {
     documentNumber: input.documentNumber?.trim() ? input.documentNumber.trim() : null,
     place: input.placeOfSigning.trim(),
-    date: formatDateShort(input.date, input.language) ?? FILL_IN_LINE,
+    date: contractDateShort,
     legalBasis: null,
   }
 
@@ -269,16 +274,12 @@ export function prepareContractRequest(input: ContractGenerationInput): Prepared
     "",
     "DATES — STRICT:",
     "- Never write a date: no digits in any form (dd.mm.yyyy, yyyy-mm-dd, dd/mm/yyyy), and no day with a month name and a year.",
-    dateLines.length
-      ? "- Wherever a date belongs, write its placeholder exactly as given:"
-      : "- No dates were given. Do not invent any.",
+    "- Wherever a date belongs, write its placeholder exactly as given:",
     ...dateLines,
     requiredDateKeys.length ? "- Every placeholder above that is not marked optional must appear at least once." : "",
-    exampleKey
-      ? `- The placeholder is replaced with the whole date: "{{date:${exampleKey}}}" becomes "${dates[exampleKey]}". Do not repeat the date around it.${
-          endsInGodine ? ` It already ends in "godine": never write "godine" after it.` : ""
-        }`
-      : "",
+    `- The placeholder is replaced with the whole date: "{{date:${exampleKey}}}" becomes "${dates[exampleKey]}". Do not repeat the date around it.${
+      endsInGodine ? ` It already ends in "godine": never write "godine" after it.` : ""
+    }`,
     "",
     "COURTS — STRICT:",
     `- Never name a court or a town of a court. Where the competent court is named (the dispute-resolution article), write exactly {{courtVenue}} in place of the court's name, e.g. "${COURT_EXAMPLE[input.language]}"`,
@@ -298,9 +299,7 @@ export function prepareContractRequest(input: ContractGenerationInput): Prepared
     secondary ? `Additionally relevant jurisdiction: ${secondary}.` : "",
     `Output language: ${lang}.`,
     `Place of signing: ${fixed.place}.`,
-    contractDateLong
-      ? `Date of this contract: set in the header; where the text mentions it, use {{date:${CONTRACT_DATE_KEY}}}.`
-      : "",
+    `Date of this contract: set in the header; where the text mentions it, use {{date:${CONTRACT_DATE_KEY}}}.`,
     "",
     "Details:",
     ...input.details.map((d) =>
@@ -329,7 +328,7 @@ export function prepareContractRequest(input: ContractGenerationInput): Prepared
     validation: {
       requiredAmountKeys: amountKeys,
       requiredDateKeys,
-      optionalDateKeys: contractDateLong ? [CONTRACT_DATE_KEY] : [],
+      optionalDateKeys: [CONTRACT_DATE_KEY],
       forbidNet: isEmployment,
       reflex: dialect.reflex,
       variety: dialect.variety,

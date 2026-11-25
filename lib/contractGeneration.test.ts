@@ -5,6 +5,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
+import { UnparseableDateError } from "./contractDate"
 import {
   DEFAULT_CURRENCY_BY_JURISDICTION,
   generateContractDocument,
@@ -112,6 +113,29 @@ test("dates reach the model only as placeholders, with their long form shown", (
   const hr = prepareContractRequest({ ...input, language: "hr" })
   assert.equal(hr.dates.leaseStartDate, "1. veljače 2027. godine")
   assert.equal(hr.fixed.date, "24.11.2026. godine")
+})
+
+test("a supplied date that does not parse stops generation with a named error; an empty one is 'not given'", () => {
+  assert.throws(
+    () => prepareContractRequest({ ...input, dates: [{ key: "leaseStartDate", label: "Lease start date", iso: "2027-02-30" }] }),
+    (e: unknown) =>
+      e instanceof UnparseableDateError &&
+      e.field === "Lease start date" &&
+      e.value === "2027-02-30" &&
+      /Lease start date: "2027-02-30" is not a valid date/.test(e.message),
+  )
+  assert.throws(
+    () => prepareContractRequest({ ...input, dates: [{ key: "leaseStartDate", label: "Lease start date", iso: "01.02.2027" }] }),
+    UnparseableDateError,
+  )
+  // The contract's own date is always supplied; it fails the same way.
+  for (const date of ["", "24.11.2026", "2026-11-31"]) {
+    assert.throws(() => prepareContractRequest({ ...input, date }), (e: unknown) => e instanceof UnparseableDateError && e.field === "Contract date", date)
+  }
+  // Empty means the user did not give it: a {{blank}} line, not an error.
+  const p = prepareContractRequest({ ...input, dates: [{ key: "leaseStartDate", label: "Lease start date", iso: "" }] })
+  assert.match(p.userPrompt, /- Lease start date: not given — write \{\{blank\}\}/)
+  assert.deepEqual(p.validation.requiredDateKeys, [])
 })
 
 test("a bare date from the model is rejected and the retry names the placeholder", async () => {

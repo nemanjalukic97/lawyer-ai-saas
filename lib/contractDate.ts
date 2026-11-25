@@ -4,7 +4,7 @@
  * renderer fills in the long form from what the user picked.
  *
  *   Long form (preamble and article text)
- *     sr, bs, me   1. februara 2027. godine
+ *     sr, bs, me   1. februara 2027. godine   (August: sr, me avgusta; bs augusta)
  *     hr           1. veljače 2027. godine
  *     sl           1. februarja 2027
  *   Short form (the place-and-date line in the header)
@@ -21,10 +21,15 @@ import type { AmountLanguage } from "./amountInWords"
 
 export type DateLanguage = AmountLanguage
 
+/** Serbian and Montenegrin genitive month names, January first. */
+const MONTHS_GENITIVE_SR = ["januara", "februara", "marta", "aprila", "maja", "juna", "jula", "avgusta", "septembra", "oktobra", "novembra", "decembra"] as const
+
 /** Genitive month names, January first. */
 const MONTHS_GENITIVE = {
-  /** Serbian, Bosnian, Montenegrin */
-  sh: ["januara", "februara", "marta", "aprila", "maja", "juna", "jula", "avgusta", "septembra", "oktobra", "novembra", "decembra"],
+  /** Serbian, Montenegrin */
+  sr: MONTHS_GENITIVE_SR,
+  /** Bosnian: the Serbian list with one substitution — augusta, not avgusta. The other eleven are identical. */
+  bs: MONTHS_GENITIVE_SR.map((m) => (m === "avgusta" ? "augusta" : m)),
   /** Croatian: its own month names, not the Latin ones */
   hr: ["siječnja", "veljače", "ožujka", "travnja", "svibnja", "lipnja", "srpnja", "kolovoza", "rujna", "listopada", "studenoga", "prosinca"],
   /** Slovenian ("Ljubljana, dne 5. marca 2013") */
@@ -37,6 +42,23 @@ const MONTHS_EN = [
 ]
 
 export type ParsedDate = { year: number; month: number; day: number }
+
+/**
+ * A date the user supplied that does not parse. Generation stops with this
+ * error: a supplied date must never vanish from the contract, and unlike an
+ * unknown court it has no honest blank-line form. Unreachable from a date
+ * input; this is a guard.
+ */
+export class UnparseableDateError extends Error {
+  readonly field: string
+  readonly value: string
+  constructor(field: string, value: string) {
+    super(`${field}: "${value}" is not a valid date (expected yyyy-mm-dd), so the contract was not generated.`)
+    this.name = "UnparseableDateError"
+    this.field = field
+    this.value = value
+  }
+}
 
 /** "2027-02-01" → { 2027, 2, 1 }; null for anything else, including 2027-02-30. */
 export function parseIsoDate(raw: string): ParsedDate | null {
@@ -54,9 +76,10 @@ export function parseIsoDate(raw: string): ParsedDate | null {
 function genitiveMonth(month: number, lang: DateLanguage): string | null {
   switch (lang) {
     case "sr":
-    case "bs":
     case "me":
-      return MONTHS_GENITIVE.sh[month - 1]
+      return MONTHS_GENITIVE.sr[month - 1]
+    case "bs":
+      return MONTHS_GENITIVE.bs[month - 1]
     case "hr":
       return MONTHS_GENITIVE.hr[month - 1]
     case "sl":
