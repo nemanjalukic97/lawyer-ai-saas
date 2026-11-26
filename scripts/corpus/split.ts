@@ -24,9 +24,13 @@ const config = JURISDICTIONS[id as JurisdictionId]
 async function main(): Promise<void> {
   if (stage === "article" || stage === "both") await runCutter(config)
   if (stage === "insert" || stage === "both") {
+    // slovenia-article-file-rebuild.jsonl was never written. The accepted
+    // article file is the dry run. Do not point this path at a missing file.
     const articles = config.id === "serbia"
       ? path.join(REPO, "scripts/out/serbia-article-file.jsonl")
-      : path.join(REPO, "scripts/out", config.articleFile)
+      : config.id === "slovenia"
+        ? path.join(REPO, "scripts/out/slovenia-clen-dryrun-2.jsonl")
+        : path.join(REPO, "scripts/out", config.articleFile)
     await buildInsert({
       articles,
       insert: path.join(REPO, "scripts/out", config.insertFile),
