@@ -41,6 +41,7 @@ type Row = {
   amending_act: string | null
   text_local: string
   source_chunk_id: string | null
+  consumed_chunk_ids?: string[]
 }
 
 type Slot = {
@@ -127,12 +128,16 @@ export async function buildInsert(options: BuildOptions): Promise<void> {
   const named = options.useSerbiaNamed ? NAMED : []
   const byArticle = new Map<string, Slot[]>()
   const order: string[] = []
+  const consumedByLaw = new Map<string, string[]>()
   let sourceRows = 0
   let sourceChars = 0
   const rl = createInterface({ input: createReadStream(ARTICLES, { encoding: "utf8" }), crlfDelay: Infinity })
   for await (const line of rl) {
     if (!line) continue
     const row = JSON.parse(line) as Row
+    if (Array.isArray(row.consumed_chunk_ids) && row.consumed_chunk_ids.length > 0 && !consumedByLaw.has(row.law_name_local)) {
+      consumedByLaw.set(row.law_name_local, row.consumed_chunk_ids)
+    }
     const collapsed = pgCollapse(row.text_local)
     const key = `${row.law_name_local}\u0000${row.article_num}`
     if (!byArticle.has(key)) {
@@ -497,8 +502,9 @@ export async function buildInsert(options: BuildOptions): Promise<void> {
 
   const insert = createWriteStream(INSERT, { encoding: "utf8" })
   const plan = createWriteStream(PLAN, { encoding: "utf8" })
+  const emittedLaw = new Set<string>()
   for (const row of output) {
-    const line = JSON.stringify({
+    const payload: Record<string, unknown> = {
       law_name_local: row.law,
       article_num: row.article,
       paragraph_num: row.para,
@@ -506,7 +512,13 @@ export async function buildInsert(options: BuildOptions): Promise<void> {
       text_local: row.text,
       source_chunk_id: row.chunk,
       is_excerpt: row.excerpt,
-    })
+    }
+    if (!emittedLaw.has(row.law)) {
+      emittedLaw.add(row.law)
+      const consumed = consumedByLaw.get(row.law)
+      if (consumed) payload.consumed_chunk_ids = consumed
+    }
+    const line = JSON.stringify(payload)
     if (!insert.write(`${line}\n`)) await new Promise<void>((resolve) => insert.once("drain", () => resolve()))
     const kind = decision[row.index]
     if (!plan.write(`${row.index}\t${kind}\t${row.para}\n`)) await new Promise<void>((resolve) => plan.once("drain", () => resolve()))

@@ -384,26 +384,38 @@ function sampleArticles(rows: OutRow[]): Record<string, string[]> {
   return out
 }
 
-export async function runCutter(config: JurisdictionConfig): Promise<void> {
-  if (config.rowSelection.kind !== "snapshot-ids") {
-    await runWindowCutter(config)
-    return
+export function selectionQuery(config: JurisdictionConfig): { text: string; values: unknown[] } {
+  const order = `ORDER BY a.law_name_local,
+                 CASE WHEN a.article_num ~ '^[0-9]+$' THEN a.article_num::int END NULLS LAST,
+                 a.article_num`
+  if (config.rowSelection.kind === "chunk-index") {
+    return {
+      text: `DECLARE art NO SCROLL CURSOR FOR
+        WITH per AS (
+          SELECT law_name_local,
+                 count(*) AS n,
+                 count(*) FILTER (WHERE article_num ~ '^[1-9][0-9]*$') AS int_rows,
+                 count(DISTINCT article_num) FILTER (WHERE article_num ~ '^[1-9][0-9]*$') AS distinct_int,
+                 min(article_num::int) FILTER (WHERE article_num ~ '^[1-9][0-9]*$') AS min_num
+            FROM public.legal_articles
+           WHERE jurisdiction = $1
+           GROUP BY law_name_local
+        )
+        SELECT a.id::text AS id, a.law_name_local, a.article_num, a.text_local
+          FROM public.legal_articles a
+          JOIN per s ON s.law_name_local = a.law_name_local
+         WHERE a.jurisdiction = $1
+           AND s.n > 0
+           AND s.int_rows = s.n
+           AND s.distinct_int = s.n
+           AND NOT (s.n = 1 AND s.min_num <> 1)
+           AND NOT (a.law_name_local = ANY($2::text[]))
+         ${order}`,
+      values: [config.id, [...config.rowSelection.exclude]],
+    }
   }
-  await runSnapshotCutter(path.join(REPO, config.rowSelection.path))
-}
-
-async function runWindowCutter(config: JurisdictionConfig): Promise<void> {
-  const finalPath = path.join(REPO, "scripts/out", config.articleFile)
-  if (existsSync(finalPath)) {
-    note(`refusing to overwrite ${finalPath}`)
-    process.exit(5)
-  }
-  const client = new pg.Client({ connectionString: loadDatabaseUrl(), ssl: { rejectUnauthorized: false } })
-  await client.connect()
-  await client.query("BEGIN READ ONLY")
-  await client.query("SET LOCAL statement_timeout = '0'")
-  await client.query(
-    `DECLARE art NO SCROLL CURSOR FOR
+  return {
+    text: `DECLARE art NO SCROLL CURSOR FOR
        WITH sized AS (
          SELECT law_name_local,
                 count(*)::float AS n,
@@ -418,11 +430,31 @@ async function runWindowCutter(config: JurisdictionConfig): Promise<void> {
         WHERE a.jurisdiction = $1
           AND s.n > 0
           AND s.near / s.n >= 0.5
-        ORDER BY a.law_name_local,
-                 CASE WHEN a.article_num ~ '^[0-9]+$' THEN a.article_num::int END NULLS LAST,
-                 a.article_num`,
-    [config.id],
-  )
+        ${order}`,
+    values: [config.id],
+  }
+}
+
+export async function runCutter(config: JurisdictionConfig): Promise<void> {
+  if (config.rowSelection.kind === "snapshot-ids") {
+    await runSnapshotCutter(path.join(REPO, config.rowSelection.path))
+    return
+  }
+  await runWindowCutter(config)
+}
+
+async function runWindowCutter(config: JurisdictionConfig): Promise<void> {
+  const finalPath = path.join(REPO, "scripts/out", config.articleFile)
+  if (existsSync(finalPath)) {
+    note(`refusing to overwrite ${finalPath}`)
+    process.exit(5)
+  }
+  const client = new pg.Client({ connectionString: loadDatabaseUrl(), ssl: { rejectUnauthorized: false } })
+  await client.connect()
+  await client.query("BEGIN READ ONLY")
+  await client.query("SET LOCAL statement_timeout = '0'")
+  const selected = selectionQuery(config)
+  await client.query(selected.text, selected.values)
   PARTS = mkdtempSync(path.join(process.env.TEMP ?? ".", "a26-rebuild-"))
   const pool = startPool(Math.max(1, Math.min(4, availableParallelism() - 1)), runOptionsFor(config.headings, config.serbiaExtensions))
   let index = 0

@@ -340,7 +340,24 @@ export function foldDetectorLine(value: string): string {
 }
 const INLINE_CLAN = new RegExp(`(?<!\\p{L})Члан[ \\t]+(${ARTICLE_DIGITS})`, "gu")
 const INLINE_ANY = new RegExp(`(?<!\\p{L})(?:Članak|Члан|Član)[ \\t]+(${ARTICLE_DIGITS})`, "gu")
-const SLOVENE_CLEN = /^(\d+)\. člen(?!\p{L})/u
+/**
+ * Line-start Slovenian headings, longest form first. Lowercase "člen" only,
+ * so an amendment line ("1. Člen 2 se nadomesti") stays body text.
+ * "Article" and "Članak" are not in this expression. Shared with the
+ * rejection classifier in _tmp-a26-run.ts.
+ */
+export const SLOVENE_CLEN = new RegExp(
+  "^[ \\t]*(?:" +
+    "(\\d+)(?:([a-zčćšžđ])\\.|\\.([a-zčćšžđ])?)[ \\u00a0]*člen(?!\\p{L})" +
+    "|(" + ROMAN_NUM + ")[ \\u00a0]*\\.[ \\u00a0]*člen(?!\\p{L})" +
+    "|(?:ČLEN|Člen|člen)(?!\\p{L})[ \\t\\u00a0]+(\\d+|" + ROMAN_NUM + ")(?!\\p{L})(?!\\.\\d)" +
+  ")",
+  "u",
+)
+export function sloveneArticleNum(match: RegExpMatchArray): string {
+  if (match[1] != null) return `${match[1]}${match[2] ?? ""}${match[3] ?? ""}`
+  return match[4] ?? match[5] ?? ""
+}
 const NUMBERED_CAPS_TAIL = /(?:^|[\s.])(?:[IVXLCDM]{1,8}|[0-9]{1,3})\.\s+[\p{Lu}ЂЈЉЊЋЏ][\p{Lu}ЂЈЉЊЋЏ\s]{2,}$/u
 export function isNumberedCapsPrefix(before: string): boolean {
   const trimmed = before.replace(/[ \t\u00a0]+$/u, "")
@@ -452,7 +469,7 @@ export function findHeadings(text: string, fold = true, flags?: FinderFlags): He
     }
     if (!hits.some((hit) => hit.index === start) && flags?.sloveneClen === true) {
       const clen = SLOVENE_CLEN.exec(line)
-      if (clen) hits.push({ index: start, length: clen[0].length, articleNum: clen[1] ?? "", line })
+      if (clen) hits.push({ index: start, length: clen[0].length, articleNum: sloveneArticleNum(clen), line })
     }
     const inlineRe = flags?.inlineLatin === true ? INLINE_ANY : INLINE_CLAN
     inlineRe.lastIndex = 0

@@ -4,7 +4,7 @@
  * scripts/_tmp-a17d-assert-worker.ts. Adds the source chunk id.
  */
 import { createHash } from "crypto"
-import { findHeadings, processLaw, stripEditorial, type FinderFlags } from "./_tmp-serbia-phase3.ts"
+import { findHeadings, processLaw, SLOVENE_CLEN, stripEditorial, type FinderFlags } from "./_tmp-serbia-phase3.ts"
 import { applyRepairs } from "./_tmp-serbia-phase6.ts"
 import { amendingActAt, findActs, findMarkers, findSignatures } from "./_tmp-a17d-act.ts"
 
@@ -16,6 +16,9 @@ export type OutRow = {
   amending_act: string | null
   text_local: string
   source_chunk_id: string | null
+  // Every chunk id joined for this law, on the first row only. The per-article
+  // source_chunk_id stays the chunk that holds the heading.
+  consumed_chunk_ids?: string[]
 }
 export type LawResult = {
   law: string
@@ -49,14 +52,27 @@ const CITATION = new Set(["закона", "законика", "уредбе", "�
 const LINE_START = /^Члан[ \t]+[0-9]/u
 const ANY_CLAN = /(?<!\p{L})Члан[ \t]+[0-9]/gu
 
-function contiguousOf(chunks: Array<{ article_num: string }>): boolean {
+function positiveIntegers(chunks: Array<{ article_num: string }>): number[] | null {
   const nums = chunks.map((row) => (/^[1-9][0-9]*$/.test(row.article_num) ? Number(row.article_num) : null))
-  if (!nums.every((n) => n != null)) return false
-  const present = new Set(nums as number[])
+  if (!nums.every((n) => n != null)) return null
+  return nums as number[]
+}
+
+function contiguousOf(chunks: Array<{ article_num: string }>): boolean {
+  const nums = positiveIntegers(chunks)
+  if (nums == null) return false
+  const present = new Set(nums)
   if (present.size !== chunks.length || present.size === 0) return false
   if (Math.min(...present) !== 1 || Math.max(...present) !== chunks.length) return false
   for (let n = 1; n <= chunks.length; n += 1) if (!present.has(n)) return false
   return true
+}
+
+/** Slovenia only. Chunk ids are an index, so a missing number is not a failed act. */
+function uniqueChunkIds(chunks: Array<{ article_num: string }>): boolean {
+  const nums = positiveIntegers(chunks)
+  if (nums == null || nums.length === 0) return false
+  return new Set(nums).size === nums.length
 }
 
 function keeps(at: number | null, chars: number): boolean {
@@ -265,6 +281,7 @@ export function runLaw(law: string, chunks: Chunk[], run?: RunOptions): LawResul
       source_chunk_id: place == null ? null : chunkAt(spans, place),
     })
   }
+  if (rows[0]) rows[0].consumed_chunk_ids = ordered.map((row) => row.id)
   const sixGroups = [...counts.values()].filter((n) => n > 1).length
   return {
     law,
@@ -292,7 +309,8 @@ function gateReasonConfigured(law: string, joined: string, ordered: Array<{ arti
   const headings = findHeadings(joined, false, flags)
   const first = headings[0]?.index ?? null
   const hard = run.collision.has(law) || run.gap.has(law)
-  if (keeps(first, joined.length) && contiguousOf(ordered) && !hard) return "kept"
+  const numbersOk = run.headings === "clen" ? uniqueChunkIds(ordered) : contiguousOf(ordered)
+  if (keeps(first, joined.length) && numbersOk && !hard) return "kept"
   if (run.collision.has(law)) return "collision"
   if (run.gap.has(law)) return "numbering-gap"
   const lineStartRe = run.headings === "serbia" ? LINE_START : /^(?:Članak|Члан|Član|\d+\. člen)[ \t]+?[0-9]?/u
@@ -301,7 +319,7 @@ function gateReasonConfigured(law: string, joined: string, ordered: Array<{ arti
   let inline = 0
   for (const line of joined.split("\n")) {
     const raw = line.replace(/\r$/, "")
-    if (run.headings === "clen" && SLOVENE_LINE.test(raw)) lineStart += 1
+    if (run.headings === "clen" && SLOVENE_CLEN.test(raw)) lineStart += 1
     if (lineStartRe.test(raw)) lineStart += 1
     anyRe.lastIndex = 0
     for (const match of raw.matchAll(anyRe)) if ((match.index ?? 0) !== 0) inline += 1
@@ -311,8 +329,6 @@ function gateReasonConfigured(law: string, joined: string, ordered: Array<{ arti
   if (first > joined.length - first) return "preamble"
   return "not-contiguous"
 }
-
-const SLOVENE_LINE = /^(\d+)\. člen(?!\p{L})/u
 
 function runConfigured(law: string, chunks: Chunk[], run: RunOptions): LawResult {
   const flags = flagsFor(run.headings)
@@ -397,6 +413,7 @@ function runConfigured(law: string, chunks: Chunk[], run: RunOptions): LawResult
       source_chunk_id: place == null ? null : chunkAt(spans, place),
     })
   }
+  if (rows[0]) rows[0].consumed_chunk_ids = ordered.map((row) => row.id)
   const sixGroups = [...counts.values()].filter((n) => n > 1).length
   return {
     law,
