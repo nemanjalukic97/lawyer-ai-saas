@@ -10,6 +10,7 @@
  * (linkIngestedActs). A missing table is ignored.
  */
 import { createHash } from "crypto"
+import { readFileSync } from "fs"
 import { readdir, readFile } from "fs/promises"
 import path from "path"
 
@@ -176,10 +177,12 @@ function parseCliArgs(): {
   jurisdiction?: string
   dryRun: boolean
   updateJurisdictions: Set<string>
+  onlyFiles?: Set<string>
 } {
   const args = process.argv.slice(2)
   let jurisdiction: string | undefined
   let dryRun = false
+  let onlyFiles: Set<string> | undefined
 
   for (let i = 0; i < args.length; i++) {
     const arg = args[i]
@@ -189,10 +192,22 @@ function parseCliArgs(): {
       jurisdiction = args[++i]
     } else if (arg.startsWith("--jurisdiction=")) {
       jurisdiction = arg.slice("--jurisdiction=".length)
+    } else if (arg.startsWith("--files=")) {
+      onlyFiles = readOnlyFiles(arg.slice("--files=".length))
     }
   }
 
-  return { jurisdiction, dryRun, updateJurisdictions: parseUpdateJurisdictions() }
+  return { jurisdiction, dryRun, updateJurisdictions: parseUpdateJurisdictions(), onlyFiles }
+}
+
+/** --files=<list>: one file name per line (e.g. ZAKO317.txt). Only those files are ingested. */
+function readOnlyFiles(listPath: string): Set<string> {
+  const names = readFileSync(path.resolve(listPath), "utf8")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+  if (names.length === 0) throw new Error(`--files list is empty: ${listPath}`)
+  return new Set(names.map((name) => path.basename(name).toLowerCase()))
 }
 
 function normalizeLawNameKey(naziv: string): string {
@@ -223,7 +238,7 @@ function parseEffectiveDate(godina?: string): string | undefined {
   return `${m[0]}-01-01`
 }
 
-function parseLawFile(content: string): ParsedLawFile | null {
+export function parseLawFile(content: string): ParsedLawFile | null {
   const text = content.replace(/^\ufeff/, "")
   const lines = text.split(/\r?\n/)
   const sepIdx = lines.findIndex((line) => line.trim() === "---")
@@ -286,7 +301,7 @@ function chunkText(body: string, maxLen = 2000): string[] {
   return chunks
 }
 
-function fileToArticles(
+export function fileToArticles(
   parsed: ParsedLawFile,
   jurisdiction: string,
 ): LegalArticleInput[] {
@@ -345,12 +360,16 @@ type FileStats = {
 
 async function discoverAndParse(
   sources: SourceDir[],
+  onlyFiles?: Set<string>,
 ): Promise<{ articles: LegalArticleInput[]; stats: Map<string, FileStats> }> {
   const articles: LegalArticleInput[] = []
   const stats = new Map<string, FileStats>()
 
   for (const source of sources) {
-    const files = await collectTxtFiles(source.dir, source.recursive)
+    const all = await collectTxtFiles(source.dir, source.recursive)
+    const files = onlyFiles
+      ? all.filter((file) => onlyFiles.has(path.basename(file).toLowerCase()))
+      : all
     const jStats = stats.get(source.jurisdiction) ?? {
       files: 0,
       chunks: 0,
@@ -425,6 +444,7 @@ export async function ingestDownloadedLaws(options?: {
   jurisdiction?: string
   dryRun?: boolean
   updateJurisdictions?: Set<string>
+  onlyFiles?: Set<string>
 }): Promise<IngestLawStats | void> {
   const jurisdictionFilter = options?.jurisdiction
   const dryRun = options?.dryRun ?? false
@@ -457,7 +477,11 @@ export async function ingestDownloadedLaws(options?: {
       (dryRun ? " [dry-run]" : ""),
   )
 
-  const { articles, stats } = await discoverAndParse(sources)
+  if (options?.onlyFiles) {
+    // eslint-disable-next-line no-console
+    console.log(`Restricted to ${options.onlyFiles.size} listed file(s) (--files)`)
+  }
+  const { articles, stats } = await discoverAndParse(sources, options?.onlyFiles)
 
   if (articles.length === 0) {
     // eslint-disable-next-line no-console
@@ -619,8 +643,8 @@ export async function ingestDownloadedLaws(options?: {
 }
 
 async function main() {
-  const { jurisdiction, dryRun, updateJurisdictions } = parseCliArgs()
-  await ingestDownloadedLaws({ jurisdiction, dryRun, updateJurisdictions })
+  const { jurisdiction, dryRun, updateJurisdictions, onlyFiles } = parseCliArgs()
+  await ingestDownloadedLaws({ jurisdiction, dryRun, updateJurisdictions, onlyFiles })
 }
 
 if (process.argv[1]?.includes("ingest-downloaded-laws")) {
