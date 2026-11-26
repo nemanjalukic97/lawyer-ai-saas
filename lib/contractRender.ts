@@ -3,7 +3,8 @@
  * ContractDocumentView.tsx), print HTML for window.print(), and DOCX.
  *
  * All three are built from buildContractLayout(), so they cannot drift:
- *   - document number line, then place and date, top right
+ *   - document number line, then place and date, top LEFT (as in the CEC's
+ *     ugovor o djelu, under the letterhead)
  *   - legal-basis formula (if any) as running text above the title
  *   - title centred, upper case, larger than the body
  *   - parties numbered
@@ -96,7 +97,7 @@ export function buildContractLayout(stored: StoredContractDocument): ContractLay
 export const CONTRACT_CSS = `
 .contract-doc { font-family: "Times New Roman", Times, serif; font-size: 12pt; line-height: 1.6; color: #000; }
 .contract-doc p { margin: 0; }
-.contract-doc .cd-meta { text-align: right; margin-bottom: 1.6em; }
+.contract-doc .cd-meta { text-align: left; margin-bottom: 1.6em; }
 .contract-doc .cd-legal-basis { text-align: justify; margin-bottom: 1.2em; }
 .contract-doc .cd-title { text-align: center; font-size: 16pt; font-weight: bold; text-transform: uppercase; margin: 0.8em 0 1.2em; letter-spacing: 0.02em; }
 .contract-doc .cd-parties p { text-align: justify; margin-bottom: 0.4em; }
@@ -231,8 +232,8 @@ export function buildContractDocx(stored: StoredContractDocument): DocxDocument 
   const l = buildContractLayout(stored)
   const children: Array<Paragraph | Table> = []
 
-  children.push(para(l.numberLine, AlignmentType.RIGHT))
-  children.push(para(l.placeDateLine, AlignmentType.RIGHT, { after: 360 }))
+  children.push(para(l.numberLine, AlignmentType.LEFT))
+  children.push(para(l.placeDateLine, AlignmentType.LEFT, { after: 360 }))
   if (l.legalBasis) children.push(para(l.legalBasis, AlignmentType.JUSTIFIED, { after: 240 }))
   children.push(para(l.title, AlignmentType.CENTER, { bold: true, size: TITLE_SIZE, before: 120, after: 360 }))
   for (const p of l.parties) children.push(para(p, AlignmentType.JUSTIFIED, { after: 80 }))
