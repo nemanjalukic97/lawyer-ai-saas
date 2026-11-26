@@ -76,3 +76,6 @@ scripts/outreach/*.docx
 scripts/outreach/slovenija_odvetniki.json
 scripts/outreach/__pycache__/
 scripts/outreach/Desktop/
+
+# corpus pipeline outputs (large, regenerated)
+scripts/out/

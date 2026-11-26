@@ -190,16 +190,31 @@ def find_existing_txt(directory: Path, filename: str, url: str) -> Path | None:
     if hashed != canonical and _is_valid_txt_file(hashed):
         return hashed
     if directory.exists():
+        # Match the whole "URL: <url>" header line. A substring test let
+        # ...id=ZAKO317 (ZD) match the file for ...id=ZAKO3171, so ZD was
+        # never downloaded. 243 laws were lost that way.
+        wanted = f"URL: {url}"
         for path in directory.glob("*.txt"):
-            if not _is_valid_txt_file(path):
+            if not _has_url_line(path, wanted):
                 continue
-            try:
-                text = path.read_text(encoding="utf-8")
-            except (OSError, UnicodeDecodeError):
-                continue
-            if url in text:
+            if _is_valid_txt_file(path):
                 return path
     return None
+
+
+def _has_url_line(path: Path, wanted: str, max_lines: int = 10) -> bool:
+    """True when one of the first header lines is exactly ``wanted``."""
+    try:
+        with path.open(encoding="utf-8") as fh:
+            for _ in range(max_lines):
+                line = fh.readline()
+                if not line:
+                    return False
+                if line.rstrip("\r\n") == wanted:
+                    return True
+    except (OSError, UnicodeDecodeError):
+        return False
+    return False
 
 
 def save_act_text(dest: Path, content: str) -> None:
