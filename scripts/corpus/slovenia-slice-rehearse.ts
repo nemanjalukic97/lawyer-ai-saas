@@ -6,6 +6,9 @@
  * unlock the session and it does not change the writer.
  *
  * Credential: DATABASE_URL. Never printed.
+ *
+ *   --insert, --vectors, --progress, --ids, --report <file>
+ * replace the slice paths; --progress and --ids are passed on to the writer.
  */
 import { spawn } from "child_process"
 import { readFileSync, existsSync, writeFileSync } from "fs"
@@ -17,11 +20,22 @@ dotenv.config({ path: path.resolve(__dirname, "../outreach/.env"), quiet: true }
 dotenv.config({ path: path.resolve(__dirname, "../../.env.local"), quiet: true })
 
 const REPO = path.resolve(__dirname, "../..")
-const INSERT = path.join(REPO, "scripts/out/slovenia-slice-insert.jsonl")
-const VECTORS = path.join(REPO, "scripts/out/slovenia-slice-embeddings.jsonl")
-const PROGRESS = path.join(REPO, "scripts/out/slovenia-insert-progress.txt")
-const IDS = path.join(REPO, "scripts/out/slovenia-slice-inserted-ids.txt")
+
+function flag(name: string): string | null {
+  const index = process.argv.indexOf(name)
+  if (index < 0) return null
+  const value = process.argv[index + 1]
+  if (!value) throw new Error(`missing value for ${name}`)
+  return value
+}
+
+const INSERT = path.resolve(flag("--insert") ?? path.join(REPO, "scripts/out/slovenia-slice-insert.jsonl"))
+const VECTORS = path.resolve(flag("--vectors") ?? path.join(REPO, "scripts/out/slovenia-slice-embeddings.jsonl"))
+const PROGRESS = path.resolve(flag("--progress") ?? path.join(REPO, "scripts/out/slovenia-insert-progress.txt"))
+const IDS = path.resolve(flag("--ids") ?? path.join(REPO, "scripts/out/slovenia-slice-inserted-ids.txt"))
+const REPORT = path.resolve(flag("--report") ?? path.join(REPO, "scripts/out/slovenia-slice-rehearsal.json"))
 const WRITER = path.join(REPO, "scripts/corpus/slovenia-write.ts")
+const WRITER_ARGS = ["tsx", WRITER, "--insert", INSERT, "--vectors", VECTORS, "--progress", PROGRESS, "--ids", IDS]
 
 type Group = { law: string; chunks: string[] }
 
@@ -87,7 +101,7 @@ async function snapshot(db: pg.Client, label: string, laws: Group[]): Promise<un
 function runWriter(): Promise<{ code: number; out: string; ms: number }> {
   return new Promise((resolve, reject) => {
     const started = Date.now()
-    const child = spawn("npx", ["tsx", WRITER, "--insert", INSERT, "--vectors", VECTORS], {
+    const child = spawn("npx", WRITER_ARGS, {
       cwd: REPO,
       shell: true,
       stdio: ["ignore", "pipe", "pipe"],
@@ -101,7 +115,7 @@ function runWriter(): Promise<{ code: number; out: string; ms: number }> {
 }
 
 function startWriter(): { child: ReturnType<typeof spawn>; output: () => string } {
-  const child = spawn("npx", ["tsx", WRITER, "--insert", INSERT, "--vectors", VECTORS], {
+  const child = spawn("npx", WRITER_ARGS, {
     cwd: REPO,
     shell: true,
     stdio: ["ignore", "pipe", "pipe"],
@@ -198,7 +212,7 @@ async function main(): Promise<void> {
   report.duplicate_groups = dupes
   report.inserted_ids = ids.length
   await db2.end()
-  const reportPath = path.join(REPO, "scripts/out/slovenia-slice-rehearsal.json")
+  const reportPath = REPORT
   if (existsSync(reportPath)) throw new Error("refusing to overwrite the rehearsal report")
   writeFileSync(reportPath, JSON.stringify(report, null, 2))
   process.stdout.write(`${JSON.stringify({ wrote: reportPath, duplicate_groups: dupes, inserted_ids: ids.length, lock: report.lock })}\n`)

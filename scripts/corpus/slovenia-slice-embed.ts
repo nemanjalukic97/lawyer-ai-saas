@@ -1,6 +1,9 @@
 /**
  * Embed the Slovenia slice. No database write.
  * Credential: OPENAI_API_KEY, by name only.
+ *
+ *   --insert <file>  embed this insert file instead of slovenia-slice-insert.jsonl
+ *   --out <file>     write vectors here instead of slovenia-slice-embeddings.jsonl
  */
 import { createReadStream, existsSync } from "fs"
 import { createWriteStream } from "fs"
@@ -13,8 +16,16 @@ import { embeddingInput } from "./_tmp-serbia-phase3.ts"
 dotenv.config({ path: path.resolve(__dirname, "../outreach/.env"), quiet: true })
 dotenv.config({ path: path.resolve(__dirname, "../../.env.local"), quiet: true })
 
-const INSERT = path.resolve(__dirname, "../out/slovenia-slice-insert.jsonl")
-const OUT = path.resolve(__dirname, "../out/slovenia-slice-embeddings.jsonl")
+function flag(name: string): string | null {
+  const index = process.argv.indexOf(name)
+  if (index < 0) return null
+  const value = process.argv[index + 1]
+  if (!value) throw new Error(`missing value for ${name}`)
+  return value
+}
+
+const INSERT = path.resolve(flag("--insert") ?? path.resolve(__dirname, "../out/slovenia-slice-insert.jsonl"))
+const OUT = path.resolve(flag("--out") ?? path.resolve(__dirname, "../out/slovenia-slice-embeddings.jsonl"))
 const MODEL = "text-embedding-3-small"
 const DIMS = 1536
 

@@ -1,6 +1,9 @@
 /**
  * Slovenia dry run, headings "clen". Read-only against the database.
  * Writes scripts/out/slovenia-clen-dryrun-2.jsonl and nothing else.
+ *
+ *   --out <file>   write the article file here instead (still refuses to overwrite)
+ *   --laws <file>  cut only the laws named in this file, one law_name_local per line
  */
 import { appendFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "fs"
 import { availableParallelism, tmpdir } from "os"
@@ -14,7 +17,20 @@ import { selectionQuery } from "./_tmp-a26-driver.ts"
 import { JURISDICTIONS, SLOVENIA_LEFT_OUT } from "./jurisdictions.ts"
 
 const REPO = "C:/Users/neco9/OneDrive/Desktop/CursorModel/my-app"
-const FINAL = path.join(REPO, "scripts/out/slovenia-clen-dryrun-2.jsonl")
+
+function flag(name: string): string | null {
+  const index = process.argv.indexOf(name)
+  if (index < 0) return null
+  const value = process.argv[index + 1]
+  if (!value) throw new Error(`missing value for ${name}`)
+  return value
+}
+
+const FINAL = path.resolve(flag("--out") ?? path.join(REPO, "scripts/out/slovenia-clen-dryrun-2.jsonl"))
+const LAW_FILE = flag("--laws")
+const ONLY_LAWS: Set<string> | null = LAW_FILE
+  ? new Set(readFileSync(path.resolve(LAW_FILE), "utf8").split(/\r?\n/).map((line) => line.trim()).filter(Boolean))
+  : null
 const GATE_NOTE = "Every chunk number being a unique positive integer admits 3,763 of 3,764 Slovenian laws. That is not a gate. It is a formality. The protection is the heading finder and keeps(). Five further acts are left out of this run because their text is missing. That exclusion is a decision about those acts, not something the integer test does."
 const NAMED = [
   "Zakon o delovnih razmerjih (ZDR-1)",
@@ -333,6 +349,7 @@ async function main(): Promise<void> {
   }
 
   const launch = (law: string, chunks: Chunk[]) => {
+    if (ONLY_LAWS && !ONLY_LAWS.has(law)) return
     const jobIndex = index
     index += 1
     jobs.push(pool.run(jobIndex, law, chunks).then((msg) => take(msg.index, msg.result)))
@@ -371,6 +388,7 @@ async function main(): Promise<void> {
   const watchedRow = (law: string) => watched.get(law) ?? { kept: false, reason: "left out before the cut", articles: 0, chunks: 0 }
   process.stdout.write(`${JSON.stringify({
     file: FINAL,
+    only_laws: ONLY_LAWS ? ONLY_LAWS.size : null,
     lines,
     gate_note: GATE_NOTE,
     selected_laws: index,

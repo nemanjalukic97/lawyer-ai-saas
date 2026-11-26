@@ -14,6 +14,8 @@
  * under scripts/out/ is ever overwritten or deleted.
  *
  *   npx tsx scripts/corpus/slovenia-write.ts --insert <file> --vectors <file>
+ * Optional --progress <file> and --ids <file> replace the progress file and the
+ * inserted-id log, so a separate batch keeps its own state.
  * Credential: DATABASE_URL, from scripts/outreach/.env or .env.local. Never printed.
  */
 import { createInterface } from "readline"
@@ -25,8 +27,16 @@ import pg from "pg"
 dotenv.config({ path: path.resolve(__dirname, "../outreach/.env"), quiet: true })
 dotenv.config({ path: path.resolve(__dirname, "../../.env.local"), quiet: true })
 
-const PROGRESS = path.resolve(__dirname, "../out/slovenia-insert-progress.txt")
-const IDS = path.resolve(__dirname, "../out/slovenia-slice-inserted-ids.txt")
+function optional(flag: string): string | null {
+  const index = process.argv.indexOf(flag)
+  if (index < 0) return null
+  const value = process.argv[index + 1]
+  if (!value) throw new Error(`missing value for ${flag}`)
+  return value
+}
+
+const PROGRESS = path.resolve(optional("--progress") ?? path.resolve(__dirname, "../out/slovenia-insert-progress.txt"))
+const IDS = path.resolve(optional("--ids") ?? path.resolve(__dirname, "../out/slovenia-slice-inserted-ids.txt"))
 const LOCK_NAMESPACE = 74821
 const LOCK_KEY = 5
 const CUTOFF = "2026-11-23T15:00:00.000Z"

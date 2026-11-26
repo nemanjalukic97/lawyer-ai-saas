@@ -3,8 +3,13 @@
  * Does not embed and does not touch the database.
  * The prefix is the shortest run of whole laws that reaches 1,000 rows and
  * contains at least one "začne veljati".
+ *
+ *   --source <file>  read this article file instead of slovenia-clen-dryrun-2.jsonl
+ *   --prefix <name>  write scripts/out/<name>-{articles,census,insert,plan,report,dropped}
+ *                    instead of the slovenia-slice-* files (default "slovenia-slice")
+ *   --whole          take every row of the source, not a 1,000-row prefix
  */
-import { createReadStream } from "fs"
+import { createReadStream, existsSync } from "fs"
 import { readFile, writeFile } from "fs/promises"
 import { createInterface } from "readline"
 import path from "path"
@@ -12,10 +17,23 @@ import { buildInsert } from "./_tmp-a42-build.ts"
 import { JURISDICTIONS } from "./jurisdictions.ts"
 
 const REPO = "C:/Users/neco9/OneDrive/Desktop/CursorModel/my-app"
-const SOURCE = path.join(REPO, "scripts/out/slovenia-clen-dryrun-2.jsonl")
-const ARTICLES = path.join(REPO, "scripts/out/slovenia-slice-articles.jsonl")
+
+function flag(name: string): string | null {
+  const index = process.argv.indexOf(name)
+  if (index < 0) return null
+  const value = process.argv[index + 1]
+  if (!value) throw new Error(`missing value for ${name}`)
+  return value
+}
+
+const SOURCE = path.resolve(flag("--source") ?? path.join(REPO, "scripts/out/slovenia-clen-dryrun-2.jsonl"))
+const PREFIX = flag("--prefix") ?? "slovenia-slice"
+if (!/^[a-z0-9-]+$/.test(PREFIX)) throw new Error(`bad --prefix ${PREFIX}`)
+const WHOLE = process.argv.includes("--whole")
+const outFile = (suffix: string) => path.join(REPO, "scripts/out", `${PREFIX}-${suffix}`)
+const ARTICLES = outFile("articles.jsonl")
 const PHRASE = "začne veljati"
-const FLOOR = 1000
+const FLOOR = WHOLE ? Number.POSITIVE_INFINITY : 1000
 
 type LawStat = { law: string; rows: number }
 
@@ -38,7 +56,7 @@ async function main(): Promise<void> {
     if (sliceClosed || lines.length === 0) return
     const needRows = sliceRows < FLOOR
     const needHit = !sliceHit
-    if (!needRows && !needHit) {
+    if (!WHOLE && !needRows && !needHit) {
       sliceClosed = true
       return
     }
@@ -46,7 +64,7 @@ async function main(): Promise<void> {
     sliceRows += lines.length
     if (hit) sliceHit = true
     if (sliceRows >= FLOOR && chosenRowsAtFloor === 0) chosenRowsAtFloor = sliceRows
-    if (sliceRows >= FLOOR && sliceHit) sliceClosed = true
+    if (!WHOLE && sliceRows >= FLOOR && sliceHit) sliceClosed = true
     void law
   }
 
@@ -87,6 +105,7 @@ async function main(): Promise<void> {
   }
 
   if (!sliceHit) throw new Error(`no ${PHRASE} in a prefix of ${sliceRows} rows`)
+  if (existsSync(ARTICLES)) throw new Error(`refusing to overwrite ${ARTICLES}`)
   await writeFile(ARTICLES, chosen.join("\n") + "\n", "utf8")
   const sliceLaws = new Map<string, number>()
   for (const line of chosen) {
@@ -103,25 +122,27 @@ async function main(): Promise<void> {
     largest_file: largest,
     slice_rows: sliceRows,
     slice_laws: sliceLaws.size,
+    whole: WHOLE,
+    source: SOURCE,
     rows_at_floor: chosenRowsAtFloor,
     extended_rows: sliceRows - chosenRowsAtFloor,
     phrase: PHRASE,
     phrase_hit: sliceHit,
     largest_slice: sliceLargest,
   }
-  await writeFile(path.join(REPO, "scripts/out/slovenia-slice-census.json"), JSON.stringify(census, null, 2), "utf8")
+  await writeFile(outFile("census.json"), JSON.stringify(census, null, 2), "utf8")
   process.stdout.write(`${JSON.stringify(census)}\n`)
   await buildInsert({
     articles: ARTICLES,
-    insert: path.join(REPO, "scripts/out/slovenia-slice-insert.jsonl"),
-    plan: path.join(REPO, "scripts/out/slovenia-slice-plan.jsonl"),
-    report: path.join(REPO, "scripts/out/slovenia-slice-report.json"),
-    dropped: path.join(REPO, "scripts/out/slovenia-slice-dropped.jsonl"),
+    insert: outFile("insert.jsonl"),
+    plan: outFile("plan.jsonl"),
+    report: outFile("report.json"),
+    dropped: outFile("dropped.jsonl"),
     phrases: JURISDICTIONS.slovenia.commencementPhrases,
     useSerbiaNamed: false,
     expectedLaws: null,
   })
-  const report = JSON.parse(await readFile(path.join(REPO, "scripts/out/slovenia-slice-report.json"), "utf8")) as { gates_ok?: boolean }
+  const report = JSON.parse(await readFile(outFile("report.json"), "utf8")) as { gates_ok?: boolean }
   if (!report.gates_ok) throw new Error("insert gates failed")
 }
 
