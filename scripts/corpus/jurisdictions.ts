@@ -20,16 +20,11 @@ export type RowSelection =
  * test would have admitted them; it is not what keeps them out.
  * That test admits 3,763 of 3,764 laws and is a formality. The protection
  * is the heading finder and keeps().
+ * ZDR-1 and OZ were here until 2026-11-26. Their files on disk were whole;
+ * the stored chunk rows had lost chunks (and ZDR-1 had rows from an older,
+ * longer text). Both were re-ingested from the files and are cut normally.
  */
 export const SLOVENIA_LEFT_OUT: readonly { law: string; reason: string }[] = [
-  {
-    law: "Zakon o delovnih razmerjih (ZDR-1)",
-    reason: "Headings jump 5 to 7, 11 to 15, 67 to 72 and 182 to 185. Articles 12, 13, 14, 68, 69, 70, 71 and 183 are not in the text. The stored text opens in the directive list, and the seam after the 2013 signature continues as a pay paragraph.",
-  },
-  {
-    law: "Obligacijski zakonik (OZ)",
-    reason: "No article 1 or 2. The text opens at paragraph (2). Heading jumps such as 13 to 21 and 439 to 447 are larger than the one-chunk holes beside them.",
-  },
   {
     law: "Zakon o tujcih (uradno prečiščeno besedilo) (ZTuj-2-UPB15)",
     reason: "The chunk before number 259 ends mid-word and the next chunk starts at paragraph (15).",
@@ -82,7 +77,7 @@ const windowRows: RowSelection = { kind: "window-rows" }
  * the original cutter.
  * Slovenia does not use the window. A unique positive integer on every
  * chunk admits 3,763 of 3,764 laws. That is a formality, not a safety
- * check. The protection is the heading finder and keeps(). Five acts
+ * check. The protection is the heading finder and keeps(). Three acts
  * whose text is missing are listed in SLOVENIA_LEFT_OUT and stay uncut.
  * The one law the integer test itself drops is the one-row stub whose
  * number is not 1.

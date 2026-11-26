@@ -31,7 +31,7 @@ const LAW_FILE = flag("--laws")
 const ONLY_LAWS: Set<string> | null = LAW_FILE
   ? new Set(readFileSync(path.resolve(LAW_FILE), "utf8").split(/\r?\n/).map((line) => line.trim()).filter(Boolean))
   : null
-const GATE_NOTE = "Every chunk number being a unique positive integer admits 3,763 of 3,764 Slovenian laws. That is not a gate. It is a formality. The protection is the heading finder and keeps(). Five further acts are left out of this run because their text is missing. That exclusion is a decision about those acts, not something the integer test does."
+const GATE_NOTE = "Every chunk number being a unique positive integer admits 3,763 of 3,764 Slovenian laws. That is not a gate. It is a formality. The protection is the heading finder and keeps(). Three further acts are left out of this run because their text is missing. That exclusion is a decision about those acts, not something the integer test does."
 const NAMED = [
   "Zakon o delovnih razmerjih (ZDR-1)",
   "Kazenski zakonik (KZ-1)",
