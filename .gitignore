@@ -79,3 +79,6 @@ scripts/outreach/Desktop/
 
 # corpus pipeline outputs (large, regenerated)
 scripts/out/
+
+# Local rollback backups (database dumps, never committed)
+backups/
