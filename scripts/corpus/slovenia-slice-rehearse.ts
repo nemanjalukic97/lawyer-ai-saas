@@ -35,7 +35,10 @@ const PROGRESS = path.resolve(flag("--progress") ?? path.join(REPO, "scripts/out
 const IDS = path.resolve(flag("--ids") ?? path.join(REPO, "scripts/out/slovenia-slice-inserted-ids.txt"))
 const REPORT = path.resolve(flag("--report") ?? path.join(REPO, "scripts/out/slovenia-slice-rehearsal.json"))
 const WRITER = path.join(REPO, "scripts/corpus/slovenia-write.ts")
-const WRITER_ARGS = ["tsx", WRITER, "--insert", INSERT, "--vectors", VECTORS, "--progress", PROGRESS, "--ids", IDS]
+// The project's own tsx, run by this node. Not "npx tsx": with node_modules/.bin missing,
+// npx can fetch tsx from the registry instead of using the installed one.
+const TSX_CLI = path.join(REPO, "node_modules/tsx/dist/cli.mjs")
+const WRITER_ARGS = [TSX_CLI, WRITER, "--insert", INSERT, "--vectors", VECTORS, "--progress", PROGRESS, "--ids", IDS]
 
 type Group = { law: string; chunks: string[] }
 
@@ -101,9 +104,9 @@ async function snapshot(db: pg.Client, label: string, laws: Group[]): Promise<un
 function runWriter(): Promise<{ code: number; out: string; ms: number }> {
   return new Promise((resolve, reject) => {
     const started = Date.now()
-    const child = spawn("npx", WRITER_ARGS, {
+    const child = spawn(process.execPath, WRITER_ARGS, {
       cwd: REPO,
-      shell: true,
+      shell: false,
       stdio: ["ignore", "pipe", "pipe"],
     })
     let out = ""
@@ -115,9 +118,9 @@ function runWriter(): Promise<{ code: number; out: string; ms: number }> {
 }
 
 function startWriter(): { child: ReturnType<typeof spawn>; output: () => string } {
-  const child = spawn("npx", WRITER_ARGS, {
+  const child = spawn(process.execPath, WRITER_ARGS, {
     cwd: REPO,
-    shell: true,
+    shell: false,
     stdio: ["ignore", "pipe", "pipe"],
   })
   let out = ""
@@ -136,6 +139,7 @@ async function killTree(pid: number | undefined): Promise<void> {
 }
 
 async function main(): Promise<void> {
+  if (!existsSync(TSX_CLI)) throw new Error(`tsx is not installed at ${TSX_CLI}`)
   const laws = groups()
   if (laws.length < 2) throw new Error("the slice has fewer than two laws")
   const db = client()
@@ -216,6 +220,17 @@ async function main(): Promise<void> {
   if (existsSync(reportPath)) throw new Error("refusing to overwrite the rehearsal report")
   writeFileSync(reportPath, JSON.stringify(report, null, 2))
   process.stdout.write(`${JSON.stringify({ wrote: reportPath, duplicate_groups: dupes, inserted_ids: ids.length, lock: report.lock })}\n`)
+  // The report is written either way. The exit code says whether the writer finished:
+  // a caller chaining parts must not start the next one after a failed writer.
+  const failures: string[] = []
+  if (!killed && first.child.exitCode !== 0) failures.push(`the first writer exited ${first.child.exitCode} before the kill`)
+  const last = attempts[attempts.length - 1]
+  if (!last || last.refused) failures.push("the resumed writer never got the lock")
+  else if (last.code !== 0 || !finished.includes('"event":"finished"')) failures.push(`the resumed writer exited ${last.code} without finishing`)
+  if (failures.length > 0) {
+    process.stderr.write(`rehearsal failed: ${failures.join("; ")}\n`)
+    process.exit(1)
+  }
 }
 
 main().catch((error: unknown) => {
