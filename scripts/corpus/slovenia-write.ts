@@ -102,7 +102,12 @@ export function chunkTextAppears(chunk: string, articles: readonly string[]): bo
       push(flat.slice(start, start + 24))
     }
   }
-  return probes.some((probe) => corpus.some((article) => article.includes(probe)))
+  if (probes.some((probe) => corpus.some((article) => article.includes(probe)))) return true
+  // Fallback: the chunk's whole text, collapsed like the articles, as an exact substring of
+  // one article. Every probe is a substring of flat, so this cannot accept a chunk whose
+  // probes were tried and missed. It only decides chunks with no probe of 12 letters
+  // (a table border, the 14-character tail of a split paragraph), and only on the full text.
+  return corpus.some((article) => article.includes(flat))
 }
 
 function consumedOf(row: Record<string, unknown>): string[] | null {
