@@ -330,10 +330,33 @@ function gateReasonConfigured(law: string, joined: string, ordered: Array<{ arti
   return "not-contiguous"
 }
 
+/**
+ * The downloaded-law ingest (chunkText in ingest-downloaded-laws.ts) packs
+ * paragraphs into chunks of at most 2,000 characters and drops the blank line
+ * between the last paragraph of one chunk and the first of the next. Joined
+ * with "", a heading at a chunk's end runs into the next paragraph
+ * ("37. členPredmet") and the finder misses it. For Slovenia this puts the
+ * blank line back. A hard split of an over-long paragraph had no separator,
+ * so it is joined with "". Such a piece is exactly 2,000 characters and holds
+ * no blank line, since paragraphs are cut at blank lines. A packed chunk can
+ * also be exactly 2,000 characters, but it then holds a blank line.
+ */
+const HARD_SPLIT = 2000
+
+function separatorsFor(ordered: Chunk[], run: RunOptions): string[] {
+  return ordered.map((_, index) => {
+    if (index === 0 || run.headings !== "clen") return ""
+    const previous = ordered[index - 1]!.text_local ?? ""
+    const hardSplit = previous.length === HARD_SPLIT && !previous.includes("\n\n")
+    return hardSplit ? "" : "\n\n"
+  })
+}
+
 function runConfigured(law: string, chunks: Chunk[], run: RunOptions): LawResult {
   const flags = flagsFor(run.headings)
   const ordered = [...chunks].sort((a, b) => Number(a.article_num) - Number(b.article_num))
-  const joined = ordered.map((row) => row.text_local ?? "").join("")
+  const separators = separatorsFor(ordered, run)
+  const joined = ordered.map((row, index) => separators[index] + (row.text_local ?? "")).join("")
   const reason = gateReasonConfigured(law, joined, ordered, run)
   const empty: LawResult = {
     law,
@@ -383,9 +406,9 @@ function runConfigured(law: string, chunks: Chunk[], run: RunOptions): LawResult
   const firstArticle = findHeadings(stripped, false, flags)[0]?.articleNum ?? "1"
   const signatures = findSignatures(stripped, law, firstArticle)
   let cursor = 0
-  const spans = ordered.map((row) => {
+  const spans = ordered.map((row, index) => {
     const start = cursor
-    cursor += (row.text_local ?? "").length
+    cursor += separators[index]!.length + (row.text_local ?? "").length
     return { id: row.id, start, end: cursor }
   })
   const toOriginal = strippedToOriginal(joined, source, stripped)
