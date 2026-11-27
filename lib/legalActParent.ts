@@ -266,16 +266,20 @@ async function lawNamesForJurisdiction(
   if (cached) return cached
   const map = new Map<string, string[]>()
   const seen = new Set<string>()
-  let from = 0
+  // Keyset paging on the primary key. Offset paging (range) made every page
+  // skip all earlier rows, and past ~100k Slovenian rows a page hit the
+  // statement timeout.
+  let lastId: string | null = null
   for (;;) {
-    const { data, error } = await supabaseAdmin
+    const base = supabaseAdmin
       .from("legal_articles")
-      .select("law_name_local")
+      .select("id, law_name_local")
       .eq("jurisdiction", jurisdiction)
+    const { data, error } = await (lastId == null ? base : base.gt("id", lastId))
       .order("id")
-      .range(from, from + 999)
+      .limit(1000)
     if (error) throw new Error(error.message || "legal_articles_names_failed")
-    const page = (data ?? []) as Array<{ law_name_local: string }>
+    const page = (data ?? []) as Array<{ id: string; law_name_local: string }>
     for (const row of page) {
       const name = row.law_name_local
       if (seen.has(name)) continue
@@ -286,7 +290,7 @@ async function lawNamesForJurisdiction(
       map.set(key, list)
     }
     if (page.length < 1000) break
-    from += 1000
+    lastId = page[page.length - 1]!.id
   }
   lawsCache.set(jurisdiction, map)
   return map
