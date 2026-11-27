@@ -113,10 +113,68 @@ function consumedOf(row: Record<string, unknown>): string[] | null {
 }
 
 function appendLine(file: string, line: string): void {
+  appendLines(file, [line])
+}
+
+/** All lines in one write and one fsync, so a kill cannot leave half a law's ids. */
+function appendLines(file: string, lines: string[]): void {
+  if (lines.length === 0) return
   const fd = openSync(file, "a")
-  writeSync(fd, Buffer.from(`${line}\n`, "utf8"))
+  writeSync(fd, Buffer.from(lines.map((line) => `${line}\n`).join(""), "utf8"))
   fsyncSync(fd)
   closeSync(fd)
+}
+
+function loadIds(): Set<string> {
+  if (!existsSync(IDS)) return new Set()
+  return new Set(readFileSync(IDS, "utf8").split(/\r?\n/).filter(Boolean))
+}
+
+/**
+ * A law that is not in the progress file but whose consumed chunks are all gone
+ * was committed and then killed before its progress line. Find its article rows
+ * by the unique (article_num, paragraph_num) key, check them against the insert
+ * file, and return their ids so the caller can log them and mark the law done.
+ * Returns null when the law was not committed (every consumed chunk present).
+ * Anything in between is an error: the writer does not guess.
+ */
+async function committedEarlier(db: pg.Client, articles: Article[], consumed: string[]): Promise<string[] | null> {
+  const law = articles[0]!.law
+  const present = await db.query<{ n: number }>(
+    "SELECT count(*)::int AS n FROM public.legal_articles WHERE jurisdiction = 'slovenia' AND id = ANY($1::uuid[])",
+    [consumed],
+  )
+  const n = present.rows[0]!.n
+  if (n === consumed.length) return null
+  if (n !== 0) throw new Error(`${law}: ${n} of ${consumed.length} consumed chunks are present`)
+  // (article_num, paragraph_num) is not unique when paragraph_num is null, so each
+  // insert row is matched to one database row by key and text, and every database
+  // row with one of these keys must be used exactly once.
+  const rows = await db.query<{ id: string; article_num: string; paragraph_num: string | null; text_local: string | null }>(
+    `SELECT a.id::text AS id, a.article_num, a.paragraph_num, a.text_local
+       FROM public.legal_articles a
+      WHERE a.jurisdiction = 'slovenia' AND a.law_name_local = $1
+        AND EXISTS (
+          SELECT 1 FROM unnest($2::text[], $3::text[]) AS k(article_num, paragraph_num)
+           WHERE k.article_num = a.article_num AND k.paragraph_num IS NOT DISTINCT FROM a.paragraph_num)`,
+    [law, articles.map((row) => row.article), articles.map((row) => row.para)],
+  )
+  if (rows.rows.length !== articles.length) {
+    throw new Error(`${law}: consumed chunks are gone but ${rows.rows.length} rows match ${articles.length} articles`)
+  }
+  const buckets = new Map<string, string[]>()
+  for (const row of rows.rows) {
+    const key = `${row.article_num}\u0000${row.paragraph_num ?? ""}\u0000${row.text_local ?? ""}`
+    buckets.set(key, [...(buckets.get(key) ?? []), row.id])
+  }
+  const ids: string[] = []
+  for (const article of articles) {
+    const bucket = buckets.get(`${article.article}\u0000${article.para ?? ""}\u0000${article.text}`)
+    const id = bucket?.pop()
+    if (!id) throw new Error(`${law}: article ${article.article} in the database differs from the insert file`)
+    ids.push(id)
+  }
+  return ids
 }
 
 function loadProgress(): Set<string> {
@@ -448,20 +506,35 @@ async function main(): Promise<void> {
   let inserted = 0
   let deleted = 0
   let committed = 0
+  let recovered = 0
+  const logged = loadIds()
   try {
     for (const group of groups) {
       const law = group.articles[0]!.law
       if (done.has(law)) continue
+      const earlier = await committedEarlier(db, group.articles, group.consumed)
+      if (earlier) {
+        const missing = earlier.filter((id) => !logged.has(id))
+        appendLines(IDS, missing)
+        for (const id of missing) logged.add(id)
+        appendLine(PROGRESS, JSON.stringify({ law }))
+        done.add(law)
+        recovered += 1
+        say({ event: "recovered", law, articles: earlier.length, ids_logged_now: missing.length })
+        continue
+      }
       const result = await writeLaw(db, group.articles, group.consumed, casts)
+      // Ids first, then the progress line: a law marked done always has its ids logged.
+      appendLines(IDS, result.ids)
+      for (const id of result.ids) logged.add(id)
       appendLine(PROGRESS, JSON.stringify({ law }))
-      for (const id of result.ids) appendLine(IDS, id)
       done.add(law)
       inserted += result.inserted
       deleted += result.deleted
       committed += 1
       say({ event: "committed", law, deleted: result.deleted, inserted: result.inserted, wall_ms: Date.now() - started })
     }
-    say({ event: "finished", committed, inserted, deleted, wall_ms: Date.now() - started })
+    say({ event: "finished", committed, recovered, inserted, deleted, wall_ms: Date.now() - started })
   } finally {
     await db.end()
   }
