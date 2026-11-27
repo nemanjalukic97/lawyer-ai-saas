@@ -4,6 +4,10 @@
  *
  *   --insert <file>  embed this insert file instead of slovenia-slice-insert.jsonl
  *   --out <file>     write vectors here instead of slovenia-slice-embeddings.jsonl
+ *   --resume <file>  a partial vectors file from a run that stopped. Its lines are
+ *                    checked against the insert file and copied to --out, then
+ *                    embedding continues after the last one. The partial file is
+ *                    left as it is.
  */
 import { createReadStream, existsSync } from "fs"
 import { createWriteStream } from "fs"
@@ -26,6 +30,7 @@ function flag(name: string): string | null {
 
 const INSERT = path.resolve(flag("--insert") ?? path.resolve(__dirname, "../out/slovenia-slice-insert.jsonl"))
 const OUT = path.resolve(flag("--out") ?? path.resolve(__dirname, "../out/slovenia-slice-embeddings.jsonl"))
+const RESUME = flag("--resume") ? path.resolve(flag("--resume")!) : null
 const MODEL = "text-embedding-3-small"
 const DIMS = 1536
 
@@ -65,11 +70,31 @@ async function main(): Promise<void> {
   const client = new OpenAI()
   const out = createWriteStream(OUT, { encoding: "utf8" })
   let billed = 0
-  for (let i = 0; i < rows.length; i += 32) {
+  let start = 0
+  if (RESUME) {
+    if (RESUME === OUT) throw new Error("--resume and --out must be different files")
+    const partial = createInterface({ input: createReadStream(RESUME, { encoding: "utf8" }), crlfDelay: Infinity })
+    for await (const line of partial) {
+      if (!line) continue
+      const saved = JSON.parse(line) as { index: number; law_name_local: string; article_num: string; paragraph_num: string | null; embedding: unknown }
+      const row = rows[start]
+      if (
+        saved.index !== start || !row || saved.law_name_local !== row.law_name_local ||
+        saved.article_num !== row.article_num || saved.paragraph_num !== row.paragraph_num || !goodVector(saved.embedding)
+      ) {
+        throw new Error(`resume file line ${start} does not match the insert file`)
+      }
+      if (!out.write(`${line}\n`)) await new Promise<void>((resolve) => out.once("drain", () => resolve()))
+      start += 1
+    }
+    if (start % 32 !== 0 && start !== rows.length) throw new Error(`resume file ends inside a batch at ${start}`)
+    process.stderr.write(`resumed ${start}/${rows.length}\n`)
+  }
+  for (let i = start; i < rows.length; i += 32) {
     const batch = rows.slice(i, i + 32)
     let data: OpenAI.Embeddings.CreateEmbeddingResponse | null = null
     let last: unknown
-    for (let attempt = 1; attempt <= 5; attempt += 1) {
+    for (let attempt = 1; attempt <= 8; attempt += 1) {
       try {
         data = await client.embeddings.create({
           model: MODEL,
@@ -79,8 +104,8 @@ async function main(): Promise<void> {
       } catch (error) {
         last = error
         const status = statusOf(error)
-        if (attempt === 5 || (status !== 0 && status !== 429 && status < 500)) throw error
-        await new Promise((resolve) => setTimeout(resolve, 1000 * attempt))
+        if (attempt === 8 || (status !== 0 && status !== 429 && status < 500)) throw error
+        await new Promise((resolve) => setTimeout(resolve, Math.min(60_000, 1000 * 2 ** attempt)))
       }
     }
     if (!data || data.data.length !== batch.length) throw new Error(last instanceof Error ? last.message : "batch length mismatch")
@@ -107,7 +132,7 @@ async function main(): Promise<void> {
     out.end(() => resolve())
     out.on("error", reject)
   })
-  process.stdout.write(`${JSON.stringify({ rows: rows.length, billed_tokens: billed, model: MODEL, dims: DIMS })}\n`)
+  process.stdout.write(`${JSON.stringify({ rows: rows.length, resumed_rows: start, billed_tokens: billed, model: MODEL, dims: DIMS })}\n`)
 }
 
 main().catch((error: unknown) => {
