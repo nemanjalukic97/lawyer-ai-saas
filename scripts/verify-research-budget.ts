@@ -16,11 +16,13 @@ type Spec = {
   query: string
   jurisdiction: string
   baseline: string[] | null
+  recallSensitive?: boolean
 }
 
 const SEVEN: Spec[] = [
   {
     id: "smesa",
+    recallSensitive: true,
     query: "смеша супстанци за производњу опојних дрога",
     jurisdiction: "serbia",
     baseline: [
@@ -89,6 +91,7 @@ const SEVEN: Spec[] = [
   },
   {
     id: "resenje-serbia",
+    recallSensitive: true,
     query: "rešenje o izvršenju",
     jurisdiction: "serbia",
     baseline: [
@@ -140,6 +143,38 @@ const SEVEN: Spec[] = [
   },
 ]
 
+// Recall-sensitive queries. At ivfflat.probes = 8 these lost rows that never
+// entered the vector candidate set at all: smesa lost its exact #1 (Serbia),
+// resenje-serbia lost 4 of its exact top ten, uvjetna osuda lost its #1
+// (FBiH), nasljeđivanje lost 5 of 10 (FBiH), and the Slovenian limitation
+// query lost all 10. A check that only compares ordering against a baseline
+// recorded under the same probes cannot see this: the missing article is
+// absent from both. These fail first when the candidate set is too small.
+// smesa and resenje-serbia are in SEVEN above, marked recallSensitive.
+const RECALL_SENSITIVE: Spec[] = [
+  {
+    id: "uvjetna-osuda-fbih",
+    query: "uvjetna osuda",
+    jurisdiction: "bih_fbih",
+    baseline: null,
+    recallSensitive: true,
+  },
+  {
+    id: "nasljedjivanje-fbih",
+    query: "nasljeđivanje po zakonu",
+    jurisdiction: "bih_fbih",
+    baseline: null,
+    recallSensitive: true,
+  },
+  {
+    id: "zastaranje-slovenia",
+    query: "zastaranje odškodninske terjatve za povrnitev škode",
+    jurisdiction: "slovenia",
+    baseline: null,
+    recallSensitive: true,
+  },
+]
+
 async function main(): Promise<void> {
   const { matchLegalArticles, abandonedArmsForTiming } = await import(
     "../lib/legalRag"
@@ -156,7 +191,7 @@ async function main(): Promise<void> {
   }
 
   const seven = []
-  for (const spec of SEVEN) {
+  for (const spec of [...SEVEN, ...RECALL_SENSITIVE]) {
     const started = Date.now()
     const result = await matchLegalArticles({
       query: spec.query,
@@ -173,6 +208,7 @@ async function main(): Promise<void> {
     seven.push({
       id: spec.id,
       jurisdiction: spec.jurisdiction,
+      recallSensitive: spec.recallSensitive === true,
       wallMs: Date.now() - started,
       chunks: result.chunks.length,
       top: ids,
