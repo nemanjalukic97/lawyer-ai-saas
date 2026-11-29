@@ -90,6 +90,8 @@ const DEFAULT_LIMIT = 10
  * arrived.
  */
 const RESEARCH_ROUTE_BUDGET_MS = 45000
+/** Longest the route waits on the legal_search_logs insert before writing usage_stats. */
+const LEGAL_SEARCH_LOG_WAIT_MS = 5000
 
 type AbandonedEntry = {
   arm: ResearchAbandonedArm
@@ -674,29 +676,50 @@ export async function POST(req: NextRequest) {
 
     // legal_search_logs is written first so that request_ms in usage_stats
     // covers it. Only the usage_stats insert itself falls outside request_ms.
+    // Guarded here as well as inside logLegalSearch: the arguments are built
+    // outside its try, and nothing in this write may stop the usage_stats
+    // write below, the richer of the two logs. That includes a hang: the
+    // insert has no timeout of its own, so the wait for it is capped and
+    // usage_stats goes ahead (legal_search_log_ms null) if it is exceeded.
     let legalSearchLogMs: number | null = null
     if (page === 1 && fetchLaws) {
-      legalSearchLogMs = await logLegalSearch({
-        supabase,
-        userId: user.id,
-        lawFirmId,
-        query,
-        jurisdictionFilter: jurisdiction,
-        categoryFilter: category,
-        mode: "research",
-        chunks: sorted,
-        keywordRuns: searches.map((run, index) => ({
-          jurisdiction: jurisdictions[index] ?? null,
-          timing: run.timing,
-          failed: "failed" in run && run.failed === true,
-        })),
-        incomplete,
-        abandoned,
-      })
-      // eslint-disable-next-line no-console
-      console.error("[research/search] legal_search_logs insert", {
-        ms: legalSearchLogMs,
-      })
+      let capTimer: ReturnType<typeof setTimeout> | undefined
+      try {
+        const write = logLegalSearch({
+          supabase,
+          userId: user.id,
+          lawFirmId,
+          query,
+          jurisdictionFilter: jurisdiction,
+          categoryFilter: category,
+          mode: "research",
+          chunks: sorted,
+          keywordRuns: searches.map((run, index) => ({
+            jurisdiction: jurisdictions[index] ?? null,
+            timing: run.timing,
+            failed: "failed" in run && run.failed === true,
+          })),
+          incomplete,
+          abandoned,
+        })
+        const capped = new Promise<null>((resolve) => {
+          capTimer = setTimeout(() => resolve(null), LEGAL_SEARCH_LOG_WAIT_MS)
+        })
+        legalSearchLogMs = await Promise.race([write, capped])
+        // eslint-disable-next-line no-console
+        console.error("[research/search] legal_search_logs insert", {
+          ms: legalSearchLogMs,
+          waitCapped: legalSearchLogMs === null,
+        })
+      } catch (err) {
+        // eslint-disable-next-line no-console
+        console.error(
+          "[research/search] legal_search_logs logging threw",
+          err instanceof Error ? err.message : String(err),
+        )
+      } finally {
+        clearTimeout(capTimer)
+      }
     }
 
     const shouldLogUsage = page === 1 && scope === "both"
