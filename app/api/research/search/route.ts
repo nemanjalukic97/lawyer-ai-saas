@@ -289,6 +289,7 @@ function mergeCaseLawChunks(
 }
 
 export async function POST(req: NextRequest) {
+  const requestStarted = Date.now()
   const supabase = await createClient()
   const {
     data: { user },
@@ -671,6 +672,33 @@ export async function POST(req: NextRequest) {
       })
       .filter(Boolean)
 
+    // legal_search_logs is written first so that request_ms in usage_stats
+    // covers it. Only the usage_stats insert itself falls outside request_ms.
+    let legalSearchLogMs: number | null = null
+    if (page === 1 && fetchLaws) {
+      legalSearchLogMs = await logLegalSearch({
+        supabase,
+        userId: user.id,
+        lawFirmId,
+        query,
+        jurisdictionFilter: jurisdiction,
+        categoryFilter: category,
+        mode: "research",
+        chunks: sorted,
+        keywordRuns: searches.map((run, index) => ({
+          jurisdiction: jurisdictions[index] ?? null,
+          timing: run.timing,
+          failed: "failed" in run && run.failed === true,
+        })),
+        incomplete,
+        abandoned,
+      })
+      // eslint-disable-next-line no-console
+      console.error("[research/search] legal_search_logs insert", {
+        ms: legalSearchLogMs,
+      })
+    }
+
     const shouldLogUsage = page === 1 && scope === "both"
     if (shouldLogUsage) {
       try {
@@ -705,6 +733,11 @@ export async function POST(req: NextRequest) {
             abandoned,
             route_budget_ms: RESEARCH_ROUTE_BUDGET_MS,
             timing: {
+              // Whole request, from the top of POST (auth included) to just
+              // before this insert. The arms run in parallel, so the slowest
+              // arm's totalMs is only a lower bound on this.
+              request_ms: Date.now() - requestStarted,
+              legal_search_log_ms: legalSearchLogMs,
               laws: lawTimings,
               case_law: loggedCaseLawTimings,
             },
@@ -729,28 +762,6 @@ export async function POST(req: NextRequest) {
           err instanceof Error ? err.message : String(err),
         )
       }
-    }
-
-    if (page === 1 && fetchLaws) {
-      const logMs = await logLegalSearch({
-        supabase,
-        userId: user.id,
-        lawFirmId,
-        query,
-        jurisdictionFilter: jurisdiction,
-        categoryFilter: category,
-        mode: "research",
-        chunks: sorted,
-        keywordRuns: searches.map((run, index) => ({
-          jurisdiction: jurisdictions[index] ?? null,
-          timing: run.timing,
-          failed: "failed" in run && run.failed === true,
-        })),
-        incomplete,
-        abandoned,
-      })
-      // eslint-disable-next-line no-console
-      console.error("[research/search] legal_search_logs insert", { ms: logMs })
     }
 
     return Response.json({
