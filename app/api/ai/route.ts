@@ -10,6 +10,7 @@ import {
   legislationChunkPreview,
   type LegalChunk,
   type CaseLawContextResult,
+  type RagStageTiming,
 } from "@/lib/legalRag"
 import { isUnofficialConsolidation } from "@/lib/unofficialConsolidation"
 import { statuteDisplayBody } from "@/lib/excerptTrim"
@@ -134,7 +135,29 @@ function readContractSpec(body: AiRequestBody): AiRequestBody["contract"] | null
   }
 }
 
+/**
+ * Arm times for rag_query_logs.metadata.timing. For case_prediction the
+ * embed, vector and keyword fields are the narrative pass only; the second,
+ * distilled pass is distilled_retrieve_ms as a whole.
+ */
+function statuteTimingForLog(timing: RagStageTiming | undefined) {
+  if (!timing) return null
+  return {
+    embed_ms: timing.embedMs,
+    vector_rpc_ms: timing.vectorRpcMs,
+    keyword_ms: timing.keywordMs,
+    keyword_timed_out: timing.keywordTimedOut,
+    merge_rerank_ms: timing.mergeRerankMs,
+    total_ms: timing.totalMs,
+    vector_retried: timing.vectorRetried,
+    vector_failed: timing.vectorFailed === true,
+    distill_ms: timing.distillMs ?? null,
+    distilled_retrieve_ms: timing.distilledRetrieveMs ?? null,
+  }
+}
+
 export async function POST(req: NextRequest) {
+  const requestStarted = Date.now()
   const supabase = await createClient()
   const {
     data: { user },
@@ -247,6 +270,9 @@ export async function POST(req: NextRequest) {
     const ragJurisdiction = normalizeJurisdiction(body.jurisdiction ?? null)
     const categoryFilter = normalizeResearchCategory(body.category)
     let ragQueryLogMetadata: Record<string, unknown> | null = null
+    let statuteMs: number | null = null
+    let statuteTiming: ReturnType<typeof statuteTimingForLog> = null
+    let caseLawMs: number | null = null
 
     if (JURISDICTION_FEATURES.has(featureType) && ragJurisdiction) {
       try {
@@ -258,6 +284,7 @@ export async function POST(req: NextRequest) {
             ? body.retrievalQuery.trim()
             : null
         const statuteQuery = documentRetrievalQuery ?? userPrompt
+        const statuteStarted = Date.now()
         const ragResult =
           featureType === "case_prediction"
             ? await retrievePredictionLegalContext(userPrompt, ragJurisdiction, {
@@ -273,6 +300,8 @@ export async function POST(req: NextRequest) {
                   ? { runKeywordChannel: true }
                   : {}),
               })
+        statuteMs = Date.now() - statuteStarted
+        statuteTiming = statuteTimingForLog(ragResult.timing)
 
         await logLegalSearch({
           supabase,
@@ -299,11 +328,13 @@ export async function POST(req: NextRequest) {
             legalAreaMode: "hint"
           } = { k, legalAreaMode: "hint" }
           if (categoryFilter) caseLawOpts.legalArea = categoryFilter
+          const caseLawStarted = Date.now()
           caseLawResult = await retrieveCaseLawContext(
             userPrompt,
             ragJurisdiction,
             caseLawOpts,
           )
+          caseLawMs = Date.now() - caseLawStarted
         }
 
         const hasStatutes = ragResult.chunks.length > 0
@@ -434,6 +465,8 @@ export async function POST(req: NextRequest) {
     let costUsd: number
     let contractResult: ContractGenerationResult | null = null
 
+    // Covers both branches below, including every contract retry.
+    const aiStarted = Date.now()
     if (contractMode && contractSpec) {
       contractResult = await generateContractDocument({
         call: (s, u) => callAI({ systemPrompt: s, userPrompt: u, maxTokens: 8000, jsonMode: true }),
@@ -476,6 +509,7 @@ export async function POST(req: NextRequest) {
       tokensUsed = reply.tokensUsed
       costUsd = reply.costUsd
     }
+    const aiMs = Date.now() - aiStarted
 
     const cleanedContent = contractMode
       ? content
@@ -527,7 +561,6 @@ export async function POST(req: NextRequest) {
     }
 
     if (ragMetadata.chunksRetrieved > 0) {
-      const startLog = Date.now()
       try {
         await supabaseAdmin.from("rag_query_logs").insert({
           user_id: user.id,
@@ -541,8 +574,18 @@ export async function POST(req: NextRequest) {
           valid_citations: ragMetadata.validation?.valid ?? null,
           invalid_citations:
             ragMetadata.validation?.invalidCitations ?? [],
-          response_time_ms: Date.now() - startLog,
-          metadata: ragQueryLogMetadata,
+          // From the start of the request, through retrieval and the AI call,
+          // to this insert: the time measured against maxDuration.
+          response_time_ms: Date.now() - requestStarted,
+          metadata: {
+            ...(ragQueryLogMetadata ?? {}),
+            timing: {
+              statute_ms: statuteMs,
+              case_law_ms: caseLawMs,
+              ai_ms: aiMs,
+              statute: statuteTiming,
+            },
+          },
         } as never)
       } catch (logError) {
         if (process.env.NODE_ENV !== "production") {
