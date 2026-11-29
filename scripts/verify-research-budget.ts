@@ -16,26 +16,25 @@ type Spec = {
   query: string
   jurisdiction: string
   baseline: string[] | null
-  recallSensitive?: boolean
+  /**
+   * Recall-sensitive specs. Each article must be among the rows the
+   * match_legal_articles RPC returned to this call. That is the vector
+   * candidate set, before keyword ranking and reranking. Fails if absent.
+   */
+  mustInclude?: Array<{ id: string; label: string }>
 }
 
 const SEVEN: Spec[] = [
   {
     id: "smesa",
-    recallSensitive: true,
     query: "смеша супстанци за производњу опојних дрога",
     jurisdiction: "serbia",
-    baseline: [
-      "5e17da5c-b1ee-4fef-833b-98ea76baf88a",
-      "34e4889b-3b51-436e-93a4-23fb6076fc77",
-      "bc29718b-df62-45e4-aba1-d44036d99abc",
-      "a84256da-3c4a-4a9f-bfcf-c1db9ff88d9c",
-      "0a334fb1-1a39-4003-ad02-fe6601a2921f",
-      "411811b0-0971-429c-be24-ef50a6860a96",
-      "fbd347a5-76bf-481a-9cc3-e1f43629d3fd",
-      "2d64e8c5-0b2b-474c-a11c-bd96391399cd",
-      "aaa6fed0-a100-424f-a24a-dc02289cd81c",
-      "cde51dc3-af55-4a38-b533-55cbdafc9e41",
+    baseline: null,
+    mustInclude: [
+      {
+        id: "bfefc37d-d5c4-4544-a261-edc5558d9364",
+        label: "Закон о супстанцама које се користе у недозвољеној производњи опојних дрога и психотропних супстанци čl. 35 (true vector #1)",
+      },
     ],
   },
   {
@@ -91,20 +90,18 @@ const SEVEN: Spec[] = [
   },
   {
     id: "resenje-serbia",
-    recallSensitive: true,
     query: "rešenje o izvršenju",
     jurisdiction: "serbia",
-    baseline: [
-      "1ac1ab8b-849f-4ab9-94da-82a52ffaee14",
-      "13cb4fa5-17ed-4af5-8398-b1eaed80d62c",
-      "12d30c79-8733-4e3a-a639-7bb28f562cad",
-      "19559867-6ef9-45d8-b2d9-fa98b3e66672",
-      "18d6b674-e7ee-4665-854d-147ab3b4bcec",
-      "35467810-649f-484b-a822-a05165dac7c0",
-      "1fe5dd9a-2a2a-4f3b-9cde-7b8160e8730d",
-      "0a770f10-29f1-4fd6-9a08-db858285a747",
-      "1e8f692d-c84c-4047-8ec5-607b2d7452a8",
-      "2b14826a-3baf-4f02-ab6c-4a4f95f3b08c",
+    baseline: null,
+    mustInclude: [
+      {
+        id: "54439335-0246-47fd-93a7-5e22f1ab79b2",
+        label: "ЗАКОН о извршењу и обезбеђењу čl. 57 (true vector #1)",
+      },
+      {
+        id: "ee03b203-a521-4fa2-8bd1-f2be7f6d74e3",
+        label: "ПРАВИЛНИК о стручном усавршавању јавних извршитеља čl. 5 (exact #3, lost at probes 8)",
+      },
     ],
   },
   {
@@ -145,33 +142,60 @@ const SEVEN: Spec[] = [
 
 // Recall-sensitive queries. At ivfflat.probes = 8 these lost rows that never
 // entered the vector candidate set at all: smesa lost its exact #1 (Serbia),
-// resenje-serbia lost 4 of its exact top ten, uvjetna osuda lost its #1
-// (FBiH), nasljeđivanje lost 5 of 10 (FBiH), and the Slovenian limitation
-// query lost all 10. A check that only compares ordering against a baseline
-// recorded under the same probes cannot see this: the missing article is
-// absent from both. These fail first when the candidate set is too small.
-// smesa and resenje-serbia are in SEVEN above, marked recallSensitive.
+// resenje-serbia lost 4 of its exact top ten, uvjetna osuda lost 2 (FBiH),
+// nasljeđivanje lost 5 of 10 (FBiH), and the Slovenian limitation query lost
+// all 10. An ordering check cannot see this: on smesa and resenje-serbia the
+// final top ten was the same at 8 and at 24, because keyword ranking and
+// reranking decide those lists. So these five carry mustInclude instead of a
+// baseline, checked against the vector candidates, not the final rows.
+// Where the true vector #1 survived at 8 through the other script's
+// embedding, the list also names the highest exact-top-ten article that was
+// absent from both scripts' candidates at 8 and present at 24, so the check
+// fails at 8. smesa and resenje-serbia are in SEVEN above.
 const RECALL_SENSITIVE: Spec[] = [
   {
     id: "uvjetna-osuda-fbih",
     query: "uvjetna osuda",
     jurisdiction: "bih_fbih",
     baseline: null,
-    recallSensitive: true,
+    mustInclude: [
+      {
+        id: "773f1884-8ff7-4ea5-b4ec-004a2c2ea098",
+        label: "KRIVIČNI ZAKON FEDERACIJE BOSNE I HERCEGOVINE čl. 62 (true vector #1)",
+      },
+      {
+        id: "7649ac3d-40a9-494c-8807-99da5cd91429",
+        label: "KRIVIČNI ZAKON FEDERACIJE BOSNE I HERCEGOVINE čl. 59 (exact #3, lost at probes 8)",
+      },
+    ],
   },
   {
     id: "nasljedjivanje-fbih",
     query: "nasljeđivanje po zakonu",
     jurisdiction: "bih_fbih",
     baseline: null,
-    recallSensitive: true,
+    mustInclude: [
+      {
+        id: "dcbc1fb5-4bd8-46b7-a8b3-99149ac675da",
+        label: "Zakon o stvarnim pravima čl. 244 (true vector #1)",
+      },
+      {
+        id: "5b3baa67-b97a-4273-868d-0820350332e0",
+        label: "ZAKON O OBLIGACIONIM ODNOSIMA čl. 204 (exact #4, lost at probes 8)",
+      },
+    ],
   },
   {
     id: "zastaranje-slovenia",
     query: "zastaranje odškodninske terjatve za povrnitev škode",
     jurisdiction: "slovenia",
     baseline: null,
-    recallSensitive: true,
+    mustInclude: [
+      {
+        id: "cbaf22ee-2a7a-4a1b-96f2-c55f512b659c",
+        label: "Zakon o obligacijskih razmerjih (ZOR) čl. 376 (true vector #1)",
+      },
+    ],
   },
 ]
 
@@ -190,8 +214,36 @@ async function main(): Promise<void> {
     applyActTypePenalty: true,
   }
 
+  const admin = supabaseAdmin as unknown as {
+    rpc: (fn: string, args: Record<string, unknown>, opts?: unknown) => {
+      abortSignal: (signal: AbortSignal) => Promise<{
+        data: unknown
+        error: { message: string } | null
+      }>
+    }
+  }
+  // Record the ids every match_legal_articles call returns, so a
+  // recall-sensitive spec can check the vector candidate set itself.
+  const candidates = new Set<string>()
+  const passthrough = admin.rpc.bind(admin)
+  admin.rpc = (fn, args, opts) => {
+    const builder = passthrough(fn, args, opts)
+    if (fn !== "match_legal_articles") return builder
+    return {
+      abortSignal: (signal: AbortSignal) =>
+        builder.abortSignal(signal).then((res) => {
+          for (const row of (res.data ?? []) as Array<{ id: string }>) {
+            candidates.add(row.id)
+          }
+          return res
+        }),
+    }
+  }
+
   const seven = []
+  const missing: Array<{ id: string; label: string; spec: string }> = []
   for (const spec of [...SEVEN, ...RECALL_SENSITIVE]) {
+    candidates.clear()
     const started = Date.now()
     const result = await matchLegalArticles({
       query: spec.query,
@@ -205,10 +257,24 @@ async function main(): Promise<void> {
         ? null
         : ids.length === spec.baseline.length &&
           ids.every((id, index) => id === spec.baseline![index])
+    const presence = (spec.mustInclude ?? []).map((item) => {
+      const finalIndex = result.chunks.findIndex((chunk) => chunk.id === item.id)
+      return {
+        ...item,
+        inCandidates: candidates.has(item.id),
+        finalRank: finalIndex < 0 ? null : finalIndex + 1,
+      }
+    })
+    for (const item of presence) {
+      if (!item.inCandidates) missing.push({ id: item.id, label: item.label, spec: spec.id })
+    }
+    const present = presence.length === 0 ? null : presence.every((item) => item.inCandidates)
     seven.push({
       id: spec.id,
       jurisdiction: spec.jurisdiction,
-      recallSensitive: spec.recallSensitive === true,
+      present,
+      presence,
+      candidateRows: candidates.size,
       wallMs: Date.now() - started,
       chunks: result.chunks.length,
       top: ids,
@@ -227,19 +293,12 @@ async function main(): Promise<void> {
         id: spec.id,
         wallMs: Date.now() - started,
         sameOrder,
+        present,
         incomplete: arms.length > 0,
       }),
     )
   }
 
-  const admin = supabaseAdmin as unknown as {
-    rpc: (fn: string, args: Record<string, unknown>, opts?: unknown) => {
-      abortSignal: (signal: AbortSignal) => Promise<{
-        data: unknown
-        error: { message: string } | null
-      }>
-    }
-  }
   const original = admin.rpc.bind(admin)
   admin.rpc = (fn, args, opts) => {
     if (fn === "match_legal_articles") {
@@ -302,7 +361,13 @@ async function main(): Promise<void> {
   }
   console.error(JSON.stringify({ phase: "vrijednost", ...vrijednost }))
 
-  console.log(JSON.stringify({ seven, discard, vrijednost }, null, 2))
+  console.log(JSON.stringify({ seven, discard, vrijednost, missing }, null, 2))
+  if (missing.length > 0) {
+    for (const item of missing) {
+      console.error(`RECALL FAIL ${item.spec}: ${item.label} (${item.id}) is not in the vector candidates`)
+    }
+    process.exitCode = 1
+  }
 }
 
 main().catch((err) => {
