@@ -76,30 +76,34 @@ const SEVEN: Spec[] = [
     id: "otkaz-serbia",
     query: "otkaz ugovora o radu",
     jurisdiction: "serbia",
+    // Re-recorded 2026-11-30 for the statute stem bonus 0.27 (option d). Page read:
+    // neutral (ZR 271 in, ZR 188 out; ZR 185 rises to 2nd).
     baseline: [
       "50b1a3c9-1be3-441f-993d-b0814206fbb1",
-      "ee72c396-262c-48bf-864a-60a860b221f6",
       "a73a3828-36a7-408b-8538-3139daacc72d",
+      "ee72c396-262c-48bf-864a-60a860b221f6",
       "0b79d1c1-6ee7-41c7-bb7a-d6ca28e9d33d",
       "73cfe7dc-0902-4058-ad52-3b1324893bc6",
-      "e8a977d6-f38b-40d4-b1fd-5b7b3131954d",
-      "55cbb9c6-37a3-48ee-abfa-8d6abeb2ed15",
-      "94f5a7c6-34d9-40ae-8a88-6cdc6e49069a",
       "79c7de9d-d91c-4414-939f-d952ce0552dd",
       "7c8b177c-4bdb-4011-a4c5-10f358ceb131",
+      "ddc4d2aa-c2b1-4309-b4e7-d2f04296aafd",
+      "e8a977d6-f38b-40d4-b1fd-5b7b3131954d",
+      "55cbb9c6-37a3-48ee-abfa-8d6abeb2ed15",
     ],
   },
   {
     id: "otkaz-fbih",
     query: "otkaz ugovora o radu",
     jurisdiction: "bih_fbih",
+    // Re-recorded 2026-11-30 for the statute stem bonus 0.27 (option d). Page read:
+    // neutral (same ten articles; 97 and 107 rise, 74 and 102 fall).
     baseline: [
       "c3f4ae1b-5ab3-4150-909d-87747590e1e8",
       "49b47b7c-c13a-4104-a3d3-f3c3d766eade",
-      "97bee72b-f7ee-48ca-a78e-b8af5c644552",
-      "d7ccf3d4-31a6-4f99-ac46-e55aeb9bef67",
       "9423fa6d-15b6-4135-afc0-11978015f437",
       "c78080df-e883-415c-8e86-25b07ce25b72",
+      "97bee72b-f7ee-48ca-a78e-b8af5c644552",
+      "d7ccf3d4-31a6-4f99-ac46-e55aeb9bef67",
       "43a19029-a36c-409d-a572-14c90cc5a9df",
       "28a90fd4-fdba-40fa-b60c-fab971b6a400",
       "68a6cd48-eede-43c0-9842-73f29146c782",
@@ -137,17 +141,21 @@ const SEVEN: Spec[] = [
     id: "rjesenje-fbih",
     query: "rješenje o izvršenju",
     jurisdiction: "bih_fbih",
+    // Re-recorded 2026-11-30 for the statute stem bonus 0.27 (option d). Same ten
+    // articles as before, in a marginally worse order, accepted: ZUP čl. 275
+    // (administrative procedure, another field) rises to 3rd and ZIP čl. 50 (the
+    // objection against a rešenje) falls to 10th.
     baseline: [
       "0dba6cdd-131f-4d2f-a900-766f8ac2f390",
       "0f6de8b9-d154-4771-83b7-7f5f0847723c",
-      "1ec55126-48fc-4a15-83d7-0b11087d201b",
       "2798d729-3252-4f9f-9ce6-575f12d8c69d",
-      "282e3c5d-e41c-4e32-a8b7-fcc347b5c811",
-      "20bac6e0-e031-49b5-a9d0-f3a76ee65a17",
+      "1ec55126-48fc-4a15-83d7-0b11087d201b",
       "2f8da2ad-24fc-4f0d-90a9-a71668a5e3c4",
+      "282e3c5d-e41c-4e32-a8b7-fcc347b5c811",
       "0cd0f08f-fa2e-455a-b3ec-092ad37ccc38",
       "1e9683f4-74c9-42ca-8c35-79186b2ac533",
       "0b21bc3c-997f-484a-9b39-22124b30ef51",
+      "20bac6e0-e031-49b5-a9d0-f3a76ee65a17",
     ],
   },
   {

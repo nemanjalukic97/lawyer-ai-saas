@@ -25,6 +25,7 @@ import {
   keywordPartialCosineBonus,
   KEYWORD_EXACT_COSINE_BONUS,
   KEYWORD_STEM_COSINE_BONUS,
+  KEYWORD_STATUTE_STEM_COSINE_BONUS,
   scoreGatedKeywordPartial,
   scoreKeywordPatternMatch,
   type KeywordContentToken,
@@ -1000,7 +1001,7 @@ function scoreLegalKeywordRows(
         match.matchChannel === "keyword_exact"
           ? KEYWORD_EXACT_COSINE_BONUS
           : match.matchChannel === "keyword_stem"
-            ? KEYWORD_STEM_COSINE_BONUS
+            ? KEYWORD_STATUTE_STEM_COSINE_BONUS
             : keywordPartialCosineBonus(match.score)
       const chunk = rowToLegalChunk(r, score, match.matchChannel)
       keywordMergeMeta.set(chunk, { bonus, land })

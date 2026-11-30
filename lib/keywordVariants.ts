@@ -123,6 +123,12 @@ export const KEYWORD_PARTIAL_COVERAGE_SPAN = 0.14
  */
 export const KEYWORD_EXACT_COSINE_BONUS = 0.3
 export const KEYWORD_STEM_COSINE_BONUS = 0.25
+/**
+ * Statute keyword rows only (scoreLegalKeywordRows). Measured 2026-11-30 as
+ * option (d) on the production stage 1 pool; case law keeps the 0.25 above,
+ * because it was never measured.
+ */
+export const KEYWORD_STATUTE_STEM_COSINE_BONUS = 0.27
 
 export function keywordPartialCosineBonus(partialScore: number): number {
   return partialScore - KEYWORD_PARTIAL_BASE
