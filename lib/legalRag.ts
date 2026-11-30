@@ -595,6 +595,13 @@ async function runLegalKeywordRpc(args: {
   rpcLimit: number
   rpcCategories: string[] | null
   includeStateCourt: boolean
+  /**
+   * Phrase stage only: the exact-phrase patterns, which the function sorts
+   * ahead of stem matches before its LIMIT. Without them it orders phrase
+   * rows by id alone and discards exact rows in favour of stem rows.
+   * Needs 20261130200000_keyword_stage1_exact_first.sql applied first.
+   */
+  exactPatterns?: string[]
   signal?: AbortSignal
 }): Promise<Record<string, unknown>[]> {
   if (args.patterns.length === 0) return []
@@ -605,6 +612,9 @@ async function runLegalKeywordRpc(args: {
     p_limit: args.rpcLimit,
     p_categories: args.rpcCategories,
     p_include_state_court: args.includeStateCourt,
+    ...(args.exactPatterns && args.exactPatterns.length > 0
+      ? { p_exact_patterns: args.exactPatterns }
+      : {}),
   })
   if (args.signal) {
     rpcCall = rpcCall.abortSignal(args.signal)
@@ -1214,6 +1224,7 @@ async function searchLegalArticlesByKeyword(args: {
             ...rpcBase,
             patterns: phrasePatterns,
             tokenGroups: [],
+            exactPatterns: patterns.exactPatterns,
             signal: stage1Abort.signal,
           }).then((rows) => scoreLegalKeywordRows(rows, patterns, false)),
           KEYWORD_PHRASE_CIRCUIT_MS,
