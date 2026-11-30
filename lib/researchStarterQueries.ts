@@ -1,3 +1,5 @@
+import type { ContractLanguage } from "./contractDocument"
+
 export type ResearchJurisdictionId =
   | "serbia"
   | "croatia"
@@ -33,6 +35,50 @@ export function toUiJurisdiction(dbId: string | null | undefined): string {
   if (DB_TO_UI_JURISDICTION[dbId]) return DB_TO_UI_JURISDICTION[dbId]
   if (UI_JURISDICTION_IDS.has(dbId)) return dbId
   return "all"
+}
+
+/** Inverse of toUiJurisdiction. "all" and unknown ids are null. */
+export function toDbJurisdiction(uiId: string | null | undefined): ResearchJurisdictionId | null {
+  if (!uiId) return null
+  for (const [db, ui] of Object.entries(DB_TO_UI_JURISDICTION)) {
+    if (ui === uiId) return db as ResearchJurisdictionId
+  }
+  return uiId in RESEARCH_STARTER_QUERIES ? (uiId as ResearchJurisdictionId) : null
+}
+
+/**
+ * The language each jurisdiction's statutes are written in. Language only:
+ * which reflex that language takes there is resolveContractDialect's call
+ * (lib/contractDialect.ts), and the starter queries are tested against it.
+ */
+export const STATUTE_LANGUAGE: Record<ResearchJurisdictionId, ContractLanguage> = {
+  serbia: "sr",
+  bih_rs: "sr",
+  bih_brcko: "sr",
+  montenegro: "me",
+  bih_fbih: "bs",
+  croatia: "hr",
+  slovenia: "sl",
+}
+
+/**
+ * The UI jurisdiction the example queries belong to: the one selected, or,
+ * with "all" selected, the user's own jurisdiction. A chip never overrides
+ * an explicit selection.
+ */
+export function starterJurisdiction(
+  selectedUi: string,
+  preferredDb: string | null | undefined,
+): string {
+  return selectedUi !== "all" ? selectedUi : toUiJurisdiction(preferredDb)
+}
+
+/** Example queries for the selected jurisdiction, falling back as starterJurisdiction does. */
+export function starterQueriesFor(
+  selectedUi: string,
+  preferredDb: string | null | undefined,
+): StarterQuery[] {
+  return getStarterQueries(toDbJurisdiction(starterJurisdiction(selectedUi, preferredDb)))
 }
 
 export const DEFAULT_STARTER_QUERIES: StarterQuery[] = [

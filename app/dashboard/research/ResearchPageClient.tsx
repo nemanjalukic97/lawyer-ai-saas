@@ -29,8 +29,8 @@ import { cn } from "@/lib/utils"
 import { ExcerptText } from "@/components/ExcerptText"
 import { CaseLawExpandableBody } from "@/components/CaseLawExpandableBody"
 import {
-  getStarterQueries,
-  toUiJurisdiction,
+  starterJurisdiction,
+  starterQueriesFor,
 } from "@/lib/researchStarterQueries"
 import {
   isUnofficialConsolidation,
@@ -888,9 +888,11 @@ export function ResearchPageClient({
     return found ? t(found.labelKey) : category
   }, [category, t])
 
+  // The examples follow the jurisdiction selected, so their dialect and
+  // language are that jurisdiction's own.
   const starterQueries = useMemo(
-    () => getStarterQueries(preferredJurisdiction),
-    [preferredJurisdiction],
+    () => starterQueriesFor(jurisdiction, preferredJurisdiction),
+    [jurisdiction, preferredJurisdiction],
   )
 
   function searchRequestBody(
@@ -1170,7 +1172,7 @@ export function ResearchPageClient({
   }
 
   function onStarterQueryClick(chipQuery: string) {
-    const nextJurisdiction = toUiJurisdiction(preferredJurisdiction)
+    const nextJurisdiction = starterJurisdiction(jurisdiction, preferredJurisdiction)
     setJurisdiction(nextJurisdiction)
     setQuery(chipQuery)
     trackOnboarding({
