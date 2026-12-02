@@ -12,11 +12,17 @@ const OUT = path.join(process.cwd(), "scripts", "out")
 const read = (f: string) => JSON.parse(fs.readFileSync(path.join(OUT, f), "utf8"))
 const cases = read("prediction-audit-cases-2026-12-02.json")
 const v3 = read("prediction-audit-verdicts-anchored-v3-2026-12-02.json").cases
-const runs: Array<[string, any[]]> = [
-  ["run1", read("prediction-audit-results-anchored-v3-2026-12-02.json").results],
-  ["run2", read("prediction-audit-results-v3-run2-2026-12-02.json").results],
-  ["run3", read("prediction-audit-results-v3-run3-2026-12-02.json").results],
-]
+// RUNS="label=file,label=file" picks the runs (files in scripts/out); default: the three v3 runs.
+const runs: Array<[string, any[]]> = process.env.RUNS
+  ? process.env.RUNS.split(",").map((pair) => {
+      const [label, file] = pair.split("=")
+      return [label!, read(file!).results] as [string, any[]]
+    })
+  : [
+      ["run1", read("prediction-audit-results-anchored-v3-2026-12-02.json").results],
+      ["run2", read("prediction-audit-results-v3-run2-2026-12-02.json").results],
+      ["run3", read("prediction-audit-results-v3-run3-2026-12-02.json").results],
+    ]
 
 /** The answer's first section: from its start to the second numbered/titled section. */
 function outcomeSection(content: string): string {
@@ -54,7 +60,8 @@ for (const c of cases) {
     const cited = [...new Set([...(r?.content ?? "").matchAll(/(?:Član|Članak|Člen|Члан|član|čl\.|člen)\s*(\d{1,4})|(\d{1,4})\.\s*člen/giu)].map((m: RegExpMatchArray) => m[1] ?? m[2]))]
     const anchorArts = new Set((r?.rag?.limitationGuard?.periods ?? []).map((p: any) => p.article))
     const att = (r?.rag?.limitationGuard?.attempts ?? []).map((a: any) => (a.errors.length ? `${a.errors.length}err` : "ok")).join(">")
-    line.push(`  ${label}: [${fp}] attempts ${att || "-"} | anchor cites ${cited.filter((a) => anchorArts.has(a)).join(",") || "none"}\n      ${sec.slice(0, 420)}`)
+    const fb = r?.rag?.limitationGuard?.fallback ? ` | FALLBACK (${(r.rag.limitationGuard.fallbackKinds ?? []).join(",")})` : ""
+    line.push(`  ${label}: [${fp}] attempts ${att || "-"} | anchor cites ${cited.filter((a) => anchorArts.has(a)).join(",") || "none"}${fb}\n      ${sec.slice(0, fb ? 1400 : 420)}`)
   }
   if (new Set(classes).size > 1) flips++
   console.log(`\n######## ${c.id}  truth ${c.truth.years}y ${c.truth.months}m ${c.truth.days}d  correct: ${truth}  first-pass: ${classes.join(" / ")}`)
