@@ -387,6 +387,8 @@ const EXPIRY_NOUN = "(?<!\\p{L})(istek(?:a|u|om)?|protek(?:a|om|u)?|pretek(?:u|a
 const EXPIRED_ADJ = new RegExp(`${EXPIRY_NOUN}\\s+(?:\\p{L}+\\s+){0,2}?(\\p{L}+?(?:godišnj|годишњ|letn)\\p{L}*)`, "giu")
 /** "nakon isteka roka od tri godine", "po preteku roka treh let" */
 const EXPIRED_NUM = new RegExp(`${EXPIRY_NOUN}\\s+(?:\\p{L}+\\s+){0,3}?(?:od\\s+)?([\\p{L}\\d]+)\\s+(godin\\p{L}*|годин\\p{L}*|let\\p{L}*|leta|mjesec\\p{L}*|mesec\\p{L}*)`, "giu")
+/** "nakon isteka oba roka", "po izteku vseh rokov": every period the answer relies on has run out. */
+const EXPIRED_ALL = new RegExp(`${EXPIRY_NOUN}\\s+(?:oba|obaju|obeh|obje|svih|vseh|оба|свих)\\s+(?:\\p{L}+\\s+)?(?:rok|рок)\\p{L}*`, "giu")
 /** A negation earlier in the same clause: "tužba nije podnesena nakon isteka …". */
 const CLAUSE_NEGATION = /(?<!\p{L})(nije|ni|ne|није|не)(?!\p{L})/iu
 /** "pre isteka …", "do isteka …", "pred iztekom …": before or until expiry, not an expiry claim. */
@@ -399,13 +401,18 @@ const CITED_ARTICLE =/(?:Član(?:a|u|om)?|Članak|Članka|Članku|Člen(?:a|u|om
 /**
  * A barred conclusion. "je" must be a word ("pitanje zastarelosti" is not one), and the
  * word after it must be the participle (zastarelo / zastarjela / zastaralo / zastario),
- * not the noun (zastarelosti).
+ * not the noun (zastarelosti). Up to two words may stand between ("je potraživanje tužioca
+ * zastarelo"). Also read: "odbiti … kao zastareo", and accepting the defence ("prihvatiti /
+ * usvojiti prigovor zastarjelosti", "prigovor … biti usvojen", "ugodilo ugovoru zastaranja").
+ * Negation and hedges are judged per clause (isUnhedgedBarred).
  */
 const BARRED =
-  /((?<!\p{L})je\s+(?:\p{L}+\s+)?(?:zastar(?:el|jel|al)[oa]?|zastario)(?!\p{L})|(?<!\p{L})(?:zastar(?:el|jel|al)[oa]|zastario)\s+je(?!\p{L})|(?<!\p{L})је\s+застар(?:ел|јел)[оа]?(?!\p{L})|terjatev\s+(?:je\s+)?zastaral\p{L}*|nastupil\p{L}*\s+zastar|time-barred|zbog\s+(?:\p{L}+\s+){0,2}?zastar\p{L}*|због\s+(?:\p{L}+\s+){0,2}?застар\p{L}*|zaradi\s+(?:\p{L}+\s+){0,2}?zastaran\p{L}*|prigovor\p{L}*\s+zastar\p{L}*\s+(?:je\s+)?(?:osnovan|utemeljen)|ugovor\p{L}*\s+zastaranja\s+(?:je\s+)?utemeljen)/iu
+  /((?<!\p{L})je\s+(?:\p{L}+\s+){0,2}?(?:zastar(?:el|jel|al)[oa]?|zastar(?:e|je|i)o)(?!\p{L})|(?<!\p{L})(?:zastar(?:el|jel|al)[oa]|zastar(?:e|je|i)o)\s+je(?!\p{L})|(?<!\p{L})је\s+(?:\p{L}+\s+){0,2}?(?:застар(?:ел|јел)[оа]?|застар(?:е|је|и)о)(?!\p{L})|(?<!\p{L})kao\s+zastar(?:eo|io|jeo|el[aoi]|jel[aoi]|al[aoi])(?!\p{L})|(?<!\p{L})као\s+застар(?:ео|ио|јео|ел[аои]|јел[аои])(?!\p{L})|(?<!\p{L})(?:prihvat|usvoj|uvaž)\p{L}*\s+(?:\p{L}+\s+)?prigovor\p{L}*\s+zastar\p{L}*|(?<!\p{L})(?:прихват|усвој)\p{L}*\s+(?:\p{L}+\s+)?приговор\p{L}*\s+застар\p{L}*|prigovor\p{L}*\s+zastar\p{L}*\s+(?:\p{L}+\s+){0,3}?(?:usvojen|prihvaćen|uvažen)\p{L}*|приговор\p{L}*\s+застар\p{L}*\s+(?:\p{L}+\s+){0,3}?(?:усвојен|прихваћен)\p{L}*|ugodi\p{L}*\s+ugovoru\s+zastaranja|terjatev\s+(?:je\s+)?zastaral\p{L}*|nastupil\p{L}*\s+zastar|time-barred|zbog\s+(?:\p{L}+\s+){0,2}?zastar\p{L}*|због\s+(?:\p{L}+\s+){0,2}?застар\p{L}*|zaradi\s+(?:\p{L}+\s+){0,2}?zastaran\p{L}*|prigovor\p{L}*\s+zastar\p{L}*\s+(?:je\s+)?(?:osnovan|utemeljen)|ugovor\p{L}*\s+zastaranja\s+(?:je\s+)?utemeljen)/iu
 const NEGATION = /(nije|neće|nece|ne bi|ne će|није|неће|\bni\b|ne bo|ne\s+more|ne\s+može|ne\s+bi)/iu
 /** Risk, condition, possibility: these sentences describe a scenario, not a conclusion. */
-const HEDGE = /(rizik|ризик|tveganj|ako\b|ukoliko|уколико|ако\b|če\s|mogao|mogla|moglo|могло|могао|mogućnost|možnost|eventual|morebit|u slučaju|v primeru)/iu
+const HEDGE = /(rizik|ризик|tveganj|ako\b|ukoliko|уколико|ако\b|če\s|mogao|mogla|moglo|могло|могао|mogu[ćc]\p{L}*|могућ\p{L}*|(?<!\p{L})može(?!\p{L})|може(?!\p{L})|možnost|eventual|morebit|u slučaju|v primeru)/iu
+/** A sentence that names a risk describes it throughout, across inserted phrases between commas. */
+const RISK_SENTENCE = /(?<!\p{L})(rizik\p{L}*|ризик\p{L}*|tveganj\p{L}*)/iu
 
 const JOIN = "[,\\s]+(?:(?:i|in|и)\\s+)?"
 const NUM_UNIT = "([\\p{L}\\d]+)\\s+\\p{L}+"
@@ -447,6 +454,7 @@ function maskElapsedRestatements(s: string, rows: Elapsed[]): string {
  */
 const BARRED_G = new RegExp(BARRED.source, "giu")
 function isUnhedgedBarred(s: string): boolean {
+  if (RISK_SENTENCE.test(s)) return false
   for (const m of s.matchAll(BARRED_G)) {
     const i = m.index ?? 0
     const start = Math.max(s.lastIndexOf(",", i), s.lastIndexOf(";", i), s.lastIndexOf(":", i)) + 1
@@ -500,6 +508,14 @@ export function checkLimitationIssues(content: string, f: LimitationFacts): Limi
   const rows = f.elapsedRows.map((r) => r.elapsed)
   const allowed = new Set(f.periods.map((p) => `${p.value}${p.unit}`))
   const stated = new Set<string>()
+  const anchorArticles = new Set(f.periods.map((p) => p.article))
+  const cited = new Set<string>()
+  for (const m of text.matchAll(CITED_ARTICLE)) {
+    const a = (m[1] ?? m[2] ?? "").toLowerCase()
+    if (anchorArticles.has(a)) cited.add(a)
+  }
+  /** The periods "both / all periods" refers to: the governing article's, else the cited anchor articles'. */
+  const reliedOn = f.periods.filter((p) => (f.governing ? p.article === f.governing.article : cited.has(p.article)))
 
   for (const s of sents) {
     // (a) elapsed claims
@@ -556,6 +572,10 @@ export function checkLimitationIssues(content: string, f: LimitationFacts): Limi
       const p = extractPeriods(`${m[2]} ${m[3]}`)[0]
       if (p) expired.push({ p, surface: m[0] })
     }
+    for (const m of s.matchAll(EXPIRED_ALL)) {
+      if (beforeExpiry(m.index)) continue
+      for (const p of reliedOn) expired.push({ p: { value: p.value, unit: p.unit }, surface: m[0] })
+    }
     for (const { p, surface } of expired) {
       stated.add(`${p.value}${p.unit}`)
       const rel = f.comparisons.filter((c) => c.period.value === p.value && c.period.unit === p.unit)
@@ -576,12 +596,6 @@ export function checkLimitationIssues(content: string, f: LimitationFacts): Limi
     if (!rows.length || !f.periods.length) {
       errors.push(`You concluded that the claim is time-barred ("${barredSentences[0]!.slice(0, 120)}"), but ${!rows.length ? "no elapsed time could be computed" : "no limitation period is available from the sources"}. Say what is missing instead.`)
     } else {
-      const anchorArticles = new Set(f.periods.map((p) => p.article))
-      const cited = new Set<string>()
-      for (const m of text.matchAll(CITED_ARTICLE)) {
-        const a = (m[1] ?? m[2] ?? "").toLowerCase()
-        if (anchorArticles.has(a)) cited.add(a)
-      }
       const list = (as: Iterable<string>) => [...as].map((a) => `čl. ${a}`).join(", ")
       const g = f.governing
       if (g) {

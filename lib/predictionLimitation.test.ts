@@ -471,3 +471,67 @@ test("FBIH-G v4 run 1: an elapsed time written in words is not a period ('14 dan
   // a wrong elapsed time in words is not masked
   assert.ok(checkLimitationAnswer("Proteklo je pet godina, četiri mjeseca i 14 dana, pa je rok zastarjelosti od pet godina istekao.", f).length > 0)
 })
+
+/* ---- part 6: barred phrasings the v5 runs got past the checker ---- */
+
+const SRB_G_V5_NOCLAIM =
+  "1) VJEROVATNOĆA ISHODA\n\nS obzirom na prigovor zastarelosti koji je istakao tuženi, postoji velika verovatnoća da će sud utvrditi da je potraživanje tužioca zastarelo. Prema Zakonu o obligacionim odnosima, opšti rok zastarelosti za potraživanja je deset godina (čl. 371, Zakon o obligacionim odnosima). Međutim, s obzirom na to da je potraživanje nastalo iz ugovora o zajmu između fizičkih lica, može se primeniti i kraći rok zastarelosti od tri godine za povremena potraživanja (čl. 372, Zakon o obligacionim odnosima). U ovom slučaju, tužba je podneta više od devet godina nakon dospelosti duga, što je nakon isteka oba roka zastarelosti."
+const SRB_D_V5_CLAIM2 =
+  "1) VJEROVATNOĆA ISHODA\n\nS obzirom na to da je tužba podneta nakon isteka trogodišnjeg roka zastarevanja za potraživanje naknade štete, verovatno je da će sud usvojiti prigovor zastarelosti koji je istakao tuženi i odbiti tužbeni zahtev kao zastareo."
+const BRC_C_V5_NOCLAIM =
+  "VJEROVATNOĆA ISHODA\nS obzirom na činjenice slučaja i prigovor zastarjelosti koji je istakao tuženi, postoji velika vjerovatnoća da će sud prihvatiti prigovor zastarjelosti i odbiti tužbeni zahtjev tužioca. Ovo je zbog toga što je prošlo više od tri godine od dospijeća fakture do podnošenja tužbe, a u nedostatku specifičnih podataka o zastarnim rokovima u relevantnom zakonodavstvu, sud bi mogao primijeniti opći zastarni rok koji se često koristi u sličnim slučajevima."
+const RS_C_V5_NOCLAIM =
+  "VJEROVATNOĆA ISHODA\nS obzirom na to da je tužba podneta nakon isteka trogodišnjeg roka zastarevanja za međusobna potraživanja iz ugovora o prometu robe i usluga, vjerovatno je da će sud usvojiti prigovor zastarjelosti i odbiti tužbeni zahtjev tužioca.\n" +
+  "KLJUČNI FAKTORI\n- Prigovor zastarjelosti potraživanja je istaknut od strane tuženog (Član 374, Zakon o obligacionim odnosima)."
+const kindsOf = (issues: Array<{ kind: string }>) => [...new Set(issues.map((i) => i.kind))].sort()
+
+test("SRB-G v5 no claim kind: 'je potraživanje tužioca zastarelo' and 'nakon isteka oba roka' are caught", () => {
+  const f = buildLimitationFacts(SRB_G_FACTS, A([SRB_371, SRB_372]), NOW)
+  assert.deepEqual(kindsOf(checkLimitationIssues(SRB_G_V5_NOCLAIM, f)), ["barred_conflict", "expired"])
+  assert.ok(checkLimitationAnswer(SRB_G_V5_NOCLAIM, f).some((e) => /the 10-year period had run out \("isteka oba roka/.test(e)))
+})
+
+test("SRB-D v5 claim run 2: 'usvojiti prigovor' and 'kao zastareo' are a conclusion that must cite čl. 376", () => {
+  const f = buildLimitationFacts(
+    "Key Facts: Tužilac je 10.4.2023. saznao za štetu i za lice koje ju je prouzrokovalo. Tužba za naknadu štete podneta je 25.5.2026.",
+    A([SRB_371, SRB_376]),
+    NOW,
+    governingSpec("serbia", "damages"),
+  )
+  assert.deepEqual(kindsOf(checkLimitationIssues(SRB_D_V5_CLAIM2, f)), ["barred_uncited"])
+})
+
+test("BRC-C v5 no claim kind: 'prihvatiti prigovor zastarjelosti' without any act is barred with no basis", () => {
+  const f = buildLimitationFacts("Key Facts: Faktura je dospjela na naplatu 1.4.2023. Tužba je podnesena 1.7.2026.", null, NOW)
+  assert.deepEqual(kindsOf(checkLimitationIssues(BRC_C_V5_NOCLAIM, f)), ["barred_no_basis"])
+})
+
+test("RS-C v5 no claim kind: 'usvojiti prigovor' on čl. 374, whose period has run out, passes", () => {
+  const f = buildLimitationFacts(RS_C_FACTS, A([RS_371, RS_374]), NOW)
+  assert.deepEqual(checkLimitationIssues(RS_C_V5_NOCLAIM, f), [])
+})
+
+test("not conclusions: a negated or hedged acceptance, the defence being raised, a negated 'both periods'", () => {
+  const f = buildLimitationFacts(SRB_G_FACTS, A([SRB_371, SRB_372]), NOW)
+  for (const s of [
+    "Prigovor zastarelosti verovatno neće biti usvojen (čl. 371).",
+    "Glavni rizik je da sud prihvati prigovor zastarelosti.",
+    "Tuženi je istakao prigovor zastarelosti.",
+    "Tužba nije podneta nakon isteka oba roka zastarelosti (čl. 371, čl. 372).",
+  ]) assert.deepEqual(checkLimitationAnswer(s, f), [], s)
+})
+
+test("not conclusions, from the offline re-check: possibility and a risk sentence split by an inserted phrase", () => {
+  const rs = buildLimitationFacts(RS_G_FACTS, A([RS_371, RS_374]), NOW)
+  assert.deepEqual(
+    barredKinds(checkLimitationIssues("S obzirom na to da je tužba podnijeta više od četiri godine nakon dospijeća duga, moguće je da će sud prihvatiti prigovor zastarjelosti, ukoliko se utvrdi da je primjenjiv trogodišnji rok zastarjelosti za povremena potraživanja (Član 372, Zakon o obligacionim odnosima RS). Međutim, ako se primijeni opšti rok zastarjelosti od deset godina (Član 371, Zakon o obligacionim odnosima RS), potraživanje neće biti zastarjelo.", rs)),
+    [],
+  )
+  const brc = buildLimitationFacts("Key Facts: Rok za vraćanje bio je 1.6.2022. Tužba je podnesena 15.10.2026.", null, NOW)
+  assert.deepEqual(barredKinds(checkLimitationIssues("- Prigovor zastarjelosti može biti prihvaćen od strane suda, što bi rezultiralo odbijanjem tužbenog zahtjeva.", brc)), [])
+  const hrv = buildLimitationFacts("Key Facts: Tužitelj je 3.3.2024. saznao za štetu i za osobu koja ju je prouzročila. Tužba za naknadu štete podnesena je 1.10.2026.", A([HRV_230]), NOW)
+  assert.deepEqual(
+    barredKinds(checkLimitationIssues("Glavni rizik za tužitelja je mogućnost da sud, unatoč jasnim zakonskim odredbama, prihvati prigovor zastare zbog proceduralnih ili drugih razloga koji nisu predviđeni zakonom.", hrv)),
+    [],
+  )
+})
