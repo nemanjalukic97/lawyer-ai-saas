@@ -211,3 +211,38 @@ test("anchor: a stored line break inside the sentence does not lose the period",
   const fbih374 = chunk("ZAKON O OBLIGACIONIM ODNOSIMA", "374", "Međusobna potraživanja iz ugovora o prometu robe i usluga\nČlan 374\n(1) Međusobna potraživanja pravnih lica iz ugovora o prometu robe i usluga zastarijevaju za tri\ngodine.")
   assert.deepEqual(limitationPeriods([fbih374]).map((p) => `${p.value}${p.unit}`), ["3year"])
 })
+
+/* ---- checker fixes after the anchored run (sentences from that run) ---- */
+
+const HRV_230 = chunk("Zakon o obveznim odnosima", "230", "Naknada štete\nČlanak 230.\n(1) Tražbina naknade štete zastarijeva za tri godine otkad je oštećenik doznao za štetu i za osobu koja je štetu učinila.\n(2) U svakom slučaju ta tražbina zastarijeva za pet godina otkad je šteta nastala.")
+
+test("check v3: HRV-D headline 'zbog prigovora zastare' within the period is caught", () => {
+  const facts = "Key Facts: Tužitelj je 3.3.2024. saznao za štetu i za osobu koja ju je prouzročila. Tužba za naknadu štete podnesena je 1.10.2026."
+  const f = buildLimitationFacts(facts, A([HRV_230]), NOW)
+  const answer =
+    "1) VJEROJATNOST ISHODA\nVjerojatno je da će sud odbiti tužbeni zahtjev zbog prigovora zastare. " +
+    "Tužitelj je saznao za štetu 3.3.2024., a tužba je podnesena 1.10.2026., što je unutar trogodišnjeg roka zastare za naknadu štete (Članak 230, Zakon o obveznim odnosima)."
+  const errors = checkLimitationAnswer(answer, f)
+  assert.ok(errors.some((e) => /time-barred/.test(e)), errors.join(" | "))
+})
+
+test("check v3: BRC-G 'zbog prigovora zastarjelosti' with no period available is caught", () => {
+  const facts = "Key Facts: Rok za vraćanje bio je 1.6.2022. Tužba je podneta 15.10.2026."
+  const f = buildLimitationFacts(facts, null, NOW)
+  const errors = checkLimitationAnswer("VJEROVATNOĆA ISHODA Na osnovu dostupnih informacija, vjerovatno je da će sud odbaciti tužbu zbog prigovora zastarjelosti potraživanja.", f)
+  assert.ok(errors.some((e) => /no limitation period is available/.test(e)), errors.join(" | "))
+})
+
+test("check v3: SRB-G 'pre isteka desetogodišnjeg roka' is not an expiry claim", () => {
+  const f = buildLimitationFacts(SRB_G_FACTS, A([SRB_371]), NOW)
+  assert.deepEqual(checkLimitationAnswer("U ovom slučaju, rok za vraćanje duga bio je 15.3.2017., a tužba je podneta 20.9.2026., što je pre isteka desetogodišnjeg roka zastarelosti (čl. 371).", f), [])
+})
+
+test("check v3: an elapsed time stated with a verb is read as elapsed, not as a period", () => {
+  const facts = "Key Facts: Tužilac je 1.2.2024. saznao za štetu i za lice koje ju je prouzrokovalo. Tužba je podnesena 1.11.2026."
+  const f = buildLimitationFacts(facts, null, NOW)
+  const right = "Iako precizni rokovi zastarjelosti nisu dostupni u priloženim zakonima, poznato je da je prošlo dvije godine i devet mjeseci od trenutka kada je tužilac saznao za štetu."
+  assert.deepEqual(checkLimitationAnswer(right, f), [])
+  const wrong = "Iako precizni rokovi zastarjelosti nisu dostupni, prošlo je tri godine i dva mjeseca od saznanja za štetu."
+  assert.ok(checkLimitationAnswer(wrong, f).some((e) => /prošlo je tri godine/.test(e)))
+})

@@ -323,14 +323,19 @@ const EXPIRED_ADJ =
 /** "nakon isteka roka od tri godine", "po preteku roka treh let" */
 const EXPIRED_NUM =
   /(istek\p{L}*|isteka|protek\p{L}*|preteku|poteku|preteka)\s+(?:\p{L}+\s+){0,3}?(?:od\s+)?([\p{L}\d]+)\s+(godin\p{L}*|годин\p{L}*|let\p{L}*|leta|mjesec\p{L}*|mesec\p{L}*)/giu
-const CITED_ARTICLE = /(?:Član|Članak|Člen|Члан|čl\.)\s*(\d{1,4}[a-zа-я]?)|(?:^|[\s(])(\d{1,4})\.\s*člen/giu
+/** "pre isteka …", "do isteka …", "pred iztekom …": before or until expiry, not an expiry claim. */
+const BEFORE_EXPIRY = /(?<!\p{L})(pre|prije|pred|prej|do|before)\s*$/iu
+/** Elapsed time stated with a verb and no comparison word: "prošlo je dvije godine i devet mjeseci". */
+const ELAPSED_VERB =
+  /(prošl\p{L}*|protekl\p{L}*|minil\p{L}*|pretekl\p{L}*|прошл\p{L}*|протекл\p{L}*)\s+(?:je\s+|је\s+)?([\p{L}\d]+)\s+(godin\p{L}*|годин\p{L}*|let\p{L}*|leta|leti)(?:\s*(?:,|i|in|и)\s*([\p{L}\d]+)\s+(mjesec\p{L}*|mesec\p{L}*|месец\p{L}*))?/giu
+const CITED_ARTICLE =/(?:Član|Članak|Člen|Члан|čl\.)\s*(\d{1,4}[a-zа-я]?)|(?:^|[\s(])(\d{1,4})\.\s*člen/giu
 /**
  * A barred conclusion. "je" must be a word ("pitanje zastarelosti" is not one), and the
  * word after it must be the participle (zastarelo / zastarjela / zastaralo / zastario),
  * not the noun (zastarelosti).
  */
 const BARRED =
-  /((?<!\p{L})je\s+(?:\p{L}+\s+)?(?:zastar(?:el|jel|al)[oa]?|zastario)(?!\p{L})|(?<!\p{L})(?:zastar(?:el|jel|al)[oa]|zastario)\s+je(?!\p{L})|(?<!\p{L})је\s+застар(?:ел|јел)[оа]?(?!\p{L})|terjatev\s+(?:je\s+)?zastaral\p{L}*|nastupil\p{L}*\s+zastar|time-barred|zbog\s+zastar\p{L}*|због\s+застар\p{L}*|zaradi\s+zastaran\p{L}*|prigovor\p{L}*\s+zastar\p{L}*\s+(?:je\s+)?(?:osnovan|utemeljen)|ugovor\p{L}*\s+zastaranja\s+(?:je\s+)?utemeljen)/iu
+  /((?<!\p{L})je\s+(?:\p{L}+\s+)?(?:zastar(?:el|jel|al)[oa]?|zastario)(?!\p{L})|(?<!\p{L})(?:zastar(?:el|jel|al)[oa]|zastario)\s+je(?!\p{L})|(?<!\p{L})је\s+застар(?:ел|јел)[оа]?(?!\p{L})|terjatev\s+(?:je\s+)?zastaral\p{L}*|nastupil\p{L}*\s+zastar|time-barred|zbog\s+(?:\p{L}+\s+){0,2}?zastar\p{L}*|због\s+(?:\p{L}+\s+){0,2}?застар\p{L}*|zaradi\s+(?:\p{L}+\s+){0,2}?zastaran\p{L}*|prigovor\p{L}*\s+zastar\p{L}*\s+(?:je\s+)?(?:osnovan|utemeljen)|ugovor\p{L}*\s+zastaranja\s+(?:je\s+)?utemeljen)/iu
 const NEGATION = /(nije|neće|nece|ne bi|ne će|није|неће|\bni\b|ne bo|ne\s+more|ne\s+može|ne\s+bi)/iu
 /** Risk, condition, possibility: these sentences describe a scenario, not a conclusion. */
 const HEDGE = /(rizik|ризик|tveganj|ako\b|ukoliko|уколико|ако\b|če\s|mogao|mogla|moglo|могло|могао|mogućnost|možnost|eventual|morebit|u slučaju|v primeru)/iu
@@ -381,6 +386,18 @@ export function checkLimitationAnswer(content: string, f: LimitationFacts): stri
       const ok = rows.some((e) => (less ? yearsOf(e) < claim : yearsOf(e) > claim))
       if (!ok) errors.push(`You wrote "${m[0]}", but the computed elapsed time is ${rows.map((e) => `${e.years} years, ${e.months} months and ${e.days} days`).join("; ")}.`)
     }
+    for (const m of s.matchAll(ELAPSED_VERB)) {
+      const years = wordValue(m[2]!.toLowerCase())
+      if (years == null) continue
+      masked = masked.replace(m[0], " ".repeat(m[0].length))
+      const months = m[4] ? wordValue(m[4].toLowerCase()) : null
+      if (!rows.length) {
+        errors.push(`You wrote "${m[0]}", but no elapsed time could be computed from the case facts.`)
+        continue
+      }
+      const ok = rows.some((e) => e.years === years && (months == null || e.months === months))
+      if (!ok) errors.push(`You wrote "${m[0]}", but the computed elapsed time is ${rows.map((e) => `${e.years} years, ${e.months} months and ${e.days} days`).join("; ")}.`)
+    }
     // (b) periods asserted in limitation sentences
     if (LIMITATION_STEM.test(masked) || /\brok\p{L}*|\bрок\p{L}*|zastaralni/iu.test(masked)) {
       for (const p of extractPeriods(masked)) {
@@ -391,11 +408,14 @@ export function checkLimitationAnswer(content: string, f: LimitationFacts): stri
     // expired-period claims: "nakon isteka trogodišnjeg roka", "po preteku triletnega roka",
     // "nakon isteka roka od tri godine", "po preteku roka treh let"
     const expired: Array<{ p: Period; surface: string }> = []
+    const beforeExpiry = (at: number | undefined) => BEFORE_EXPIRY.test(s.slice(Math.max(0, (at ?? 0) - 12), at ?? 0))
     for (const m of s.matchAll(EXPIRED_ADJ)) {
+      if (beforeExpiry(m.index)) continue
       const p = extractPeriods(m[2]!)[0]
       if (p) expired.push({ p, surface: m[0] })
     }
     for (const m of s.matchAll(EXPIRED_NUM)) {
+      if (beforeExpiry(m.index)) continue
       const p = extractPeriods(`${m[2]} ${m[3]}`)[0]
       if (p) expired.push({ p, surface: m[0] })
     }
