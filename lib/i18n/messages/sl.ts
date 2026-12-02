@@ -1452,6 +1452,16 @@ export const slMessages: Messages = {
           label: "Jurisdikcija",
           placeholder: "Izberite jurisdikcijo",
         },
+        limitationClaim: {
+          label: "Vrsta terjatve (za zastaranje)",
+          help: "Neobvezno. Določa, kateri zastaralni rok velja; pustite, če zastaranje ni sporno.",
+          none: "Ni pomembno / ne vem",
+          general: "Splošna terjatev (posojilo, drug pogodbeni dolg)",
+          periodic: "Občasne terjatve",
+          commercial: "Med gospodarskimi subjekti (prodaja blaga in storitev)",
+          rent: "Zakupnina",
+          damages: "Odškodnina",
+        },
         keyFacts: {
           label: "Ključna dejstva zadeve",
           placeholder:

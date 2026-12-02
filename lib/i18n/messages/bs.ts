@@ -1453,6 +1453,16 @@ export const bsMessages: Messages = {
           label: "Jurisdikcija",
           placeholder: "Odaberite jurisdikciju",
         },
+        limitationClaim: {
+          label: "Vrsta potraživanja (za zastarjelost)",
+          help: "Neobavezno. Određuje koji rok zastarjelosti se primjenjuje; ostavite ako zastarjelost nije sporna.",
+          none: "Nije relevantno / ne znam",
+          general: "Opće potraživanje (zajam, drugi ugovorni dug)",
+          periodic: "Povremena potraživanja",
+          commercial: "Između privrednih subjekata (promet robe i usluga)",
+          rent: "Zakupnina",
+          damages: "Naknada štete",
+        },
         keyFacts: {
           label: "Ključne činjenice",
           placeholder:

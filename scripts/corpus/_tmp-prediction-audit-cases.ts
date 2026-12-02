@@ -135,6 +135,8 @@ const bodies = CASES.map((c) => ({
     jurisdiction: c.jurisdiction,
     category: c.caseType,
     outputLanguage: LANG_NAME[c.lang],
+    // AUDIT_CLAIM=1: send the claim kind the form would (G loan -> general, D -> damages, C -> commercial).
+    ...(process.env.AUDIT_CLAIM === "1" ? { limitationClaim: ({ G: "general", D: "damages", C: "commercial" } as const)[c.kind] } : {}),
   },
 }))
 

@@ -32,6 +32,7 @@ import {
   splitPredictionMeta,
 } from "@/lib/predictionPrompts"
 import type { RagMetadata } from "@/types/rag"
+import { LIMITATION_CLAIM_KINDS, type LimitationClaimKind } from "@/lib/limitationClaim"
 
 type CaseType =
   | "civil"
@@ -170,6 +171,8 @@ export default function PredictionsPageClient({ selectedId, prefillMatterId }: C
 
   const [caseType, setCaseType] = useState<CaseType>("civil")
   const [jurisdiction, setJurisdiction] = useState<Jurisdiction>("serbia")
+  /** "none" sends nothing; otherwise the route maps it to the governing limitation article. */
+  const [limitationClaim, setLimitationClaim] = useState<LimitationClaimKind | "none">("none")
   const [matterId, setMatterId] = useState<string>(prefillMatterId ?? "")
   const [matterOptions, setMatterOptions] = useState<
     Array<{ id: string; title: string; matter_number: string }>
@@ -260,6 +263,7 @@ export default function PredictionsPageClient({ selectedId, prefillMatterId }: C
         jurisdiction: jurisdiction,
         category: mappedCategory,
         outputLanguage: outputLanguageName,
+        ...(limitationClaim !== "none" ? { limitationClaim } : {}),
       }
       const response = await fetch("/api/ai", {
         method: "POST",
@@ -570,6 +574,30 @@ export default function PredictionsPageClient({ selectedId, prefillMatterId }: C
                       </SelectContent>
                     </Select>
                   </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label className="mb-1.5 text-xs font-medium text-muted-foreground/70">
+                    {t("predictions.form.limitationClaim.label")}
+                  </Label>
+                  <Select
+                    value={limitationClaim}
+                    onValueChange={(value) => setLimitationClaim(value as LimitationClaimKind | "none")}
+                  >
+                    <SelectTrigger className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {(["none", ...LIMITATION_CLAIM_KINDS] as const).map((value) => (
+                        <SelectItem key={value} value={value}>
+                          {t(`predictions.form.limitationClaim.${value}`)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-muted-foreground/70">
+                    {t("predictions.form.limitationClaim.help")}
+                  </p>
                 </div>
 
                 <div className="space-y-2">

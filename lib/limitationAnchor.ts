@@ -36,6 +36,9 @@ export const LIMITATION_ANCHORS: Record<string, LimitationAnchorConfig | null> =
   bih_brcko: null,
 }
 
+export { LIMITATION_CLAIM_KINDS, isLimitationClaimKind, GOVERNING_ARTICLE, governingSpec } from "./limitationClaim"
+export type { LimitationClaimKind, GoverningSpec } from "./limitationClaim"
+
 export type LimitationAnchor = { law: string; chunks: LegalChunk[] }
 
 export function anchorArticleNumbers(cfg: LimitationAnchorConfig): string[] {

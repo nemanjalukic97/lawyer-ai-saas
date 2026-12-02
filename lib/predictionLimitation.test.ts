@@ -19,6 +19,7 @@ import {
   limitationFallbackStatement,
 } from "./predictionLimitation"
 import type { LegalChunk } from "./legalRag"
+import { governingSpec, isLimitationClaimKind } from "./limitationClaim"
 
 const NOW = new Date(Date.UTC(2026, 11, 2))
 const A = (chunks: LegalChunk[]) => ({ law: "test act", chunks })
@@ -355,4 +356,118 @@ test("false alarm: 'proteklo je manje od N godina' is elapsed, not expiry (FBiH-
   assert.deepEqual(checkLimitationAnswer("Budući da je rok za vraćanje duga bio 1.6.2022., a tužba je podneta 15.10.2026., proteklo je manje od pet godina od dospjelosti potraživanja.", g), [])
   // a real expiry claim is still caught
   assert.ok(checkLimitationAnswer("Tužba je podnesena nakon isteka roka od tri godine od dana dospijeća.", c).some((e) => /run out/.test(e)))
+})
+
+/* ---- part 5: the user's claim kind fixes the governing article ---- */
+
+const SRB_372 = chunk("ЗАКОН о облигационим односима", "372", "Повремена потраживања\nЧлан 372.\n(1) Повремена потраживања која доспевају годишње или у краћим размацима времена застаревају за три године од доспелости сваког појединог давања.")
+const RS_374 = chunk("ZAKON O OBLIGACIONIM ODNOSIMA", "374", "Međusobna potraživanja iz ugovora o prometu robe i usluga Član 374 (1) Međusobna potraživanja pravnih lica iz ugovora o prometu robe i usluga, kao i potraživanja naknade za izdatke učinjene u vezi sa tim ugovorima, zastarevaju za tri godine.")
+const RS_C_FACTS = "Key Facts: Tužilac i tuženi su privredna društva. Tužilac je tuženom isporučio robu po ugovoru o prodaji; faktura na 42.000 evra dospjela je na naplatu 15.1.2023. Tuženi nije platio. Tužba je podneta 20.3.2026."
+const barredKinds = (issues: Array<{ kind: string }>) => issues.map((i) => i.kind).filter((k) => k.startsWith("barred"))
+
+/** SRB-G v4 run 2: barred on čl. 372 while also citing the general čl. 371. */
+const SRB_G_V4_RUN2 =
+  "1) VJEROVATNOĆA ISHODA\n\nNa osnovu dostupnih informacija, verovatno je da će sud odbaciti tužbeni zahtev tužioca zbog zastarelosti potraživanja. S obzirom na to da je rok za vraćanje duga bio 15.3.2017., a tužba podneta tek 20.9.2026., prošlo je više od devet godina od dospelosti potraživanja. Prema Zakonu o obligacionim odnosima, opšti rok zastarelosti za potraživanja je deset godina (čl. 371, Zakon o obligacionim odnosima), ali s obzirom na to da se radi o potraživanju između fizičkih lica, može se primeniti i kraći rok zastarelosti od tri godine za povremena potraživanja (čl. 372, Zakon o obligacionim odnosima). U ovom slučaju, rok od tri godine je već istekao, što znači da je potraživanje zastarelo."
+/** RS-G v4 runs 1 and 2: barred on čl. 374 (commercial goods) for a loan between two people. */
+const RS_G_V4_RUN1 =
+  "1) VJEROVATNOĆA ISHODA\nS obzirom na to da je tužba podneta 15.10.2026. godine, a rok za vraćanje duga bio je 1.6.2022. godine, moguće je da je potraživanje zastarelo. Prema članu 374 Zakona o obligacionim odnosima RS, međusobna potraživanja iz ugovora o prometu robe i usluga zastarevaju za tri godine. Pošto je tužba podneta više od četiri godine nakon dospelosti duga, verovatno je da će sud prihvatiti prigovor zastarjelosti i odbaciti tužbeni zahtev."
+const RS_G_V4_RUN2 =
+  "1) VJEROVATNOĆA ISHODA\nTužbeni zahtjev tužioca će verovatno biti odbijen zbog prigovora zastarjelosti potraživanja. Naime, potraživanje iz ugovora o zajmu između fizičkih lica zastareva u roku od tri godine (član 374, Zakon o obligacionim odnosima RS). Kako je rok za vraćanje zajma bio 1.6.2022., a tužba je podneta 15.10.2026., proteklo je više od tri godine od dospelosti potraživanja, što znači da je potraživanje zastarelo."
+
+test("governing: the map resolves only when the anchor holds the article under the expected heading", () => {
+  const ok = buildLimitationFacts(SRB_G_FACTS, A([SRB_371, SRB_372]), NOW, governingSpec("serbia", "general"))
+  assert.equal(ok.governing?.article, "371")
+  assert.equal(ok.governing?.heading, "Општи рок застарелости")
+  assert.deepEqual(ok.governing?.comparisons.map((c) => c.relation), ["before"])
+  const miss = buildLimitationFacts(SRB_G_FACTS, A([SRB_372, SRB_374]), NOW, governingSpec("serbia", "general"))
+  assert.equal(miss.governing, null)
+  assert.deepEqual(miss.governingMiss, { claim: "general", article: "371" })
+  assert.equal(governingSpec("bih_brcko", "general"), null)
+  assert.equal(governingSpec("serbia", null), null)
+  assert.equal(isLimitationClaimKind("general"), true)
+  assert.equal(isLimitationClaimKind("loan"), false)
+})
+
+test("governing: the prompt block names the article and its arithmetic, and rule 3 binds to it", () => {
+  const f = buildLimitationFacts(RS_G_FACTS, A([RS_371, RS_373, RS_374]), NOW, governingSpec("bih_rs", "general"))
+  const block = formatLimitationFactsBlock(f)
+  assert.match(block, /GOVERNING PERIOD — the user identified this claim as a general claim/)
+  assert.match(block, /čl\. 371 \(Opšti rok zastarelosti\), 10 years/)
+  assert.match(block, /- 10 years after 1\.6\.2022\. is 1\.6\.2032\.; the filing date 15\.10\.2026\. is BEFORE that date\. \(čl\. 371\)/)
+  assert.match(block, /3\. The governing period for this claim is čl\. 371\./)
+  assert.doesNotMatch(formatLimitationFactsBlock(buildLimitationFacts(RS_G_FACTS, A([RS_371]), NOW)), /GOVERNING PERIOD/)
+})
+
+test("SRB-G v4 run 2: citing 371 and 372 is a conflict without a claim kind, and arithmetic with 'general'", () => {
+  const none = buildLimitationFacts(SRB_G_FACTS, A([SRB_371, SRB_372]), NOW)
+  assert.deepEqual(barredKinds(checkLimitationIssues(SRB_G_V4_RUN2, none)), ["barred_conflict"])
+  const general = buildLimitationFacts(SRB_G_FACTS, A([SRB_371, SRB_372]), NOW, governingSpec("serbia", "general"))
+  assert.deepEqual(barredKinds(checkLimitationIssues(SRB_G_V4_RUN2, general)), ["barred_arith"])
+})
+
+test("RS-G v4 runs 1 and 2: čl. 374 for a loan is the wrong article once the claim kind is 'general'", () => {
+  for (const answer of [RS_G_V4_RUN1, RS_G_V4_RUN2]) {
+    const general = buildLimitationFacts(RS_G_FACTS, A([RS_371, RS_373, RS_374]), NOW, governingSpec("bih_rs", "general"))
+    const kinds = barredKinds(checkLimitationIssues(answer, general))
+    assert.deepEqual(kinds, ["barred_wrong_article"], answer.slice(0, 60))
+    // Without the claim kind the arithmetic on 374 is consistent: this is the case the field exists for.
+    const none = buildLimitationFacts(RS_G_FACTS, A([RS_371, RS_373, RS_374]), NOW)
+    assert.deepEqual(barredKinds(checkLimitationIssues(answer, none)), [])
+  }
+})
+
+test("governing: a barred conclusion on the governing article whose period has run out passes", () => {
+  const f = buildLimitationFacts(RS_C_FACTS, A([RS_371, RS_374]), NOW, governingSpec("bih_rs", "commercial"))
+  const answer = "1) VJEROVATNOĆA ISHODA\nPotraživanje je zastarelo, jer međusobna potraživanja iz ugovora o prometu robe i usluga zastarevaju za tri godine (član 374), a proteklo je više od tri godine od dospelosti fakture."
+  assert.deepEqual(checkLimitationIssues(answer, f), [])
+})
+
+test("fallback with a governing article: the statement shows its arithmetic, in Serbian and Slovenian", async () => {
+  const f = buildLimitationFacts(RS_G_FACTS, A([RS_371, RS_373, RS_374]), NOW, governingSpec("bih_rs", "general"))
+  const out = await generatePredictionWithGuard({
+    call: async () => ({ content: RS_G_V4_RUN2, tokensUsed: 1, costUsd: 0 }),
+    systemPrompt: SYS_SR,
+    userPrompt: "u",
+    facts: f,
+    outputLanguage: "Serbian",
+  })
+  assert.equal(out.fallback, true)
+  assert.deepEqual(out.fallbackKinds, ["barred_wrong_article"])
+  const visible = out.content.split("---META---")[0]!
+  assert.match(visible, /Zaključak odgovora o zastarelosti nije bilo moguće uskladiti sa merodavnim rokom \(čl\. 371\)/)
+  assert.match(visible, /proteklo je 4 godine, 4 meseca i 14 dana/)
+  assert.match(visible, /merodavni rok, čl\. 371 \(Opšti rok zastarelosti\): 10 godina; računato od 1\.6\.2022\. ističe 1\.6\.2032\.; tužba je podneta 15\.10\.2026\., pre isteka roka/)
+  assert.doesNotMatch(visible, /čl\. 374/)
+  assert.doesNotMatch(visible, /što znači da je potraživanje zastarelo/)
+  const slo = limitationFallbackStatement(
+    buildLimitationFacts("Key Facts: Rok za vračilo je bil 1.2.2021. Tožba je bila vložena 1.4.2026.", A([SLO_346]), NOW, governingSpec("slovenia", "general")),
+    "Slovenian",
+  )
+  assert.match(slo, /^Sklepa odgovora o zastaranju ni bilo mogoče uskladiti z odločilnim rokom \(čl\. 346\)/)
+  assert.match(slo, /odločilni rok, čl\. 346 \(Splošni zastaralni rok\): 5 let; računano od 1\.2\.2021\. poteče 1\.2\.2026\.; tožba je bila vložena 1\.4\.2026\., po izteku roka/)
+})
+
+test("RS-C v4 run 2: the hedge covers only its own clause, so the recommendation's barred clause is removed", () => {
+  const f = buildLimitationFacts(RS_C_FACTS, A([RS_371, RS_374]), NOW)
+  const answer =
+    "VJEROVATNOĆA ISHODA\nPotraživanje je zastarelo.\nNIVO POUZDANOSTI\nSrednji\nSTRATEŠKE PREPORUKE\n" +
+    "Tužilac bi trebao razmotriti mogućnost pregovora sa tuženim o vansudskom poravnanju, s obzirom na vjerovatnoću da će sud odbiti tužbu zbog zastarjelosti potraživanja. Takođe, tužilac bi trebao preispitati sve moguće dokaze ili okolnosti koje bi mogle produžiti rok zastarjelosti ili ga učiniti neprimjenjivim.\n" +
+    "KLJUČNI RIZICI\n- Rizik da sud prihvati prigovor zastarjelosti i odbije tužbeni zahtjev.\n---META---\nCONFIDENCE_LEVEL: medium"
+  const out = applyLimitationFallback(answer, f, SYS_SR, "Serbian")
+  assert.doesNotMatch(out, /odbiti tužbu zbog zastarjelosti/)
+  assert.match(out, /Takođe, tužilac bi trebao preispitati sve moguće dokaze/)
+  assert.match(out, /- Rizik da sud prihvati prigovor zastarjelosti i odbije tužbeni zahtjev\./)
+  assert.match(out, /CONFIDENCE_LEVEL: low/)
+  // A hedge in the barred clause itself still counts.
+  assert.deepEqual(barredKinds(checkLimitationIssues("Ako se utvrdi da je potraživanje zastarelo, tužba će biti odbijena.", f)), [])
+})
+
+test("FBIH-G v4 run 1: an elapsed time written in words is not a period ('14 dana')", () => {
+  const f = buildLimitationFacts("Key Facts: Rok za vraćanje bio je 1.6.2022. Tužba je podneta 15.10.2026.", A([FBIH_371]), NOW)
+  assert.deepEqual(
+    checkLimitationAnswer("S obzirom da je rok za vraćanje duga bio 1.6.2022., a tužba je podneta 15.10.2026., prošlo je četiri godine, četiri mjeseca i 14 dana, što je unutar petogodišnjeg roka zastarjelosti. Stoga, potraživanje nije zastarjelo.", f),
+    [],
+  )
+  // a wrong elapsed time in words is not masked
+  assert.ok(checkLimitationAnswer("Proteklo je pet godina, četiri mjeseca i 14 dana, pa je rok zastarjelosti od pet godina istekao.", f).length > 0)
 })

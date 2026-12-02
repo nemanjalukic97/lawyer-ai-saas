@@ -1009,6 +1009,16 @@ export const enMessages: Messages = {
           label: "Jurisdiction",
           placeholder: "Select jurisdiction",
         },
+        limitationClaim: {
+          label: "Kind of claim (for limitation)",
+          help: "Optional. Fixes which limitation period applies; leave it if limitation is not in issue.",
+          none: "Not relevant / not sure",
+          general: "General claim (loan, other contractual debt)",
+          periodic: "Periodic payments",
+          commercial: "Between businesses (sale of goods and services)",
+          rent: "Rent",
+          damages: "Compensation of damage",
+        },
         keyFacts: {
           label: "Key facts of the case",
           placeholder:

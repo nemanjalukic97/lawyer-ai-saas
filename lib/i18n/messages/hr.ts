@@ -1984,6 +1984,16 @@ export const hrMessages: Messages = {
           label: "Jurisdikcija",
           placeholder: "Odaberite jurisdikciju",
         },
+        limitationClaim: {
+          label: "Vrsta tražbine (za zastaru)",
+          help: "Neobavezno. Određuje koji se rok zastare primjenjuje; ostavite ako zastara nije sporna.",
+          none: "Nije relevantno / ne znam",
+          general: "Opća tražbina (zajam, drugi ugovorni dug)",
+          periodic: "Povremene tražbine",
+          commercial: "Između poduzetnika (promet robe i usluga)",
+          rent: "Zakupnina i najamnina",
+          damages: "Naknada štete",
+        },
         keyFacts: {
           label: "Ključne činjenice",
           placeholder:

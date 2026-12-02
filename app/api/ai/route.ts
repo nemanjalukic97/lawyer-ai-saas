@@ -23,7 +23,7 @@ import {
   summarizeLimitationFacts,
   type LimitationFacts,
 } from "@/lib/predictionLimitation"
-import { fetchLimitationAnchor } from "@/lib/limitationAnchor"
+import { fetchLimitationAnchor, governingSpec, isLimitationClaimKind } from "@/lib/limitationAnchor"
 import { NextRequest } from "next/server"
 
 import { callAI, OpenAIConfigError, OpenAICallError } from "@/lib/openai"
@@ -87,6 +87,8 @@ interface AiRequestBody {
   jurisdiction?: string
   category?: string
   outputLanguage?: string
+  /** case_prediction only: the kind of claim, which fixes the governing limitation article. */
+  limitationClaim?: string
   /** Document generation only. Embedded and keyword-searched in place of userPrompt. */
   retrievalQuery?: string
   /**
@@ -454,7 +456,9 @@ export async function POST(req: NextRequest) {
             const anchorStarted = Date.now()
             const anchor = await fetchLimitationAnchor(ragJurisdiction)
             limitationAnchorMs = Date.now() - anchorStarted
-            limitationFacts = buildLimitationFacts(userPrompt, anchor, new Date())
+            // The user's claim kind, when given, fixes the governing article; anything else is ignored.
+            const claim = isLimitationClaimKind(body.limitationClaim) ? body.limitationClaim : null
+            limitationFacts = buildLimitationFacts(userPrompt, anchor, new Date(), governingSpec(ragJurisdiction ?? "", claim))
             finalSystemPrompt += `\n\n${formatLimitationFactsBlock(limitationFacts)}`
             // The anchor articles the facts list are sources the answer may cite.
             const periodArticles = new Set(limitationFacts.periods.map((p) => p.article))
