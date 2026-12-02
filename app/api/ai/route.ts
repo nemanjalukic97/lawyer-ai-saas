@@ -283,6 +283,7 @@ export async function POST(req: NextRequest) {
     let caseLawMs: number | null = null
     // case_prediction only: dates, elapsed time and limitation periods computed by the program.
     let limitationFacts: LimitationFacts | null = null
+    let limitationAnchorMs: number | null = null
 
     if (JURISDICTION_FEATURES.has(featureType) && ragJurisdiction) {
       try {
@@ -450,7 +451,9 @@ export async function POST(req: NextRequest) {
 
           if (featureType === "case_prediction") {
             // Periods come from the obligations act's limitation section, not from retrieval.
+            const anchorStarted = Date.now()
             const anchor = await fetchLimitationAnchor(ragJurisdiction)
+            limitationAnchorMs = Date.now() - anchorStarted
             limitationFacts = buildLimitationFacts(userPrompt, anchor, new Date())
             finalSystemPrompt += `\n\n${formatLimitationFactsBlock(limitationFacts)}`
             // The anchor articles the facts list are sources the answer may cite.
@@ -544,11 +547,16 @@ export async function POST(req: NextRequest) {
         systemPrompt: finalSystemPrompt,
         userPrompt,
         facts: limitationFacts,
+        outputLanguage: resolvedOutputLanguage,
       })
       content = guarded.content
       tokensUsed = guarded.tokensUsed
       costUsd = guarded.costUsd
-      const summary = summarizeLimitationFacts(limitationFacts, guarded.attempts)
+      const summary = summarizeLimitationFacts(limitationFacts, guarded.attempts, {
+        fallback: guarded.fallback,
+        fallbackKinds: guarded.fallbackKinds,
+        anchorMs: limitationAnchorMs,
+      })
       ragMetadata.limitationGuard = summary
       ragQueryLogMetadata = { ...(ragQueryLogMetadata ?? {}), limitation_guard: summary }
       if (guarded.attempts.some((a) => a.errors.length)) {

@@ -55,7 +55,11 @@ export type RagMetadata = {
     elapsed: Array<{ from: string; to: string; toIsFiling: boolean; years: number; months: number; days: number; totalDays: number }>
     periods: Array<{ law: string; article: string; value: number; unit: string }>
     gaps: string[]
-    attempts: Array<{ attempt: number; errors: string[] }>
+    attempts: Array<{ attempt: number; errors: string[]; kinds: string[]; ms: number }>
+    /** True when the retry still broke a barred/expiry rule and the program rewrote the conclusion. */
+    fallback: boolean
+    fallbackKinds: string[]
+    timing: { anchorMs: number | null; attemptMs: number[] }
   }
 }
 
