@@ -13,6 +13,7 @@
  * Pure module. No database, no network.
  */
 import type { LegalChunk } from "./legalRag"
+import { normaliseLawName } from "./lawNameDisplay"
 import type { GoverningSpec } from "./limitationClaim"
 import type { LimitationClaimKind } from "./limitationClaim"
 
@@ -334,7 +335,7 @@ export function formatLimitationFactsBlock(f: LimitationFacts): string {
   lines.push(
     "",
     f.law
-      ? `LIMITATION PERIODS — the limitation-period section of ${f.law}. These are the only periods you may state. Each article says which claims it governs; choose the one that governs this claim. Periods set by other statutes are not available here.`
+      ? `LIMITATION PERIODS — the limitation-period section of ${normaliseLawName(f.law)}. These are the only periods you may state. Each article says which claims it governs; choose the one that governs this claim. Periods set by other statutes are not available here.`
       : "LIMITATION PERIODS: none available (see MISSING OR UNCERTAIN).",
   )
   const byArticle = new Map<string, ArticlePeriod[]>()
@@ -823,7 +824,8 @@ export function limitationFallbackStatement(f: LimitationFacts, outputLanguage: 
   }
   lines.push("")
   if (f.periods.length && f.law) {
-    lines.push(t.periodsHead(f.law.replace(/\s*\([\s\S]*$/, "").trim()))
+    // A stored law_name_local shown to a person goes through the display normaliser.
+    lines.push(t.periodsHead(normaliseLawName(f.law)))
     const byArticle = new Map<string, ArticlePeriod[]>()
     for (const p of f.periods) byArticle.set(p.article, [...(byArticle.get(p.article) ?? []), p])
     for (const [article, ps] of byArticle) {
@@ -852,49 +854,143 @@ function isExpiryClaim(s: string): boolean {
 
 const isBarredClaim = (s: string) => isUnhedgedBarred(s) || isExpiryClaim(s)
 
+/** The confidence line and the removal note the fallback writes into the body. */
+const FALLBACK_BODY: Record<Lang, { low: string; removed: string; govLow: string; govRemoved: string }> = {
+  sr: {
+    low: "Nizak — merodavni rok zastarelosti nije potvrđen iz izvora.",
+    removed: "Delovi analize koji su se oslanjali na određeni rok zastarelosti ili na član o zastarelosti uklonjeni su, jer merodavni rok nije potvrđen.",
+    govLow: "Nizak — zaključak odgovora o zastarelosti nije usklađen sa merodavnim rokom.",
+    govRemoved: "Delovi analize koji su se oslanjali na rok zastarelosti ili na član o zastarelosti uklonjeni su, jer nisu usklađeni sa merodavnim rokom.",
+  },
+  bs: {
+    low: "Nizak — mjerodavni rok zastarjelosti nije potvrđen iz izvora.",
+    removed: "Dijelovi analize koji su se oslanjali na određeni rok zastarjelosti ili na član o zastarjelosti uklonjeni su, jer mjerodavni rok nije potvrđen.",
+    govLow: "Nizak — zaključak odgovora o zastarjelosti nije usklađen s mjerodavnim rokom.",
+    govRemoved: "Dijelovi analize koji su se oslanjali na rok zastarjelosti ili na član o zastarjelosti uklonjeni su, jer nisu usklađeni s mjerodavnim rokom.",
+  },
+  me: {
+    low: "Nizak — mjerodavni rok zastarjelosti nije potvrđen iz izvora.",
+    removed: "Djelovi analize koji su se oslanjali na određeni rok zastarjelosti ili na član o zastarjelosti uklonjeni su, jer mjerodavni rok nije potvrđen.",
+    govLow: "Nizak — zaključak odgovora o zastarjelosti nije usklađen s mjerodavnim rokom.",
+    govRemoved: "Djelovi analize koji su se oslanjali na rok zastarjelosti ili na član o zastarjelosti uklonjeni su, jer nijesu usklađeni s mjerodavnim rokom.",
+  },
+  hr: {
+    low: "Niska — mjerodavni rok zastare nije potvrđen iz izvora.",
+    removed: "Dijelovi analize koji su se oslanjali na određeni rok zastare ili na članak o zastari uklonjeni su jer mjerodavni rok nije potvrđen.",
+    govLow: "Niska — zaključak odgovora o zastari nije usklađen s mjerodavnim rokom.",
+    govRemoved: "Dijelovi analize koji su se oslanjali na rok zastare ili na članak o zastari uklonjeni su jer nisu usklađeni s mjerodavnim rokom.",
+  },
+  sl: {
+    low: "Nizka — odločilni zastaralni rok iz virov ni potrjen.",
+    removed: "Deli analize, ki so se opirali na določen zastaralni rok ali na člen o zastaranju, so odstranjeni, ker odločilni rok ni potrjen.",
+    govLow: "Nizka — sklep odgovora o zastaranju ni usklajen z odločilnim rokom.",
+    govRemoved: "Deli analize, ki so se opirali na zastaralni rok ali na člen o zastaranju, so odstranjeni, ker niso usklajeni z odločilnim rokom.",
+  },
+  en: {
+    low: "Low — the governing limitation period is not confirmed from the sources.",
+    removed: "Parts of the analysis that relied on a particular limitation period or limitation article were removed, because the governing period is not confirmed.",
+    govLow: "Low — the answer's limitation conclusion does not match the governing period.",
+    govRemoved: "Parts of the analysis that relied on a limitation period or limitation article were removed, because they do not match the governing period.",
+  },
+}
+
+/** Split an answer line into sentences only before a capital letter: "(čl. 371" and "1.6.2022. godine" stay whole. */
+const splitBodySentences = (body: string) => body.split(/(?<=[.!?])\s+(?=[\p{Lu}„"])/u)
+
+/**
+ * Limitation reasoning the fallback cannot stand behind: a barred or expiry claim, a stated
+ * limitation period (the computed elapsed time masked, as the checker does), or a citation of an
+ * article of the limitation section, since which of those governs is what could not be confirmed.
+ */
+function isLimitationReasoning(s: string, f: LimitationFacts): boolean {
+  if (isBarredClaim(s)) return true
+  let masked = maskElapsedRestatements(s, f.elapsedRows.map((r) => r.elapsed))
+  for (const re of [ELAPSED_CUE, ELAPSED_VERB]) for (const m of s.matchAll(re)) masked = masked.replace(m[0], " ".repeat(m[0].length))
+  if ((LIMITATION_STEM.test(masked) || /\brok\p{L}*|\bрок\p{L}*|zastaralni/iu.test(masked)) && extractPeriods(masked).length) return true
+  const anchorArticles = new Set(f.periods.map((p) => p.article))
+  for (const m of s.matchAll(CITED_ARTICLE)) if (anchorArticles.has((m[1] ?? m[2] ?? "").toLowerCase())) return true
+  return false
+}
+
 /**
  * Replaces the outcome section (the "1)" title of the page's system prompt up to the "2)" title)
- * with the program-written statement, removes barred and expiry claims from the rest, and sets
- * the confidence footer to low. Without recognisable titles the statement goes on top.
+ * with the program-written statement, the confidence section (to the "3)" title) with a low line,
+ * and removes the limitation reasoning from every other section, with one note when anything was
+ * removed. Sets the confidence footer to low. Without recognisable titles the statement goes on top.
  */
 export function applyLimitationFallback(content: string, f: LimitationFacts, systemPrompt: string, outputLanguage: string | null | undefined): string {
+  return applyLimitationFallbackDetailed(content, f, systemPrompt, outputLanguage).content
+}
+
+export function applyLimitationFallbackDetailed(
+  content: string,
+  f: LimitationFacts,
+  systemPrompt: string,
+  outputLanguage: string | null | undefined,
+): { content: string; removed: string[] } {
   const statement = limitationFallbackStatement(f, outputLanguage)
+  const body = FALLBACK_BODY[langOf(outputLanguage)]
   const [visibleRaw, ...metaParts] = content.split("---META---")
   const visible = (visibleRaw ?? "").trimEnd()
-  const title1 = /^1\)\s*(.+)$/m.exec(systemPrompt)?.[1]?.trim()
-  const title2 = /^2\)\s*(.+)$/m.exec(systemPrompt)?.[1]?.trim()
+  const title = (n: number) => new RegExp(`^${n}\\)\\s*(.+)$`, "m").exec(systemPrompt)?.[1]?.trim()
+  const title1 = title(1), title2 = title(2), title3 = title(3)
   const lines = visible.split("\n")
   const norm = (s: string) => s.replace(/[*#_]/g, "").trim().toUpperCase()
   const i1 = title1 ? lines.findIndex((l) => norm(l).includes(title1.toUpperCase())) : -1
   const i2 = title2 ? lines.findIndex((l, i) => i > i1 && norm(l).includes(title2.toUpperCase())) : -1
+  const i3 = title3 && i2 >= 0 ? lines.findIndex((l, i) => i > i2 && norm(l).includes(title3.toUpperCase())) : -1
 
+  const removed: string[] = []
   const clean = (ls: string[]) =>
     ls.flatMap((line) => {
       const prefix = /^\s*(?:[-•*]|\d+\))\s*/.exec(line)?.[0] ?? ""
-      const body = line.slice(prefix.length)
-      if (!body.trim()) return [line]
-      const kept = body.split(/(?<=[.!?])\s+/).filter((s) => !isBarredClaim(s))
+      const text = line.slice(prefix.length)
+      if (!text.trim()) return [line]
+      const kept = splitBodySentences(text).filter((s) => {
+        if (!isLimitationReasoning(s, f)) return true
+        removed.push(s.trim())
+        return false
+      })
       if (!kept.length) return []
       return [prefix + kept.join(" ")]
     })
+  // The confidence section's own words would contradict the low footer.
+  const rest = (from: number) => {
+    if (from < 0) return clean(lines)
+    if (i3 > from) return [lines[from]!, (f.governing ? body.govLow : body.low), "", ...clean(lines.slice(i3))]
+    return clean(lines.slice(from))
+  }
 
   let out: string[]
+  let tail: string[]
+  let head: string[]
   if (i1 >= 0) {
     const headLine = lines[i1]!
     const at = norm(headLine).indexOf(title1!.toUpperCase())
     const heading = at >= 0 ? headLine.replace(/[*#_]/g, "").trim().slice(0, at + title1!.length) : headLine
-    const rest = i2 > i1 ? lines.slice(i2) : []
-    out = [...lines.slice(0, i1), heading, "", statement, "", ...clean(rest)]
-  } else if (i2 >= 0) {
-    out = [statement, "", ...clean(lines.slice(i2))]
+    head = [...lines.slice(0, i1), heading, ""]
+    tail = i2 > i1 ? rest(i2) : []
   } else {
-    out = [statement, "", ...clean(lines)]
+    head = []
+    tail = rest(i2)
   }
+  // A section the removal emptied keeps its title with a dash, not a bare heading.
+  const titles = [3, 4, 5, 6].map(title).filter((x): x is string => !!x).map((x) => x.toUpperCase())
+  const isTitle = (l: string) => titles.some((t) => norm(l).includes(t))
+  const marked: string[] = []
+  tail.forEach((l, i) => {
+    marked.push(l)
+    if (!isTitle(l)) return
+    const next = tail.slice(i + 1).find((x) => x.trim())
+    if (next === undefined || isTitle(next)) marked.push("—")
+  })
+  const note = removed.length ? ["", f.governing ? body.govRemoved : body.removed] : []
+  out = [...head, statement, ...note, "", ...marked]
   const meta = metaParts.join("---META---")
   const footer = meta.trim()
     ? meta.replace(/CONFIDENCE_LEVEL:\s*\w+/i, "CONFIDENCE_LEVEL: low")
     : "\nCONFIDENCE_LEVEL: low\n"
-  return `${out.join("\n").replace(/\n{3,}/g, "\n\n").trimEnd()}\n---META---${footer.startsWith("\n") ? "" : "\n"}${footer}`
+  return { content: `${out.join("\n").replace(/\n{3,}/g, "\n\n").trimEnd()}\n---META---${footer.startsWith("\n") ? "" : "\n"}${footer}`, removed }
 }
 
 /* ------------------------------------------------------------------ */
@@ -922,7 +1018,7 @@ export async function generatePredictionWithGuard(opts: {
   facts: LimitationFacts
   outputLanguage?: string | null
   now?: () => number
-}): Promise<{ content: string; tokensUsed: number; costUsd: number; attempts: PredictionAttempt[]; fallback: boolean; fallbackKinds: LimitationIssueKind[] }> {
+}): Promise<{ content: string; tokensUsed: number; costUsd: number; attempts: PredictionAttempt[]; fallback: boolean; fallbackKinds: LimitationIssueKind[]; fallbackRemoved: number }> {
   const clock = opts.now ?? Date.now
   const attempts: PredictionAttempt[] = []
   let tokensUsed = 0
@@ -944,15 +1040,20 @@ export async function generatePredictionWithGuard(opts: {
   }
   const fallbackKinds = [...new Set(issues.map((i) => i.kind).filter((k) => FALLBACK_KINDS.includes(k)))]
   const fallback = attempts.length === 2 && fallbackKinds.length > 0
-  if (fallback) content = applyLimitationFallback(content, opts.facts, opts.systemPrompt, opts.outputLanguage)
-  return { content, tokensUsed, costUsd: Number(costUsd.toFixed(6)), attempts, fallback, fallbackKinds: fallback ? fallbackKinds : [] }
+  let fallbackRemoved = 0
+  if (fallback) {
+    const applied = applyLimitationFallbackDetailed(content, opts.facts, opts.systemPrompt, opts.outputLanguage)
+    content = applied.content
+    fallbackRemoved = applied.removed.length
+  }
+  return { content, tokensUsed, costUsd: Number(costUsd.toFixed(6)), attempts, fallback, fallbackKinds: fallback ? fallbackKinds : [], fallbackRemoved }
 }
 
 /** Compact record for ragMetadata / rag_query_logs. */
 export function summarizeLimitationFacts(
   f: LimitationFacts,
   attempts: PredictionAttempt[],
-  extra?: { fallback?: boolean; fallbackKinds?: LimitationIssueKind[]; anchorMs?: number | null },
+  extra?: { fallback?: boolean; fallbackKinds?: LimitationIssueKind[]; fallbackRemoved?: number; anchorMs?: number | null },
 ) {
   return {
     dates: f.dates.map((d) => ({ date: fmtDate(d), filing: d === f.filing })),
@@ -966,6 +1067,7 @@ export function summarizeLimitationFacts(
     attempts,
     fallback: extra?.fallback ?? false,
     fallbackKinds: extra?.fallbackKinds ?? [],
+    fallbackRemoved: extra?.fallbackRemoved ?? 0,
     timing: { anchorMs: extra?.anchorMs ?? null, attemptMs: attempts.map((a) => a.ms) },
   }
 }

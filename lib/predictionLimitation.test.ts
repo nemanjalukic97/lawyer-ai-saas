@@ -17,9 +17,11 @@ import {
   applyLimitationFallback,
   checkLimitationIssues,
   limitationFallbackStatement,
+  applyLimitationFallbackDetailed,
 } from "./predictionLimitation"
 import type { LegalChunk } from "./legalRag"
 import { governingSpec, isLimitationClaimKind } from "./limitationClaim"
+import { normaliseLawName } from "./lawNameDisplay"
 
 const NOW = new Date(Date.UTC(2026, 11, 2))
 const A = (chunks: LegalChunk[]) => ({ law: "test act", chunks })
@@ -534,4 +536,88 @@ test("not conclusions, from the offline re-check: possibility and a risk sentenc
     barredKinds(checkLimitationIssues("Glavni rizik za tužitelja je mogućnost da sud, unatoč jasnim zakonskim odredbama, prihvati prigovor zastare zbog proceduralnih ili drugih razloga koji nisu predviđeni zakonom.", hrv)),
     [],
   )
+})
+
+/* ---- part 7: the fallback removes the limitation reasoning it cannot stand behind ---- */
+
+const RS_379 = chunk("ZAKON O OBLIGACIONIM ODNOSIMA", "379", "Potraživanja utvrđena pred sudom ili drugim nadležnim organima Član 379 (1) Sva potraživanja koja su utvrđena pravosnažnom sudskom odlukom ili odlukom drugog nadležnog organa, ili poravnanjem pred sudom ili drugim nadležnim organom, zastarevaju za deset godina.")
+/** RS-G v6 (no claim kind), sections 2–6 verbatim; section 1 is whatever the model wrote. */
+const RS_G_V6 =
+  "1) VJEROVATNOĆA ISHODA\nTužbeni zahtev će verovatno biti odbijen zbog zastarelosti potraživanja (čl. 372).\n\n2) NIVO POUZDANOSTI\nVisok\n\n" +
+  "3) KLJUČNI FAKTORI\n- Tužilac je pozajmio tuženom 8.000 evra uz pisanu priznanicu.\n- Rok za vraćanje bio je 1.6.2022.\n- Tužba je podneta 15.10.2026.\n- Tuženi ističe prigovor zastarjelosti potraživanja.\n- Potraživanja utvrđena pred sudom ili drugim nadležnim organima zastarevaju za deset godina (Član 379, Zakon o obligacionim odnosima RS).\n\n" +
+  "4) RELEVANTNI PRESEDANI\nNema specifičnih presedana iz dostupnih izvora koji bi direktno uticali na ovaj slučaj.\n\n" +
+  "5) STRATEŠKE PREPORUKE\nTužilac bi trebalo da se fokusira na dokazivanje da potraživanje nije zastarelo prema desetogodišnjem roku iz člana 379 Zakona o obligacionim odnosima RS. Takođe, može pokušati dokazati da je došlo do prekida zastarevanja, na primer, ako je tuženi priznao dug ili izvršio delimičnu uplatu nakon 1.6.2022.\n\n" +
+  "6) KLJUČNI RIZICI\nGlavni rizik za tužioca je mogućnost da sud prihvati prigovor zastarjelosti na osnovu trogodišnjeg roka iz člana 374, iako je desetogodišnji rok iz člana 379 primenljiv. Ako tužilac ne može dokazati prekid zastarevanja, šanse za uspeh zavise od pravilne primene člana 379.\n" +
+  "---META---\nCONFIDENCE_LEVEL: high"
+
+test("fallback body (RS-G v6): every sentence resting on a limitation article or period is removed, the rest stays", () => {
+  const f = buildLimitationFacts(RS_G_FACTS, A([RS_371, RS_374, RS_379]), NOW)
+  const { content, removed } = applyLimitationFallbackDetailed(RS_G_V6, f, SYS_SR, "Serbian")
+  const visible = content.split("---META---")[0]!
+  assert.equal(removed.length, 4, removed.join(" | "))
+  assert.doesNotMatch(visible.slice(visible.indexOf("2) NIVO POUZDANOSTI")), /379|374|desetogodišnj|trogodišnj/)
+  assert.match(visible, /Delovi analize koji su se oslanjali na određeni rok zastarelosti ili na član o zastarelosti uklonjeni su, jer merodavni rok nije potvrđen\./)
+  assert.match(visible, /2\) NIVO POUZDANOSTI\nNizak — merodavni rok zastarelosti nije potvrđen iz izvora\.\n/)
+  assert.doesNotMatch(visible, /\nVisok\n/)
+  assert.match(visible, /- Rok za vraćanje bio je 1\.6\.2022\./)
+  assert.match(visible, /- Tuženi ističe prigovor zastarjelosti potraživanja\./)
+  assert.match(visible, /Nema specifičnih presedana iz dostupnih izvora/)
+  assert.match(visible, /Takođe, može pokušati dokazati da je došlo do prekida zastarevanja, na primer, ako je tuženi priznao dug ili izvršio delimičnu uplatu nakon 1\.6\.2022\./)
+  assert.match(visible, /6\) KLJUČNI RIZICI\n—\s*$/)
+  assert.match(content, /CONFIDENCE_LEVEL: low/)
+})
+
+test("fallback body (BRC-G, no act): a stated period without any act is removed; the elapsed restatement stays", () => {
+  const f = buildLimitationFacts("Key Facts: Rok za vraćanje bio je 1.6.2022. Tužba je podnesena 15.10.2026.", null, NOW)
+  const answer =
+    "VJEROVATNOĆA ISHODA\nPotraživanje je zastarjelo.\n\nNIVO POUZDANOSTI\nSrednji.\n\nKLJUČNI FAKTORI\n- Tužba je podneta 15.10.2026., što je 4 godine, 4 mjeseca i 14 dana nakon dospjelosti duga.\n- Opšti rok zastarjelosti je pet godina.\n\nRELEVANTNI PRESEDANI\nNema.\n\nSTRATEŠKE PREPORUKE\nTužilac bi trebao razmotriti mogućnost dokazivanja prekida zastarjelosti.\n\nKLJUČNI RIZICI\nGlavni rizik za tužioca je odbijanje tužbenog zahtjeva zbog zastarjelosti potraživanja.\n---META---\nCONFIDENCE_LEVEL: medium"
+  const { content, removed } = applyLimitationFallbackDetailed(answer, f, SYS_SR, "Bosnian")
+  assert.deepEqual(removed, ["Opšti rok zastarjelosti je pet godina."])
+  assert.match(content, /Nizak — mjerodavni rok zastarjelosti nije potvrđen iz izvora\./)
+  assert.match(content, /što je 4 godine, 4 mjeseca i 14 dana nakon dospjelosti duga/)
+  assert.match(content, /Tužilac bi trebao razmotriti mogućnost dokazivanja prekida zastarjelosti\./)
+  assert.match(content, /Glavni rizik za tužioca je odbijanje tužbenog zahtjeva zbog zastarjelosti potraživanja\./)
+})
+
+test("fallback body with a governing article: its own lines, in Serbian and Slovenian", async () => {
+  const f = buildLimitationFacts(RS_G_FACTS, A([RS_371, RS_373, RS_374]), NOW, governingSpec("bih_rs", "general"))
+  const out = await generatePredictionWithGuard({
+    call: async () => ({ content: RS_G_V4_RUN2 + "\n2) NIVO POUZDANOSTI\nVisok\n3) KLJUČNI FAKTORI\n- Tužba je podneta 15.10.2026.\n---META---\nCONFIDENCE_LEVEL: high", tokensUsed: 1, costUsd: 0 }),
+    systemPrompt: SYS_SR,
+    userPrompt: "u",
+    facts: f,
+    outputLanguage: "Serbian",
+  })
+  assert.equal(out.fallback, true)
+  assert.match(out.content, /2\) NIVO POUZDANOSTI\nNizak — zaključak odgovora o zastarelosti nije usklađen sa merodavnim rokom\./)
+  assert.match(out.content, /- Tužba je podneta 15\.10\.2026\./)
+  const sysSl = "1) VERJETNOST IZIDA\n2) STOPNJA ZANESLJIVOSTI\n3) KLJUČNI DEJAVNIKI\n"
+  const sl = applyLimitationFallback(
+    "1) VERJETNOST IZIDA\nTerjatev je zastarala.\n2) STOPNJA ZANESLJIVOSTI\nVisoka\n3) KLJUČNI DEJAVNIKI\n- Splošni zastaralni rok je pet let (čl. 346).\n- Tožba je bila vložena 1.4.2026.",
+    buildLimitationFacts("Key Facts: Rok za vračilo je bil 1.2.2021. Tožba je bila vložena 1.4.2026.", A([SLO_346]), NOW),
+    sysSl,
+    "Slovenian",
+  )
+  assert.match(sl, /2\) STOPNJA ZANESLJIVOSTI\nNizka — odločilni zastaralni rok iz virov ni potrjen\./)
+  assert.match(sl, /Deli analize, ki so se opirali na določen zastaralni rok ali na člen o zastaranju, so odstranjeni/)
+  assert.doesNotMatch(sl, /pet let \(čl\. 346\)/)
+  assert.match(sl, /- Tožba je bila vložena 1\.4\.2026\./)
+})
+
+test("no fallback, no removal: an answer the guard accepts is returned untouched", async () => {
+  const f = buildLimitationFacts(RS_G_FACTS, A([RS_371, RS_374, RS_379]), NOW)
+  const good = "1) VJEROVATNOĆA ISHODA\nOpšti rok je deset godina (član 371), pa potraživanje nije zastarelo.\n2) NIVO POUZDANOSTI\nVisok"
+  const out = await generatePredictionWithGuard({ call: async () => ({ content: good, tokensUsed: 1, costUsd: 0 }), systemPrompt: SYS_SR, userPrompt: "u", facts: f, outputLanguage: "Serbian" })
+  assert.equal(out.fallback, false)
+  assert.equal(out.fallbackRemoved, 0)
+  assert.equal(out.content, good)
+})
+
+test("display: the fallback shows the act name through the normaliser (FBiH gazette name)", () => {
+  const fbihLaw = 'ZAKON O OBLIGACIONIM ODNOSIMA("Sl. list SFRJ", br. 29/1978, 39/1985, 45/1989 - odluka USJ i 57/1989, "Sl. list RBiH", br. 2/1992, 13/1993 i 13/1994 i "Sl. novine FBiH", br. 29/2003 i 42/2011)'
+  const f = buildLimitationFacts("Key Facts: Rok za vraćanje bio je 1.6.2022. Tužba je podnesena 15.10.2026.", { law: fbihLaw, chunks: [FBIH_371] }, NOW)
+  const s = limitationFallbackStatement(f, "Bosnian")
+  assert.match(s, new RegExp(`Rokovi zastarjelosti iz zakona ${normaliseLawName(fbihLaw).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}:`))
+  assert.doesNotMatch(s, /Sl\. list/)
+  assert.match(formatLimitationFactsBlock(f), /section of ZAKON O OBLIGACIONIM ODNOSIMA\. These/)
 })

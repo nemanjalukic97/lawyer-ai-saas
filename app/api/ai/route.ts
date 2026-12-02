@@ -559,6 +559,7 @@ export async function POST(req: NextRequest) {
       const summary = summarizeLimitationFacts(limitationFacts, guarded.attempts, {
         fallback: guarded.fallback,
         fallbackKinds: guarded.fallbackKinds,
+        fallbackRemoved: guarded.fallbackRemoved,
         anchorMs: limitationAnchorMs,
       })
       ragMetadata.limitationGuard = summary

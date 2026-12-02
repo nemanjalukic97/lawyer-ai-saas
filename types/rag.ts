@@ -65,6 +65,8 @@ export type RagMetadata = {
     /** True when the retry still broke a barred/expiry rule and the program rewrote the conclusion. */
     fallback: boolean
     fallbackKinds: string[]
+    /** Sentences of limitation reasoning the fallback removed from the other sections. */
+    fallbackRemoved: number
     timing: { anchorMs: number | null; attemptMs: number[] }
   }
 }
