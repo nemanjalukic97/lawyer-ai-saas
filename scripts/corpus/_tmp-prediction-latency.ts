@@ -17,6 +17,7 @@ const RUNS: Array<[string, string]> = [
   ["v5 claim 1", "prediction-audit-results-v5-claim-run1-2026-12-02.json"],
   ["v5 claim 2", "prediction-audit-results-v5-claim-run2-2026-12-02.json"],
   ["v5 no claim", "prediction-audit-results-v5-noclaim-2026-12-02.json"],
+  ["v6 no claim", "prediction-audit-results-v6-noclaim-2026-12-02.json"],
 ]
 const q = (a: number[], p: number) => (a.length ? a[Math.min(a.length - 1, Math.floor(a.length * p))]! : NaN)
 const sorted = (a: number[]) => [...a].sort((x, y) => x - y)
@@ -33,7 +34,7 @@ for (const [label, file] of RUNS) {
   const single = sorted(results.filter((r) => att(r) === 1).map((r) => r.ms))
   const retried = sorted(results.filter((r) => att(r) === 2).map((r) => r.ms))
   console.log(`${label.padEnd(12)} | ${String(ms.length).padStart(2)} | ${s(q(ms, 0.5)).padStart(5)} | ${s(q(ms, 0.9)).padStart(5)} | ${s(ms.at(-1)!).padStart(5)} | ${String(retried.length).padStart(7)} | ${s(q(single, 0.5)).padStart(15)} | ${s(q(retried, 0.5)).padStart(11)}`)
-  if (label.startsWith("v4") || label.startsWith("v5")) {
+  if (/^v[456]/.test(label)) {
     for (const r of results) {
       const t = r.rag?.limitationGuard?.timing
       if (!t) continue
