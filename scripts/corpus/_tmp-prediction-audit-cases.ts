@@ -140,9 +140,18 @@ const bodies = CASES.map((c) => ({
 
 const casesFile = path.join(process.cwd(), "scripts", "out", "prediction-audit-cases-2026-12-02.json")
 const bodiesFile = path.join(process.cwd(), "public", "_audit", "bodies.json")
-for (const f of [casesFile, bodiesFile]) if (fs.existsSync(f)) throw new Error("refusing to overwrite " + f)
+// AUDIT_BODIES_ONLY=1: rebuild only the request bodies (for a rerun); the cases file must then match.
+const bodiesOnly = process.env.AUDIT_BODIES_ONLY === "1"
+for (const f of bodiesOnly ? [bodiesFile] : [casesFile, bodiesFile]) if (fs.existsSync(f)) throw new Error("refusing to overwrite " + f)
+if (bodiesOnly) {
+  const stored = JSON.parse(fs.readFileSync(casesFile, "utf8")) as Array<{ id: string; facts: string; context: string }>
+  for (const c of CASES) {
+    const s = stored.find((x) => x.id === c.id)
+    if (!s || s.facts !== c.facts || s.context !== c.context) throw new Error(`case ${c.id} differs from the stored case file`)
+  }
+}
 fs.mkdirSync(path.dirname(bodiesFile), { recursive: true })
-fs.writeFileSync(casesFile, JSON.stringify(CASES.map((c) => ({ ...c, truth: elapsed(c.start, c.filed) })), null, 1))
+if (!bodiesOnly) fs.writeFileSync(casesFile, JSON.stringify(CASES.map((c) => ({ ...c, truth: elapsed(c.start, c.filed) })), null, 1))
 fs.writeFileSync(bodiesFile, JSON.stringify(bodies))
 for (const c of CASES) {
   const t = elapsed(c.start, c.filed)

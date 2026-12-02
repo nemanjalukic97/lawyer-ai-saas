@@ -5,7 +5,7 @@ import http from "http"
 import fs from "fs"
 import path from "path"
 
-const file = path.join(process.cwd(), "scripts", "out", "prediction-audit-results-2026-12-02.json")
+const file = path.join(process.cwd(), "scripts", "out", process.argv[2] ?? "prediction-audit-results-2026-12-02.json")
 const server = http.createServer((req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "http://localhost:3100")
   res.setHeader("Access-Control-Allow-Headers", "Content-Type")

@@ -47,5 +47,13 @@ export type RagMetadata = {
   sources: RagSource[]
   caseLawSources: CaseLawSource[]
   caseLawConfidence: "high" | "medium" | "low" | "none"
+  /** case_prediction only: the computed limitation facts and the guard's attempts. */
+  limitationGuard?: {
+    dates: Array<{ date: string; filing: boolean }>
+    elapsed: Array<{ from: string; to: string; toIsFiling: boolean; years: number; months: number; days: number; totalDays: number }>
+    periods: Array<{ law: string; article: string; value: number; unit: string }>
+    gaps: string[]
+    attempts: Array<{ attempt: number; errors: string[] }>
+  }
 }
 

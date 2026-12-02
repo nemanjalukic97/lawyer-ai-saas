@@ -16,6 +16,13 @@ import { isUnofficialConsolidation } from "@/lib/unofficialConsolidation"
 import { statuteDisplayBody } from "@/lib/excerptTrim"
 import { showsExcerptCard } from "@/lib/researchExcerptFlags"
 import { retrievePredictionLegalContext } from "@/lib/predictionRag"
+import {
+  buildLimitationFacts,
+  formatLimitationFactsBlock,
+  generatePredictionWithGuard,
+  summarizeLimitationFacts,
+  type LimitationFacts,
+} from "@/lib/predictionLimitation"
 import { NextRequest } from "next/server"
 
 import { callAI, OpenAIConfigError, OpenAICallError } from "@/lib/openai"
@@ -273,6 +280,8 @@ export async function POST(req: NextRequest) {
     let statuteMs: number | null = null
     let statuteTiming: ReturnType<typeof statuteTimingForLog> = null
     let caseLawMs: number | null = null
+    // case_prediction only: dates, elapsed time and limitation periods computed by the program.
+    let limitationFacts: LimitationFacts | null = null
 
     if (JURISDICTION_FEATURES.has(featureType) && ragJurisdiction) {
       try {
@@ -438,6 +447,11 @@ export async function POST(req: NextRequest) {
             distill: ragResult.distill ?? null,
           }
 
+          if (featureType === "case_prediction") {
+            limitationFacts = buildLimitationFacts(userPrompt, ragResult.chunks, new Date())
+            finalSystemPrompt += `\n\n${formatLimitationFactsBlock(limitationFacts)}`
+          }
+
           if (process.env.NODE_ENV !== "production") {
             console.log(
               `[RAG] ${ragJurisdiction} | statute chunks: ${ragResult.chunks.length}` +
@@ -499,6 +513,23 @@ export async function POST(req: NextRequest) {
       ragQueryLogMetadata = {
         ...(ragQueryLogMetadata ?? {}),
         contract_validation: contractResult.attempts,
+      }
+    } else if (featureType === "case_prediction" && limitationFacts) {
+      const guarded = await generatePredictionWithGuard({
+        call: (s, u) => callAI({ systemPrompt: s, userPrompt: u }),
+        systemPrompt: finalSystemPrompt,
+        userPrompt,
+        facts: limitationFacts,
+      })
+      content = guarded.content
+      tokensUsed = guarded.tokensUsed
+      costUsd = guarded.costUsd
+      const summary = summarizeLimitationFacts(limitationFacts, guarded.attempts)
+      ragMetadata.limitationGuard = summary
+      ragQueryLogMetadata = { ...(ragQueryLogMetadata ?? {}), limitation_guard: summary }
+      if (guarded.attempts.some((a) => a.errors.length)) {
+        // Logged in production too: we want to learn which rules the model breaks.
+        console.warn(`[prediction] limitation guard: ${JSON.stringify(guarded.attempts)}`)
       }
     } else {
       const reply = await callAI({
