@@ -61,7 +61,8 @@ for (const c of cases) {
     const anchorArts = new Set((r?.rag?.limitationGuard?.periods ?? []).map((p: any) => p.article))
     const att = (r?.rag?.limitationGuard?.attempts ?? []).map((a: any) => (a.errors.length ? `${a.errors.length}err` : "ok")).join(">")
     const fb = r?.rag?.limitationGuard?.fallback ? ` | FALLBACK (${(r.rag.limitationGuard.fallbackKinds ?? []).join(",")})` : ""
-    line.push(`  ${label}: [${fp}] attempts ${att || "-"} | anchor cites ${cited.filter((a) => anchorArts.has(a)).join(",") || "none"}${fb}\n      ${sec.slice(0, fb ? 1400 : 420)}`)
+    const gov = r?.rag?.limitationGuard?.governingArticle ? ` | governing čl. ${r.rag.limitationGuard.governingArticle}` : ""
+    line.push(`  ${label}: [${fp}] attempts ${att || "-"}${gov} | anchor cites ${cited.filter((a) => anchorArts.has(a)).join(",") || "none"}${fb}\n      ${sec.slice(0, fb ? 1400 : 420)}`)
   }
   if (new Set(classes).size > 1) flips++
   console.log(`\n######## ${c.id}  truth ${c.truth.years}y ${c.truth.months}m ${c.truth.days}d  correct: ${truth}  first-pass: ${classes.join(" / ")}`)
