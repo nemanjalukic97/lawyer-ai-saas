@@ -27,7 +27,8 @@ export type RagSource = {
   /** Derived from the English stub; not a database column. */
   unofficialConsolidation?: boolean
   similarity: number
-  retrievalChannel?: "narrative" | "distilled" | "both" | null
+  /** "anchor": supplied by the program (limitation section of the obligations act), not by retrieval. */
+  retrievalChannel?: "narrative" | "distilled" | "both" | "anchor" | null
 }
 
 export type RagValidation = {
@@ -50,6 +51,7 @@ export type RagMetadata = {
   /** case_prediction only: the computed limitation facts and the guard's attempts. */
   limitationGuard?: {
     dates: Array<{ date: string; filing: boolean }>
+    anchorLaw: string | null
     elapsed: Array<{ from: string; to: string; toIsFiling: boolean; years: number; months: number; days: number; totalDays: number }>
     periods: Array<{ law: string; article: string; value: number; unit: string }>
     gaps: string[]

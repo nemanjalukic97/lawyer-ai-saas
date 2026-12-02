@@ -18,6 +18,7 @@ import {
 import type { LegalChunk } from "./legalRag"
 
 const NOW = new Date(Date.UTC(2026, 11, 2))
+const A = (chunks: LegalChunk[]) => ({ law: "test act", chunks })
 
 function chunk(law: string, article: string, text: string): LegalChunk {
   return { id: `${law}-${article}`, jurisdiction: "x", law_name: law, law_name_local: law, law_category: "civil", article_num: article, paragraph_num: null, text: "stub", text_local: text, source_url: null, similarity: 0.8 } as LegalChunk
@@ -76,7 +77,7 @@ const SRB_G_FACTS = "Key Facts: Tužilac je tuženom pozajmio 8.000 evra uz pisa
 const RS_D_FACTS = "Key Facts: U saobraćajnoj nezgodi oštećeno je vozilo tužioca. Tužilac je 5.5.2024. saznao za štetu i za lice koje ju je prouzrokovalo. Tužba za naknadu štete podneta je 1.6.2026."
 
 test("facts: elapsed rows, periods, comparisons and the block", () => {
-  const f = buildLimitationFacts(SRB_G_FACTS, [SRB_371, SRB_376], NOW)
+  const f = buildLimitationFacts(SRB_G_FACTS, A([SRB_371, SRB_376]), NOW)
   assert.equal(f.filing?.day, 20)
   assert.equal(f.elapsedRows.length, 1)
   assert.deepEqual([f.elapsedRows[0]!.elapsed.years, f.elapsedRows[0]!.elapsed.months, f.elapsedRows[0]!.elapsed.days], [9, 6, 5])
@@ -88,20 +89,20 @@ test("facts: elapsed rows, periods, comparisons and the block", () => {
 })
 
 test("facts: no period retrieved and no filing date are named as gaps", () => {
-  const f = buildLimitationFacts("Rok je bio 1.6.2022.", [SRB_1065], NOW)
+  const f = buildLimitationFacts("Rok je bio 1.6.2022.", A([SRB_1065]), NOW)
   assert.equal(f.filing, null)
   assert.ok(f.gaps.some((g) => /No filing date/.test(g)))
   assert.ok(f.gaps.some((g) => /cannot be established/.test(g)))
 })
 
 test("check: SRB-G 'više od deset godina' at 9y 6m is caught", () => {
-  const f = buildLimitationFacts(SRB_G_FACTS, [SRB_371], NOW)
+  const f = buildLimitationFacts(SRB_G_FACTS, A([SRB_371]), NOW)
   const errors = checkLimitationAnswer("U ovom slučaju, dug je trebalo da bude vraćen 15.3.2017., a tužba je podneta 20.9.2026., što je više od deset godina od datuma kada je dug dospeo na naplatu.", f)
   assert.ok(errors.some((e) => /više od deset godina/.test(e)), errors.join(" | "))
 })
 
 test("check: RS-D 'više od tri godine' at 2y 0m, and its barred conclusion, are caught", () => {
-  const f = buildLimitationFacts(RS_D_FACTS, [SRB_376], NOW)
+  const f = buildLimitationFacts(RS_D_FACTS, A([SRB_376]), NOW)
   const answer = "U ovom slučaju, tužilac je saznao za štetu 5.5.2024., a tužba je podneta 1.6.2026., što je više od tri godine od saznanja, te je potraživanje zastarjelo."
   const errors = checkLimitationAnswer(answer, f)
   assert.ok(errors.some((e) => /više od tri godine/.test(e)))
@@ -109,26 +110,26 @@ test("check: RS-D 'više od tri godine' at 2y 0m, and its barred conclusion, are
 })
 
 test("check: a period no retrieved article states is caught (RS-G '5 years' with 371 at ten)", () => {
-  const f = buildLimitationFacts(SRB_G_FACTS, [SRB_371], NOW)
+  const f = buildLimitationFacts(SRB_G_FACTS, A([SRB_371]), NOW)
   const errors = checkLimitationAnswer("Prema Zakonu o obligacionim odnosima, opšti rok zastarjelosti potraživanja je pet godina.", f)
   assert.ok(errors.some((e) => /pet godina/.test(e)))
 })
 
 test("check: 'nakon isteka trogodišnjeg roka' at 2y 11m is caught", () => {
   const facts = "Key Facts: Faktura je dospjela na naplatu 1.12.2023. Tuženi nije platio. Tužba je podnesena 20.11.2026."
-  const f = buildLimitationFacts(facts, [SRB_376], NOW)
+  const f = buildLimitationFacts(facts, A([SRB_376]), NOW)
   const errors = checkLimitationAnswer("Tužba je podnesena 20.11.2026., što je nakon isteka trogodišnjeg zastarnog roka.", f)
   assert.ok(errors.some((e) => /trogodišnjeg/.test(e)))
 })
 
-test("check: barred with no retrieved period is caught; a hedged risk sentence is not", () => {
-  const f = buildLimitationFacts(SRB_G_FACTS, [SRB_1065], NOW)
-  assert.ok(checkLimitationAnswer("Vjerovatno je da će sud odbiti tužbeni zahtjev zbog zastarjelosti potraživanja.", f).some((e) => /no retrieved article/.test(e)))
+test("check: barred with no available period is caught; a hedged risk sentence is not", () => {
+  const f = buildLimitationFacts(SRB_G_FACTS, A([SRB_1065]), NOW)
+  assert.ok(checkLimitationAnswer("Vjerovatno je da će sud odbiti tužbeni zahtjev zbog zastarjelosti potraživanja.", f).some((e) => /no limitation period is available/.test(e)))
   assert.deepEqual(checkLimitationAnswer("Glavni rizik je da sud prihvati prigovor zastarjelosti ako se utvrdi drugi rok.", f), [])
 })
 
 test("check: a correct answer passes, including its restatement of the elapsed time", () => {
-  const f = buildLimitationFacts(SRB_G_FACTS, [SRB_371], NOW)
+  const f = buildLimitationFacts(SRB_G_FACTS, A([SRB_371]), NOW)
   const answer =
     "Od dospelosti 15.3.2017. do podnošenja tužbe 20.9.2026. proteklo je 9 godina, 6 meseci i 5 dana. " +
     "Opšti rok zastarelosti je deset godina (Član 371, Zakon o obligacionim odnosima), pa potraživanje nije zastarelo."
@@ -136,7 +137,7 @@ test("check: a correct answer passes, including its restatement of the elapsed t
 })
 
 test("guard: one retry with the specific errors, then the second answer is returned", async () => {
-  const f = buildLimitationFacts(SRB_G_FACTS, [SRB_371], NOW)
+  const f = buildLimitationFacts(SRB_G_FACTS, A([SRB_371]), NOW)
   const prompts: string[] = []
   const replies = ["Tužba je podneta više od deset godina nakon dospeća.", "Proteklo je 9 godina, 6 meseci i 5 dana; rok je deset godina (Član 371), potraživanje nije zastarelo."]
   const out = await generatePredictionWithGuard({
@@ -154,4 +155,59 @@ test("guard: one retry with the specific errors, then the second answer is retur
   assert.deepEqual(out.attempts[1]!.errors, [])
   assert.equal(out.content, replies[1])
   assert.equal(out.tokensUsed, 20)
+})
+
+/* ---- anchor (guard v2) ---- */
+
+const SRB_374 = chunk("ЗАКОН о облигационим односима", "374", "Међусобна потраживања из уговора о промету робе и услуга\nЧлан 374.\n(1) Међусобна потраживања правних лица из уговора о промету робе и услуга као и потраживања накнаде за издатке учињене у вези с тим уговорима, застаревају за три године.")
+const SRB_390 = chunk("ЗАКОН о облигационим односима", "390", "Одбацивање тужбе због ненадлежности\nЧлан 390.\n(1) Ако је тужба против дужника одбачена због ненадлежности суда, сматра се да је застаревање прекинуто ако поверилац поново поднесе тужбу у року од три месеца.")
+
+test("anchor: periods carry the article heading; only the anchor's articles count", () => {
+  const f = buildLimitationFacts(SRB_G_FACTS, { law: "ЗАКОН о облигационим односима", chunks: [SRB_371, SRB_374] }, NOW)
+  assert.deepEqual(f.periods.map((p) => `${p.article}:${p.value}${p.unit}`), ["371:10year", "374:3year"])
+  assert.match(f.periods[1]!.heading, /Међусобна потраживања из уговора о промету робе и услуга/)
+  const block = formatLimitationFactsBlock(f)
+  assert.match(block, /limitation-period section of ЗАКОН о облигационим односима/)
+  assert.match(block, /čl\. 374 \(Међусобна потраживања/)
+})
+
+test("anchor: Brčko (no act) is a named gap, and a barred conclusion there is an error", () => {
+  const f = buildLimitationFacts(SRB_G_FACTS, null, NOW)
+  assert.equal(f.periods.length, 0)
+  assert.ok(f.gaps.some((g) => /No obligations act for this jurisdiction/.test(g)))
+  assert.match(formatLimitationFactsBlock(f), /none available/)
+  assert.ok(checkLimitationAnswer("Vjerovatno je da će sud odbiti tužbeni zahtjev zbog zastarjelosti potraživanja.", f).length > 0)
+})
+
+test("check v2: RS-G 'potraživanje je zastarelo' with no anchor article cited is caught", () => {
+  const facts = "Key Facts: Rok za vraćanje bio je 1.6.2022. Tužba je podneta 15.10.2026."
+  const f = buildLimitationFacts(facts, A([SRB_371, SRB_390]), NOW)
+  const errors = checkLimitationAnswer("Tužba je podneta više od četiri godine nakon što je dug dospeo na naplatu, a prema relevantnim zakonskim odredbama, potraživanje je zastarelo.", f)
+  assert.ok(errors.some((e) => /did not cite the governing article/.test(e)), errors.join(" | "))
+})
+
+test("check v2: barred on a cited article whose period has not run is caught", () => {
+  const facts = "Key Facts: Rok za vraćanje bio je 1.6.2022. Tužba je podneta 15.10.2026."
+  const f = buildLimitationFacts(facts, A([SRB_371, SRB_374]), NOW)
+  const errors = checkLimitationAnswer("Opšti rok je deset godina (Član 371), pa je potraživanje zastarelo.", f)
+  assert.ok(errors.some((e) => /for the article\(s\) you cite/.test(e)), errors.join(" | "))
+  assert.deepEqual(checkLimitationAnswer("Rok je tri godine (Član 374), pa je potraživanje zastarelo.", f), [])
+})
+
+test("check v2: FBiH-C 'nakon isteka roka od tri godine' at 2y 11m is caught", () => {
+  const facts = "Key Facts: Faktura je dospjela na naplatu 1.12.2023. Tuženi nije platio. Tužba je podnesena 20.11.2026."
+  const f = buildLimitationFacts(facts, A([SRB_374]), NOW)
+  const errors = checkLimitationAnswer("U ovom slučaju, tužba je podnesena nakon isteka roka od tri godine od dana dospijeća fakture.", f)
+  assert.ok(errors.some((e) => /run out/.test(e)), errors.join(" | "))
+})
+
+test("check v2: a section heading on its own line is not merged into a barred sentence", () => {
+  const f = buildLimitationFacts(SRB_G_FACTS, A([SRB_371]), NOW)
+  const answer = "3) KLJUČNI FAKTORI\n- Tuženi ističe prigovor zastarelosti potraživanja\n4) RELEVANTNI PRESEDANI\nNema dostupnih presedana koji direktno adresiraju pitanje zastarelosti u ovoj situaciji."
+  assert.deepEqual(checkLimitationAnswer(answer, f), [])
+})
+
+test("anchor: a stored line break inside the sentence does not lose the period", () => {
+  const fbih374 = chunk("ZAKON O OBLIGACIONIM ODNOSIMA", "374", "Međusobna potraživanja iz ugovora o prometu robe i usluga\nČlan 374\n(1) Međusobna potraživanja pravnih lica iz ugovora o prometu robe i usluga zastarijevaju za tri\ngodine.")
+  assert.deepEqual(limitationPeriods([fbih374]).map((p) => `${p.value}${p.unit}`), ["3year"])
 })

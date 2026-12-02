@@ -23,6 +23,7 @@ import {
   summarizeLimitationFacts,
   type LimitationFacts,
 } from "@/lib/predictionLimitation"
+import { fetchLimitationAnchor } from "@/lib/limitationAnchor"
 import { NextRequest } from "next/server"
 
 import { callAI, OpenAIConfigError, OpenAICallError } from "@/lib/openai"
@@ -448,8 +449,31 @@ export async function POST(req: NextRequest) {
           }
 
           if (featureType === "case_prediction") {
-            limitationFacts = buildLimitationFacts(userPrompt, ragResult.chunks, new Date())
+            // Periods come from the obligations act's limitation section, not from retrieval.
+            const anchor = await fetchLimitationAnchor(ragJurisdiction)
+            limitationFacts = buildLimitationFacts(userPrompt, anchor, new Date())
             finalSystemPrompt += `\n\n${formatLimitationFactsBlock(limitationFacts)}`
+            // The anchor articles the facts list are sources the answer may cite.
+            const periodArticles = new Set(limitationFacts.periods.map((p) => p.article))
+            const have = new Set(ragMetadata.sources.map((s) => `${s.law_name_local}\u0000${s.article_num}`))
+            for (const c of anchor?.chunks ?? []) {
+              if (!periodArticles.has(c.article_num) || have.has(`${c.law_name_local}\u0000${c.article_num}`)) continue
+              have.add(`${c.law_name_local}\u0000${c.article_num}`)
+              const sliced = legislationChunkPreview(c)
+              ragMetadata.sources.push({
+                law_name_local: c.law_name_local,
+                jurisdiction: c.jurisdiction,
+                article_num: c.article_num,
+                paragraph_num: c.paragraph_num,
+                excerpt: false,
+                is_excerpt: c.is_excerpt,
+                text_preview: sliced.preview,
+                previewIsLocal: sliced.fromLocal,
+                unofficialConsolidation: isUnofficialConsolidation(c.jurisdiction, c.law_name_local),
+                similarity: 0,
+                retrievalChannel: "anchor",
+              })
+            }
           }
 
           if (process.env.NODE_ENV !== "production") {
