@@ -1455,7 +1455,8 @@ export const bsMessages: Messages = {
         },
         limitationClaim: {
           label: "Vrsta potraživanja (za zastarjelost)",
-          help: "Neobavezno. Određuje koji rok zastarjelosti se primjenjuje; ostavite ako zastarjelost nije sporna.",
+          help: "Izabrana vrsta određuje koji član o zastarjelosti analiza primjenjuje.",
+          required: "Obavezno: činjenice spominju zastarjelost.",
           none: "Nije relevantno / ne znam",
           general: "Opće potraživanje (zajam, drugi ugovorni dug)",
           periodic: "Povremena potraživanja",
@@ -1571,6 +1572,7 @@ export const bsMessages: Messages = {
         low: "Nizak",
       },
       errors: {
+        limitationClaimRequired: "Izaberite vrstu potraživanja: činjenice spominju zastarjelost.",
         missingRequired:
           "Odaberite vrstu predmeta i jurisdikciju, i unesite ključne činjenice predmeta.",
         mustBeLoggedInToSave: "Morate biti prijavljeni da biste sačuvali predviđanja.",

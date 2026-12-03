@@ -894,6 +894,17 @@ const FALLBACK_BODY: Record<Lang, { low: string; removed: string; govLow: string
   },
 }
 
+/** Connectives that point back at a previous sentence; they read as broken once that sentence is removed. */
+const LEADING_CONNECTOR =
+  /^(?:Takođe|Također|Isto tako|Osim toga|Pored toga|Nadalje|Međutim|Stoga|Zato|Dakle|Такође|Осим тога|Међутим|Стога|Зато|Prav tako|Poleg tega|Vendar|Tudi|Also|Additionally|Moreover|Furthermore|However|Therefore|Thus)(?!\p{L}),?\s+/u
+
+function dropLeadingConnector(s: string): string {
+  const m = LEADING_CONNECTOR.exec(s)
+  if (!m) return s
+  const rest = s.slice(m[0].length)
+  return rest.charAt(0).toLocaleUpperCase() + rest.slice(1)
+}
+
 /** Split an answer line into sentences only before a capital letter: "(čl. 371" and "1.6.2022. godine" stay whole. */
 const splitBodySentences = (body: string) => body.split(/(?<=[.!?])\s+(?=[\p{Lu}„"])/u)
 
@@ -938,22 +949,43 @@ export function applyLimitationFallbackDetailed(
   const norm = (s: string) => s.replace(/[*#_]/g, "").trim().toUpperCase()
   const i1 = title1 ? lines.findIndex((l) => norm(l).includes(title1.toUpperCase())) : -1
   const i2 = title2 ? lines.findIndex((l, i) => i > i1 && norm(l).includes(title2.toUpperCase())) : -1
-  const i3 = title3 && i2 >= 0 ? lines.findIndex((l, i) => i > i2 && norm(l).includes(title3.toUpperCase())) : -1
+  const titles = [3, 4, 5, 6].map(title).filter((x): x is string => !!x).map((x) => x.toUpperCase())
+  const isTitle = (l: string) => titles.some((t) => norm(l).includes(t))
+  // The confidence section ends at the next section title, whichever the answer has (3 may be missing).
+  const i3 = title3 && i2 >= 0 ? lines.findIndex((l, i) => i > i2 && isTitle(l)) : -1
 
   const removed: string[] = []
-  const clean = (ls: string[]) =>
-    ls.flatMap((line) => {
+  const clean = (ls: string[]) => {
+    // A kept sentence that the removal made first, in its line or in its section, loses a leading
+    // connector ("Takođe, može…" -> "Može…"). A sentence that was first in the model's text keeps it.
+    let removedInSection = false
+    let keptInSection = false
+    return ls.flatMap((line) => {
+      if (isTitle(line)) {
+        removedInSection = false
+        keptInSection = false
+        return [line]
+      }
       const prefix = /^\s*(?:[-•*]|\d+\))\s*/.exec(line)?.[0] ?? ""
       const text = line.slice(prefix.length)
       if (!text.trim()) return [line]
-      const kept = splitBodySentences(text).filter((s) => {
-        if (!isLimitationReasoning(s, f)) return true
-        removed.push(s.trim())
-        return false
-      })
+      const kept: string[] = []
+      let removedInLine = false
+      for (const s of splitBodySentences(text)) {
+        if (isLimitationReasoning(s, f)) {
+          removed.push(s.trim())
+          removedInLine = true
+          removedInSection = true
+          continue
+        }
+        const madeFirst = !kept.length && (removedInLine || (removedInSection && !keptInSection))
+        kept.push(madeFirst ? dropLeadingConnector(s) : s)
+        keptInSection = true
+      }
       if (!kept.length) return []
       return [prefix + kept.join(" ")]
     })
+  }
   // The confidence section's own words would contradict the low footer.
   const rest = (from: number) => {
     if (from < 0) return clean(lines)
@@ -975,8 +1007,6 @@ export function applyLimitationFallbackDetailed(
     tail = rest(i2)
   }
   // A section the removal emptied keeps its title with a dash, not a bare heading.
-  const titles = [3, 4, 5, 6].map(title).filter((x): x is string => !!x).map((x) => x.toUpperCase())
-  const isTitle = (l: string) => titles.some((t) => norm(l).includes(t))
   const marked: string[] = []
   tail.forEach((l, i) => {
     marked.push(l)

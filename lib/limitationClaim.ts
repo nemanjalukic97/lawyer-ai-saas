@@ -41,3 +41,41 @@ export function governingSpec(jurisdiction: string, claim: LimitationClaimKind |
   const article = GOVERNING_ARTICLE[jurisdiction]?.[claim]
   return article ? { claim, article, headingStem: STEMS[claim] } : null
 }
+
+/**
+ * Does the text the user typed (key facts and additional context) involve limitation? Then the
+ * claim kind is required on the form. A regex, no model call. Whole words, case ignored.
+ *
+ * Matched: the nouns and verbs of limitation in sr/bs/me (ekavian and ijekavian, Latin and
+ * Cyrillic), hr and sl, and the English terms. Not matched on purpose: the participles
+ * "zastarelo / zastarjela / zastareo", which also mean "obsolete" ("zastarela oprema"), and bare
+ * "limitation" ("limitation of liability"). Missed by design: limitation described without the
+ * root ("rok je istekao", "prekasno tužio"), English "prescription", typos. There the field stays
+ * optional and the guard is the net.
+ */
+const LIMITATION_WORDS: RegExp[] = [
+  /zastarelost\p{L}*/u, // zastarelost, zastarelosti
+  /zastarjelost\p{L}*/u,
+  /zastar(?:a|e|i|u|om)/u, // zastara (hr noun, sl noun and verb), zastare, zastari, zastaru, zastarom
+  /zastaranj\p{L}*/u, // sl zastaranje, zastaranja
+  /zastaraln\p{L}*/u, // sl zastaralni rok
+  /zastar(?:ij)?evanj\p{L}*/u, // zastarevanje, zastarijevanje
+  /zastar(?:ij)?eva\p{L}*/u, // zastareva, zastarijeva
+  /zastaruje\p{L}*/u,
+  /застар(?:ј)?елост\p{L}*/u,
+  /застар(?:а|е|и|у|ом)/u,
+  /застар(?:иј)?евањ\p{L}*/u,
+  /застар(?:иј)?ева\p{L}*/u,
+  /statute\s+of\s+limitations?/u,
+  /limitation\s+periods?/u,
+  /periods?\s+of\s+limitation/u,
+  /time[-\s]barred/u,
+]
+const LIMITATION_WORD = new RegExp(`(?<!\\p{L})(?:${LIMITATION_WORDS.map((r) => r.source).join("|")})(?!\\p{L})`, "giu")
+
+/** The limitation words found, in order. */
+export function limitationMentions(text: string): string[] {
+  return [...(text ?? "").matchAll(LIMITATION_WORD)].map((m) => m[0])
+}
+
+export const mentionsLimitation = (text: string): boolean => limitationMentions(text).length > 0

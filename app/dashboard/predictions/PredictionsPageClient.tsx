@@ -32,7 +32,7 @@ import {
   splitPredictionMeta,
 } from "@/lib/predictionPrompts"
 import type { RagMetadata } from "@/types/rag"
-import { LIMITATION_CLAIM_KINDS, type LimitationClaimKind } from "@/lib/limitationClaim"
+import { LIMITATION_CLAIM_KINDS, mentionsLimitation, type LimitationClaimKind } from "@/lib/limitationClaim"
 
 type CaseType =
   | "civil"
@@ -173,6 +173,7 @@ export default function PredictionsPageClient({ selectedId, prefillMatterId }: C
   const [jurisdiction, setJurisdiction] = useState<Jurisdiction>("serbia")
   /** "none" sends nothing; otherwise the route maps it to the governing limitation article. */
   const [limitationClaim, setLimitationClaim] = useState<LimitationClaimKind | "none">("none")
+  const [limitationClaimMissing, setLimitationClaimMissing] = useState(false)
   const [matterId, setMatterId] = useState<string>(prefillMatterId ?? "")
   const [matterOptions, setMatterOptions] = useState<
     Array<{ id: string; title: string; matter_number: string }>
@@ -182,6 +183,15 @@ export default function PredictionsPageClient({ selectedId, prefillMatterId }: C
     useState<EvidenceQuality>("medium")
   const [amountInDispute, setAmountInDispute] = useState("")
   const [additionalContext, setAdditionalContext] = useState("")
+  /**
+   * The claim kind decides which limitation article the analysis applies. Without it, the model's
+   * article choice cannot be checked (measured 2026-12-02), so it is required when what the user
+   * typed mentions limitation; otherwise it stays optional and the guard is the net.
+   */
+  const limitationRequired = useMemo(
+    () => mentionsLimitation(`${keyFacts}\n${additionalContext}`),
+    [keyFacts, additionalContext],
+  )
 
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -238,6 +248,12 @@ export default function PredictionsPageClient({ selectedId, prefillMatterId }: C
       setError(
         t("predictions.errors.missingRequired")
       )
+      return
+    }
+
+    if (limitationRequired && limitationClaim === "none") {
+      setLimitationClaimMissing(true)
+      setError(t("predictions.errors.limitationClaimRequired"))
       return
     }
 
@@ -577,14 +593,23 @@ export default function PredictionsPageClient({ selectedId, prefillMatterId }: C
                 </div>
 
                 <div className="space-y-2">
-                  <Label className="mb-1.5 text-xs font-medium text-muted-foreground/70">
+                  <Label htmlFor="limitationClaim" className="mb-1.5 text-xs font-medium text-muted-foreground/70">
                     {t("predictions.form.limitationClaim.label")}
+                    {limitationRequired ? " *" : ""}
                   </Label>
                   <Select
                     value={limitationClaim}
-                    onValueChange={(value) => setLimitationClaim(value as LimitationClaimKind | "none")}
+                    onValueChange={(value) => {
+                      setLimitationClaim(value as LimitationClaimKind | "none")
+                      setLimitationClaimMissing(false)
+                    }}
                   >
-                    <SelectTrigger className="w-full">
+                    <SelectTrigger
+                      id="limitationClaim"
+                      className={limitationClaimMissing && limitationRequired ? "w-full border-destructive" : "w-full"}
+                      aria-required={limitationRequired}
+                      aria-invalid={limitationClaimMissing && limitationRequired}
+                    >
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -598,6 +623,11 @@ export default function PredictionsPageClient({ selectedId, prefillMatterId }: C
                   <p className="text-xs text-muted-foreground/70">
                     {t("predictions.form.limitationClaim.help")}
                   </p>
+                  {limitationRequired ? (
+                    <p className={limitationClaimMissing && limitationRequired ? "text-xs text-destructive" : "text-xs text-muted-foreground/70"}>
+                      {t("predictions.form.limitationClaim.required")}
+                    </p>
+                  ) : null}
                 </div>
 
                 <div className="space-y-2">

@@ -1986,7 +1986,8 @@ export const hrMessages: Messages = {
         },
         limitationClaim: {
           label: "Vrsta tražbine (za zastaru)",
-          help: "Neobavezno. Određuje koji se rok zastare primjenjuje; ostavite ako zastara nije sporna.",
+          help: "Odabrana vrsta određuje koji članak o zastari analiza primjenjuje.",
+          required: "Obavezno: činjenice spominju zastaru.",
           none: "Nije relevantno / ne znam",
           general: "Opća tražbina (zajam, drugi ugovorni dug)",
           periodic: "Povremene tražbine",
@@ -2102,6 +2103,7 @@ export const hrMessages: Messages = {
         low: "Nizak",
       },
       errors: {
+        limitationClaimRequired: "Odaberite vrstu tražbine: činjenice spominju zastaru.",
         missingRequired:
           "Odaberite vrstu predmeta i jurisdikciju te unesite ključne činjenice predmeta.",
         mustBeLoggedInToSave: "Morate biti prijavljeni kako biste spremili predviđanja.",

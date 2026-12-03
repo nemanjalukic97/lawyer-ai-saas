@@ -457,7 +457,11 @@ test("RS-C v4 run 2: the hedge covers only its own clause, so the recommendation
     "KLJUČNI RIZICI\n- Rizik da sud prihvati prigovor zastarjelosti i odbije tužbeni zahtjev.\n---META---\nCONFIDENCE_LEVEL: medium"
   const out = applyLimitationFallback(answer, f, SYS_SR, "Serbian")
   assert.doesNotMatch(out, /odbiti tužbu zbog zastarjelosti/)
-  assert.match(out, /Takođe, tužilac bi trebao preispitati sve moguće dokaze/)
+  // The sentence before it went, so its "Takođe," is dropped.
+  assert.match(out, /STRATEŠKE PREPORUKE\nTužilac bi trebao preispitati sve moguće dokaze/)
+  // No section 3 in this answer: the confidence section still ends at the next title and reads low.
+  assert.match(out, /NIVO POUZDANOSTI\nNizak — merodavni rok zastarelosti nije potvrđen iz izvora\./)
+  assert.doesNotMatch(out, /\nSrednji\n/)
   assert.match(out, /- Rizik da sud prihvati prigovor zastarjelosti i odbije tužbeni zahtjev\./)
   assert.match(out, /CONFIDENCE_LEVEL: low/)
   // A hedge in the barred clause itself still counts.
@@ -562,7 +566,9 @@ test("fallback body (RS-G v6): every sentence resting on a limitation article or
   assert.match(visible, /- Rok za vraćanje bio je 1\.6\.2022\./)
   assert.match(visible, /- Tuženi ističe prigovor zastarjelosti potraživanja\./)
   assert.match(visible, /Nema specifičnih presedana iz dostupnih izvora/)
-  assert.match(visible, /Takođe, može pokušati dokazati da je došlo do prekida zastarevanja, na primer, ako je tuženi priznao dug ili izvršio delimičnu uplatu nakon 1\.6\.2022\./)
+  // The sentence before it was removed, so its "Takođe," would open the section: dropped.
+  assert.match(visible, /5\) STRATEŠKE PREPORUKE\nMože pokušati dokazati da je došlo do prekida zastarevanja, na primer, ako je tuženi priznao dug ili izvršio delimičnu uplatu nakon 1\.6\.2022\./)
+  assert.doesNotMatch(visible, /Takođe/)
   assert.match(visible, /6\) KLJUČNI RIZICI\n—\s*$/)
   assert.match(content, /CONFIDENCE_LEVEL: low/)
 })
@@ -620,4 +626,22 @@ test("display: the fallback shows the act name through the normaliser (FBiH gaze
   assert.match(s, new RegExp(`Rokovi zastarjelosti iz zakona ${normaliseLawName(fbihLaw).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}:`))
   assert.doesNotMatch(s, /Sl\. list/)
   assert.match(formatLimitationFactsBlock(f), /section of ZAKON O OBLIGACIONIM ODNOSIMA\. These/)
+})
+
+test("fallback body: a connector the removal left first is dropped; one the model wrote first is kept", () => {
+  const f = buildLimitationFacts("Key Facts: Faktura je dospjela na naplatu 1.4.2023. Tužba je podnesena 1.7.2026.", null, NOW)
+  // BRC-C v7 shape: the recommendation's first sentence states a period and goes; "Također," would open the section.
+  const brc =
+    "VJEROVATNOĆA ISHODA\nPotraživanje je zastarjelo.\nNIVO POUZDANOSTI\nSrednji\nSTRATEŠKE PREPORUKE\n" +
+    "Tužilac bi trebao istaći da rok zastarjelosti od pet godina nije protekao. Također, tužilac bi trebao prikupiti dodatne dokaze ili pravne argumente koji bi mogli osporiti prigovor zastarjelosti.\n" +
+    "KLJUČNI RIZICI\nTakođe, postoji rizik od dodatnih troškova u slučaju neuspjeha u sporu.\n---META---\nCONFIDENCE_LEVEL: medium"
+  const out = applyLimitationFallback(brc, f, SYS_SR, "Bosnian")
+  assert.match(out, /STRATEŠKE PREPORUKE\nTužilac bi trebao prikupiti dodatne dokaze ili pravne argumente/)
+  assert.doesNotMatch(out, /Također/)
+  // Nothing was removed before it in that section: the model's own opening stays as written.
+  assert.match(out, /KLJUČNI RIZICI\nTakođe, postoji rizik od dodatnih troškova/)
+  // A removed bullet makes the next bullet the first of its section: its connector goes too.
+  const bullets =
+    "VJEROVATNOĆA ISHODA\nX.\nNIVO POUZDANOSTI\nY\nKLJUČNI FAKTORI\n- Opšti rok zastarjelosti je pet godina.\n- Međutim, tuženi nije priznao dug.\n---META---\nCONFIDENCE_LEVEL: medium"
+  assert.match(applyLimitationFallback(bullets, f, SYS_SR, "Bosnian"), /KLJUČNI FAKTORI\n- Tuženi nije priznao dug\./)
 })
