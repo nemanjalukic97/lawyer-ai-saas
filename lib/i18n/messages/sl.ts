@@ -1465,6 +1465,9 @@ export const slMessages: Messages = {
           damages: "Odškodnina",
           derived: "Izpolnjeno na podlagi vaših dejstev: »{basis}«. Spremenite, če ni pravilno.",
           derivedNoBasis: "Izpolnjeno na podlagi vaših dejstev. Spremenite, če ni pravilno.",
+          other: "Nič od naštetega",
+          withheldOutside: "Vaša dejstva opisujejo terjatev s posebnim zastaralnim rokom, ki ga ta seznam ne zajema. Izberite »Nič od naštetega« ali sami izberite vrsto.",
+          withheldPartyStatus: "Vaša dejstva ne navajajo, ali sta obe stranki gospodarska subjekta. Dodajte to v dejstva ali sami izberite vrsto.",
         },
         keyFacts: {
           label: "Ključna dejstva zadeve",

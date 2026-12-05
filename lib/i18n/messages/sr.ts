@@ -1466,6 +1466,9 @@ export const srMessages: Messages = {
           damages: "Naknada štete",
           derived: "Popunjeno na osnovu vaših činjenica: „{basis}”. Promenite ako nije tačno.",
           derivedNoBasis: "Popunjeno na osnovu vaših činjenica. Promenite ako nije tačno.",
+          other: "Nijedno od ovoga",
+          withheldOutside: "Vaše činjenice opisuju potraživanje sa posebnim rokom zastarelosti koji ova lista ne obuhvata. Izaberite „Nijedno od ovoga” ili sami izaberite vrstu.",
+          withheldPartyStatus: "Vaše činjenice ne navode da li su obe stranke privredni subjekti. Dodajte to u činjenice ili sami izaberite vrstu.",
         },
         keyFacts: {
           label: "Ključne činjenice",

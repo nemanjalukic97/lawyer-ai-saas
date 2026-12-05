@@ -1021,6 +1021,9 @@ export const enMessages: Messages = {
           damages: "Compensation of damage",
           derived: "Filled in from your facts: “{basis}”. Change it if it is wrong.",
           derivedNoBasis: "Filled in from your facts. Change it if it is wrong.",
+          other: "None of these fits",
+          withheldOutside: "Your facts describe a claim with its own limitation period that this list does not cover. Choose “None of these fits”, or pick a kind yourself.",
+          withheldPartyStatus: "Your facts do not say whether both parties are businesses. Add it to the facts, or choose the kind yourself.",
         },
         keyFacts: {
           label: "Key facts of the case",

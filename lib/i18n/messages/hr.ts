@@ -1997,6 +1997,9 @@ export const hrMessages: Messages = {
           damages: "Naknada štete",
           derived: "Popunjeno prema vašim činjenicama: „{basis}”. Promijenite ako nije točno.",
           derivedNoBasis: "Popunjeno prema vašim činjenicama. Promijenite ako nije točno.",
+          other: "Ništa od navedenog",
+          withheldOutside: "Vaše činjenice opisuju tražbinu s posebnim rokom zastare koji ovaj popis ne obuhvaća. Odaberite „Ništa od navedenog” ili sami odaberite vrstu.",
+          withheldPartyStatus: "Vaše činjenice ne navode jesu li obje stranke poslovni subjekti. Dodajte to u činjenice ili sami odaberite vrstu.",
         },
         keyFacts: {
           label: "Ključne činjenice",

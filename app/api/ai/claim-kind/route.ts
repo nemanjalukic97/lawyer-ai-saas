@@ -57,7 +57,7 @@ export async function POST(req: NextRequest) {
       const { content, tokensUsed, costUsd } = await callAI({
         systemPrompt: CLAIM_KIND_SYSTEM_PROMPT,
         userPrompt: buildClaimKindUserPrompt(facts, context),
-        maxTokens: 120,
+        maxTokens: 250,
         jsonMode: true,
         temperature: 0,
       })
@@ -81,7 +81,7 @@ export async function POST(req: NextRequest) {
         entity_id: null,
         model_used: MODEL,
         // usage_date is GENERATED ALWAYS ((created_at)::date): do not pass it.
-        metadata: { outcome: result.kind ?? "withheld", withheld: result.withheld, ms },
+        metadata: { outcome: result.kind ?? "withheld", withheld: result.withheld, ms, ...(result.report ?? {}) },
       }
       // Same cast as /api/ai: the generated Insert type can resolve to never for this table.
       const { error } = await supabase.from("usage_stats").insert(row as never)

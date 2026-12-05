@@ -173,7 +173,7 @@ export default function PredictionsPageClient({ selectedId, prefillMatterId }: C
   const [caseType, setCaseType] = useState<CaseType>("civil")
   const [jurisdiction, setJurisdiction] = useState<Jurisdiction>("serbia")
   /** "none" sends nothing; otherwise the route maps it to the governing limitation article. */
-  const [limitationClaim, setLimitationClaim] = useState<LimitationClaimKind | "none">("none")
+  const [limitationClaim, setLimitationClaim] = useState<LimitationClaimKind | "none" | "other">("none")
   const [limitationClaimMissing, setLimitationClaimMissing] = useState(false)
   /**
    * Who set the kind: "derived" = filled in from the facts (app/api/ai/claim-kind) and not
@@ -181,6 +181,8 @@ export default function PredictionsPageClient({ selectedId, prefillMatterId }: C
    */
   const [claimSource, setClaimSource] = useState<"none" | "derived" | "user">("none")
   const [derivedBasis, setDerivedBasis] = useState<string | null>(null)
+  /** The derivation withheld the kind for a reason the user can act on: shown under the field. */
+  const [derivedWithheld, setDerivedWithheld] = useState<"outside_taxonomy" | "party_status_not_stated" | null>(null)
   /** The derivation in flight, so a submit can wait for it. Resolves to the derived kind or null. */
   const derivationRef = useRef<{ promise: Promise<LimitationClaimKind | null>; abort: AbortController } | null>(null)
   const claimSourceRef = useRef(claimSource)
@@ -210,7 +212,10 @@ export default function PredictionsPageClient({ selectedId, prefillMatterId }: C
   useEffect(() => {
     if (claimSourceRef.current === "user") return
     const facts = keyFacts.trim()
-    if (facts.length < CLAIM_KIND_MIN_FACTS) return
+    if (facts.length < CLAIM_KIND_MIN_FACTS) {
+      setDerivedWithheld(null)
+      return
+    }
     const abort = new AbortController()
     let resolveOuter: (k: LimitationClaimKind | null) => void = () => {}
     const promise = new Promise<LimitationClaimKind | null>((r) => (resolveOuter = r))
@@ -222,9 +227,10 @@ export default function PredictionsPageClient({ selectedId, prefillMatterId }: C
           body: JSON.stringify({ facts: keyFacts, context: additionalContext }),
           signal: abort.signal,
         })
-        const data = res.ok ? ((await res.json()) as { kind?: unknown; basis?: unknown }) : null
+        const data = res.ok ? ((await res.json()) as { kind?: unknown; basis?: unknown; withheld?: unknown }) : null
         if (abort.signal.aborted || claimSourceRef.current === "user") return resolveOuter(null)
         const kind = isLimitationClaimKind(data?.kind) ? data.kind : null
+        setDerivedWithheld(data?.withheld === "outside_taxonomy" || data?.withheld === "party_status_not_stated" ? data.withheld : null)
         if (kind) {
           setLimitationClaim(kind)
           setClaimSource("derived")
@@ -348,7 +354,7 @@ export default function PredictionsPageClient({ selectedId, prefillMatterId }: C
         jurisdiction: jurisdiction,
         category: mappedCategory,
         outputLanguage: outputLanguageName,
-        ...(limitationClaim !== "none"
+        ...(isLimitationClaimKind(limitationClaim)
           ? { limitationClaim, limitationClaimSource: claimSource === "derived" ? "derived" : "user" }
           : {}),
       }
@@ -671,7 +677,7 @@ export default function PredictionsPageClient({ selectedId, prefillMatterId }: C
                   <Select
                     value={limitationClaim}
                     onValueChange={(value) => {
-                      setLimitationClaim(value as LimitationClaimKind | "none")
+                      setLimitationClaim(value as LimitationClaimKind | "none" | "other")
                       setClaimSource("user")
                       setDerivedBasis(null)
                       setLimitationClaimMissing(false)
@@ -686,7 +692,7 @@ export default function PredictionsPageClient({ selectedId, prefillMatterId }: C
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {(["none", ...LIMITATION_CLAIM_KINDS] as const).map((value) => (
+                      {(["none", ...LIMITATION_CLAIM_KINDS, "other"] as const).map((value) => (
                         <SelectItem key={value} value={value}>
                           {t(`predictions.form.limitationClaim.${value}`)}
                         </SelectItem>
@@ -698,6 +704,11 @@ export default function PredictionsPageClient({ selectedId, prefillMatterId }: C
                       {derivedBasis
                         ? t("predictions.form.limitationClaim.derived", { basis: derivedBasis })
                         : t("predictions.form.limitationClaim.derivedNoBasis")}
+                    </p>
+                  ) : null}
+                  {derivedWithheld && limitationClaim === "none" ? (
+                    <p className="text-xs text-amber-700 dark:text-amber-400">
+                      {t(derivedWithheld === "outside_taxonomy" ? "predictions.form.limitationClaim.withheldOutside" : "predictions.form.limitationClaim.withheldPartyStatus")}
                     </p>
                   ) : null}
                   <p className="text-xs text-muted-foreground/70">
