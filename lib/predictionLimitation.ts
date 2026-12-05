@@ -352,6 +352,11 @@ export function formatLimitationFactsBlock(f: LimitationFacts): string {
       `GOVERNING PERIOD — the kind of claim on the form is ${CLAIM_LABEL_EN[g.claim]}. The program determined the governing article from that: čl. ${g.article}${g.heading ? ` (${g.heading})` : ""}, ${g.periods.map((p) => unitWord(p)).join(", ")}. The other listed articles govern other kinds of claims; do not apply them to this claim.`,
     )
     for (const c of g.comparisons) lines.push(`- ${unitWord(c.period)} after ${fmtDate(c.from)} is ${fmtDate(c.ends)}; the filing date ${fmtDate(c.filing)} is ${c.relation === "before" ? "BEFORE" : c.relation === "on" ? "ON" : "AFTER"} that date. (čl. ${g.article})`)
+  } else if (f.periods.length) {
+    lines.push(
+      "",
+      "NO KIND OF CLAIM — the form gives no kind of claim the program could map to an article, so which listed article governs is not confirmed. Conclude that the claim is time-barred only if the filing date is AFTER the end of every listed period; otherwise say that the outcome depends on which article governs the claim, and which facts would decide it.",
+    )
   }
   if (f.comparisons.length) {
     lines.push("", "DATE ARITHMETIC (calendar dates only; which period governs the claim, and from which date it runs, is your legal judgement):")
@@ -485,6 +490,7 @@ export type LimitationIssueKind =
   | "barred_arith"
   | "barred_wrong_article"
   | "barred_conflict"
+  | "barred_unconfirmed"
 export type LimitationIssue = { kind: LimitationIssueKind; message: string }
 
 /** Messages only (the retry prompt and older callers). */
@@ -502,6 +508,7 @@ export function checkLimitationIssues(content: string, f: LimitationFacts): Limi
             : /for the article\(s\) you cite|for the governing article/.test(msg) ? "barred_arith"
               : /but the governing article for this claim is/.test(msg) ? "barred_wrong_article"
                 : /the articles you cite disagree/.test(msg) ? "barred_conflict"
+                  : /which article governs is not confirmed/.test(msg) ? "barred_unconfirmed"
                   : "barred_no_basis"
   const errors = { push: (msg: string) => issues.push({ kind: kindOf(msg), message: msg }) }
   const text = content.split("---META---")[0] ?? content
@@ -621,6 +628,17 @@ export function checkLimitationIssues(content: string, f: LimitationFacts): Limi
           errors.push(`You concluded that the claim is time-barred, but for the article(s) you cite (${list(cited)}) the date arithmetic shows the filing date is before the period ends.`)
         } else if (run.length && notRun.length) {
           errors.push(`You concluded that the claim is time-barred, but the articles you cite disagree: the period of ${list(run)} has run out, the period of ${list(notRun)} has not. State which one governs this claim and why, or do not conclude that the claim is time-barred.`)
+        } else {
+          // No kind of claim confirms the article, so the model's choice of it cannot be checked
+          // (measured 2026-12-05: čl. 383 for goods with no party status, čl. 374 for a household).
+          // Barred only if it is barred under every article the anchor states a period for.
+          const anchorNotRun = [...anchorArticles].filter((a) => compsOf(a).length > 0 && compsOf(a).every((c) => c.relation !== "after"))
+          if (anchorNotRun.length) {
+            const ps = (a: string) => f.periods.filter((p) => p.article === a).map((p) => unitWord(p)).join(" / ")
+            errors.push(
+              `You concluded that the claim is time-barred on ${list(cited)}, but which article governs is not confirmed (the form gives no kind of claim the program could map to an article): under ${anchorNotRun.map((a) => `čl. ${a} (${ps(a)})`).join(", ")} the filing date is before the period ends. Do not conclude that the claim is time-barred; say that the outcome depends on which article governs the claim, and which facts would decide it.`,
+            )
+          }
         }
       }
     }
@@ -1030,7 +1048,7 @@ export function applyLimitationFallbackDetailed(
 export type PredictionCall = (systemPrompt: string, userPrompt: string) => Promise<{ content: string; tokensUsed: number; costUsd: number }>
 export type PredictionAttempt = { attempt: number; errors: string[]; kinds: LimitationIssueKind[]; ms: number }
 
-const FALLBACK_KINDS: LimitationIssueKind[] = ["expired", "barred_no_basis", "barred_uncited", "barred_arith", "barred_wrong_article", "barred_conflict"]
+const FALLBACK_KINDS: LimitationIssueKind[] = ["expired", "barred_no_basis", "barred_uncited", "barred_arith", "barred_wrong_article", "barred_conflict", "barred_unconfirmed"]
 
 function retryPrompt(original: string, previous: string, errors: string[]): string {
   return (

@@ -197,7 +197,10 @@ test("check v2: barred on a cited article whose period has not run is caught", (
   const f = buildLimitationFacts(facts, A([SRB_371, SRB_374]), NOW)
   const errors = checkLimitationAnswer("Opšti rok je deset godina (Član 371), pa je potraživanje zastarelo.", f)
   assert.ok(errors.some((e) => /for the article\(s\) you cite/.test(e)), errors.join(" | "))
-  assert.deepEqual(checkLimitationAnswer("Rok je tri godine (Član 374), pa je potraživanje zastarelo.", f), [])
+  // With no kind, 374's run period is not enough while 371's has not run (rule since 2026-12-05).
+  assert.deepEqual(kindsOf(checkLimitationIssues("Rok je tri godine (Član 374), pa je potraživanje zastarelo.", f)), ["barred_unconfirmed"])
+  const commercial = buildLimitationFacts(facts, A([SRB_371, SRB_374]), NOW, governingSpec("serbia", "commercial"))
+  assert.deepEqual(checkLimitationAnswer("Rok je tri godine (Član 374), pa je potraživanje zastarelo.", commercial), [])
 })
 
 test("check v2: FBiH-C 'nakon isteka roka od tri godine' at 2y 11m is caught", () => {
@@ -412,9 +415,9 @@ test("RS-G v4 runs 1 and 2: čl. 374 for a loan is the wrong article once the cl
     const general = buildLimitationFacts(RS_G_FACTS, A([RS_371, RS_373, RS_374]), NOW, governingSpec("bih_rs", "general"))
     const kinds = barredKinds(checkLimitationIssues(answer, general))
     assert.deepEqual(kinds, ["barred_wrong_article"], answer.slice(0, 60))
-    // Without the claim kind the arithmetic on 374 is consistent: this is the case the field exists for.
+    // Without the claim kind the arithmetic on 374 is consistent, but 371 has not run: unconfirmed.
     const none = buildLimitationFacts(RS_G_FACTS, A([RS_371, RS_373, RS_374]), NOW)
-    assert.deepEqual(barredKinds(checkLimitationIssues(answer, none)), [])
+    assert.deepEqual(barredKinds(checkLimitationIssues(answer, none)), ["barred_unconfirmed"])
   }
 })
 
@@ -512,9 +515,56 @@ test("BRC-C v5 no claim kind: 'prihvatiti prigovor zastarjelosti' without any ac
   assert.deepEqual(kindsOf(checkLimitationIssues(BRC_C_V5_NOCLAIM, f)), ["barred_no_basis"])
 })
 
-test("RS-C v5 no claim kind: 'usvojiti prigovor' on čl. 374, whose period has run out, passes", () => {
+test("RS-C v5: 'usvojiti prigovor' on čl. 374 is unconfirmed with no kind (371 has not run), and passes with 'commercial'", () => {
   const f = buildLimitationFacts(RS_C_FACTS, A([RS_371, RS_374]), NOW)
-  assert.deepEqual(checkLimitationIssues(RS_C_V5_NOCLAIM, f), [])
+  assert.deepEqual(kindsOf(checkLimitationIssues(RS_C_V5_NOCLAIM, f)), ["barred_unconfirmed"])
+  const commercial = buildLimitationFacts(RS_C_FACTS, A([RS_371, RS_374]), NOW, governingSpec("bih_rs", "commercial"))
+  assert.deepEqual(checkLimitationIssues(RS_C_V5_NOCLAIM, commercial), [])
+})
+
+/** E5 2026-12-05: goods delivered, no party status, no kind sent; the model chose čl. 383 itself. */
+const MNE_380 = chunk("ZAKON O OBLIGACIONIM ODNOSIMA", "380", "Opšti rok zastarjelosti\nČlan 380\nPotraživanja zastarijevaju za deset godina, ako zakonom nije određen neki drugi rok zastarjelosti.")
+const MNE_383 = chunk("ZAKON O OBLIGACIONIM ODNOSIMA", "383", "Međusobna potraživanja iz ugovora u privredi\nČlan 383\n(1) Međusobna potraživanja iz ugovora u privredi zastarijevaju za tri godine.")
+const E5_FACTS = "Key Facts: Tužilac je tuženom isporučio građevinski materijal. Faktura na 12.000 eura dospjela je na naplatu 1.4.2023. Tuženi nije platio. Tužba je podnesena 1.7.2026."
+const E5_RUN = "1) VJEROVATNOĆA ISHODA\nRok zastarjelosti za takva potraživanja je tri godine (čl. 383, Zakon o obligacionim odnosima). Kako je tužba podnesena nakon isteka ovog roka, vjerovatno je da će sud prihvatiti prigovor zastarjelosti (čl. 383)."
+
+test("no kind (E5): 'vjerovatno ... prihvatiti prigovor' and a flat 'zastarjelo' on čl. 383 are unconfirmed while 380 has not run", () => {
+  const f = buildLimitationFacts(E5_FACTS, A([MNE_380, MNE_383]), NOW)
+  assert.deepEqual(barredKinds(checkLimitationIssues(E5_RUN, f)), ["barred_unconfirmed"])
+  const issues = checkLimitationIssues("Potraživanje je zastarjelo prema čl. 383.", f)
+  assert.deepEqual(kindsOf(issues), ["barred_unconfirmed"])
+  assert.match(issues[0]!.message, /čl\. 380 \(10 years\)/)
+  // The same answer with a commercial kind on the form is unchanged.
+  const commercial = buildLimitationFacts(E5_FACTS, A([MNE_380, MNE_383]), NOW, governingSpec("montenegro", "commercial"))
+  assert.deepEqual(checkLimitationIssues(E5_RUN, commercial), [])
+  // A kind whose article the anchor does not confirm is treated as no kind.
+  const missed = buildLimitationFacts(E5_FACTS, A([MNE_383]), NOW, governingSpec("montenegro", "general"))
+  assert.ok(missed.governingMiss)
+  assert.deepEqual(barredKinds(checkLimitationIssues("Potraživanje je zastarjelo prema čl. 383.", missed)), [])
+})
+
+test("no kind: barred passes when every period the anchor states has run out; a hedge is not a conclusion", () => {
+  const f = buildLimitationFacts("Key Facts: Faktura je dospjela 1.4.2014. Tužba je podnesena 1.7.2026.", A([MNE_380, MNE_383]), NOW)
+  assert.deepEqual(checkLimitationIssues("Potraživanje je zastarjelo prema čl. 383 i čl. 380.", f), [])
+  const g = buildLimitationFacts(E5_FACTS, A([MNE_380, MNE_383]), NOW)
+  assert.deepEqual(checkLimitationIssues("Ishod zavisi od toga koji član se primjenjuje: ako su obje stranke privredni subjekti, može se primijeniti čl. 383.", g), [])
+})
+
+test("no kind: the prompt says barred needs every listed period, and a retry still barred falls back", async () => {
+  const f = buildLimitationFacts(E5_FACTS, A([MNE_380, MNE_383]), NOW)
+  assert.match(formatLimitationFactsBlock(f), /NO KIND OF CLAIM/)
+  const withKind = buildLimitationFacts(E5_FACTS, A([MNE_380, MNE_383]), NOW, governingSpec("montenegro", "commercial"))
+  assert.doesNotMatch(formatLimitationFactsBlock(withKind), /NO KIND OF CLAIM/)
+  const out = await generatePredictionWithGuard({
+    call: async () => ({ content: E5_RUN, tokensUsed: 1, costUsd: 0 }),
+    systemPrompt: SYS_SR,
+    userPrompt: "u",
+    facts: f,
+    outputLanguage: "Montenegrin",
+  })
+  assert.equal(out.fallback, true)
+  assert.deepEqual(out.fallbackKinds, ["barred_unconfirmed"])
+  assert.doesNotMatch(out.content.split("---META---")[0]!, /vjerovatno je da će sud prihvatiti prigovor/)
 })
 
 test("not conclusions: a negated or hedged acceptance, the defence being raised, a negated 'both periods'", () => {
