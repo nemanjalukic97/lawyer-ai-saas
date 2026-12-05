@@ -1462,6 +1462,8 @@ export const slMessages: Messages = {
           commercial: "Med gospodarskimi subjekti (prodaja blaga in storitev)",
           rent: "Zakupnina",
           damages: "Odškodnina",
+          derived: "Izpolnjeno na podlagi vaših dejstev: »{basis}«. Spremenite, če ni pravilno.",
+          derivedNoBasis: "Izpolnjeno na podlagi vaših dejstev. Spremenite, če ni pravilno.",
         },
         keyFacts: {
           label: "Ključna dejstva zadeve",
@@ -1496,6 +1498,8 @@ export const slMessages: Messages = {
         subtitle:
           "Kakovostna ocena izida, ključni dejavniki, precedensi, priporočila in tveganja na podlagi vnesenih informacij.",
         downloadPdf: "Prenesi PDF",
+        limitationAppliedDerived: "Zastaranje je analizirano kot: {kind}, {article}. člen. Izpolnjeno na podlagi vaših dejstev; če to ni pravilno, spremenite vrsto terjatve in zaženite znova.",
+        limitationAppliedUser: "Zastaranje je analizirano kot: {kind}, {article}. člen, po vaši izbiri.",
         saved: "Napoved je shranjena v vaš prostor.",
         empty:
           "Vaša napoved zadeve se bo pojavila tukaj po analizi. Videli boste kakovostno oceno izida, raven zaupanja, ključne dejavnike, relevantne precedense, strateška priporočila in tveganja, skupaj z odpovedjo odgovornosti.",
@@ -1572,6 +1576,7 @@ export const slMessages: Messages = {
       },
       errors: {
         limitationClaimRequired: "Izberite vrsto terjatve: dejstva omenjajo zastaranje.",
+        limitationClaimFilledCheck: "Vrsta terjatve je bila izpolnjena na podlagi vaših dejstev. Preverite jo in pošljite znova.",
         missingRequired:
           "Izberite vrsto zadeve in jurisdikcijo ter vnesite ključna dejstva zadeve.",
         mustBeLoggedInToSave: "Za shranjevanje napovedi morate biti prijavljeni.",

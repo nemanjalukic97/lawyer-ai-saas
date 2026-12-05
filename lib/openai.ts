@@ -6,6 +6,8 @@ export interface CallAIParams {
   maxTokens?: number
   /** Ask the model for a single JSON object (OpenAI json_object response format). */
   jsonMode?: boolean
+  /** Sampling temperature; 0.3 when omitted. */
+  temperature?: number
 }
 
 export interface CallAIResult {
@@ -37,6 +39,7 @@ export async function callAI({
   userPrompt,
   maxTokens = 4000,
   jsonMode = false,
+  temperature = 0.3,
 }: CallAIParams): Promise<CallAIResult> {
   if (!apiKey || !openai) {
     throw new OpenAIConfigError("OPENAI_API_KEY is not set")
@@ -47,7 +50,7 @@ export async function callAI({
   try {
     const response = await openai.chat.completions.create({
       model: "gpt-4o",
-      temperature: 0.3,
+      temperature,
       max_tokens: safeMaxTokens,
       ...(jsonMode ? { response_format: { type: "json_object" as const } } : {}),
       messages: [

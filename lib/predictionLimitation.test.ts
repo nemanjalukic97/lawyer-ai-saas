@@ -393,7 +393,7 @@ test("governing: the map resolves only when the anchor holds the article under t
 test("governing: the prompt block names the article and its arithmetic, and rule 3 binds to it", () => {
   const f = buildLimitationFacts(RS_G_FACTS, A([RS_371, RS_373, RS_374]), NOW, governingSpec("bih_rs", "general"))
   const block = formatLimitationFactsBlock(f)
-  assert.match(block, /GOVERNING PERIOD — the user identified this claim as a general claim/)
+  assert.match(block, /GOVERNING PERIOD — the kind of claim on the form is a general claim/)
   assert.match(block, /čl\. 371 \(Opšti rok zastarelosti\), 10 years/)
   assert.match(block, /- 10 years after 1\.6\.2022\. is 1\.6\.2032\.; the filing date 15\.10\.2026\. is BEFORE that date\. \(čl\. 371\)/)
   assert.match(block, /3\. The governing period for this claim is čl\. 371\./)

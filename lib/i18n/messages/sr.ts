@@ -1463,6 +1463,8 @@ export const srMessages: Messages = {
           commercial: "Između privrednih subjekata (promet robe i usluga)",
           rent: "Zakupnina",
           damages: "Naknada štete",
+          derived: "Popunjeno na osnovu vaših činjenica: „{basis}”. Promenite ako nije tačno.",
+          derivedNoBasis: "Popunjeno na osnovu vaših činjenica. Promenite ako nije tačno.",
         },
         keyFacts: {
           label: "Ključne činjenice",
@@ -1497,6 +1499,8 @@ export const srMessages: Messages = {
         subtitle:
           "Kvalitativna procena ishoda, ključni faktori, presedani, preporuke i rizici na osnovu unesenih informacija.",
         downloadPdf: "Preuzmi PDF",
+        limitationAppliedDerived: "Zastarelost je analizirana kao: {kind}, čl. {article}. Popunjeno na osnovu vaših činjenica; ako nije tačno, promenite vrstu potraživanja i pokrenite ponovo.",
+        limitationAppliedUser: "Zastarelost je analizirana kao: {kind}, čl. {article}, prema vašem izboru.",
         saved: "Predviđanje je sačuvano u radni prostor.",
         empty:
           "Vaše predviđanje će se pojaviti ovde nakon analize. Videćete kvalitativnu procenu ishoda, nivo pouzdanosti, ključne faktore, relevantne presedane, preporuke i rizike, uz odricanje odgovornosti.",
@@ -1573,6 +1577,7 @@ export const srMessages: Messages = {
       },
       errors: {
         limitationClaimRequired: "Izaberite vrstu potraživanja: činjenice pominju zastarelost.",
+        limitationClaimFilledCheck: "Vrsta potraživanja je popunjena na osnovu vaših činjenica. Proverite je, pa pošaljite ponovo.",
         missingRequired:
           "Izaberite vrstu predmeta i jurisdikciju, i unesite ključne činjenice predmeta.",
         mustBeLoggedInToSave: "Morate biti prijavljeni da biste sačuvali predviđanja.",

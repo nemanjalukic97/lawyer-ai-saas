@@ -89,6 +89,8 @@ interface AiRequestBody {
   outputLanguage?: string
   /** case_prediction only: the kind of claim, which fixes the governing limitation article. */
   limitationClaim?: string
+  /** case_prediction only: "derived" when the form filled the kind in from the facts and the user left it. */
+  limitationClaimSource?: string
   /** Document generation only. Embedded and keyword-searched in place of userPrompt. */
   retrievalQuery?: string
   /**
@@ -561,6 +563,7 @@ export async function POST(req: NextRequest) {
         fallbackKinds: guarded.fallbackKinds,
         fallbackRemoved: guarded.fallbackRemoved,
         anchorMs: limitationAnchorMs,
+        claimSource: body.limitationClaimSource === "derived" ? "derived" : "user",
       })
       ragMetadata.limitationGuard = summary
       ragQueryLogMetadata = { ...(ragQueryLogMetadata ?? {}), limitation_guard: summary }

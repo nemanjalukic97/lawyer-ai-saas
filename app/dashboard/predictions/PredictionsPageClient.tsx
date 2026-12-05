@@ -1,6 +1,6 @@
 "use client"
 
-import { FormEvent, useEffect, useMemo, useState } from "react"
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 
 import { Button } from "@/components/ui/button"
@@ -32,7 +32,8 @@ import {
   splitPredictionMeta,
 } from "@/lib/predictionPrompts"
 import type { RagMetadata } from "@/types/rag"
-import { LIMITATION_CLAIM_KINDS, mentionsLimitation, type LimitationClaimKind } from "@/lib/limitationClaim"
+import { LIMITATION_CLAIM_KINDS, isLimitationClaimKind, mentionsLimitation, type LimitationClaimKind } from "@/lib/limitationClaim"
+import { CLAIM_KIND_MIN_FACTS } from "@/lib/claimKindDerivation"
 
 type CaseType =
   | "civil"
@@ -174,6 +175,18 @@ export default function PredictionsPageClient({ selectedId, prefillMatterId }: C
   /** "none" sends nothing; otherwise the route maps it to the governing limitation article. */
   const [limitationClaim, setLimitationClaim] = useState<LimitationClaimKind | "none">("none")
   const [limitationClaimMissing, setLimitationClaimMissing] = useState(false)
+  /**
+   * Who set the kind: "derived" = filled in from the facts (app/api/ai/claim-kind) and not
+   * changed since; "user" = chosen by the user, never overwritten by a later derivation.
+   */
+  const [claimSource, setClaimSource] = useState<"none" | "derived" | "user">("none")
+  const [derivedBasis, setDerivedBasis] = useState<string | null>(null)
+  /** The derivation in flight, so a submit can wait for it. Resolves to the derived kind or null. */
+  const derivationRef = useRef<{ promise: Promise<LimitationClaimKind | null>; abort: AbortController } | null>(null)
+  const claimSourceRef = useRef(claimSource)
+  useEffect(() => {
+    claimSourceRef.current = claimSource
+  }, [claimSource])
   const [matterId, setMatterId] = useState<string>(prefillMatterId ?? "")
   const [matterOptions, setMatterOptions] = useState<
     Array<{ id: string; title: string; matter_number: string }>
@@ -192,6 +205,51 @@ export default function PredictionsPageClient({ selectedId, prefillMatterId }: C
     () => mentionsLimitation(`${keyFacts}\n${additionalContext}`),
     [keyFacts, additionalContext],
   )
+
+  /** Pre-fill the kind of claim from the facts, 1.2 s after typing stops. */
+  useEffect(() => {
+    if (claimSourceRef.current === "user") return
+    const facts = keyFacts.trim()
+    if (facts.length < CLAIM_KIND_MIN_FACTS) return
+    const abort = new AbortController()
+    let resolveOuter: (k: LimitationClaimKind | null) => void = () => {}
+    const promise = new Promise<LimitationClaimKind | null>((r) => (resolveOuter = r))
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch("/api/ai/claim-kind", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ facts: keyFacts, context: additionalContext }),
+          signal: abort.signal,
+        })
+        const data = res.ok ? ((await res.json()) as { kind?: unknown; basis?: unknown }) : null
+        if (abort.signal.aborted || claimSourceRef.current === "user") return resolveOuter(null)
+        const kind = isLimitationClaimKind(data?.kind) ? data.kind : null
+        if (kind) {
+          setLimitationClaim(kind)
+          setClaimSource("derived")
+          setDerivedBasis(typeof data?.basis === "string" ? data.basis : null)
+          setLimitationClaimMissing(false)
+        } else if (claimSourceRef.current === "derived") {
+          // Withheld now: clear the value this form filled in, never a user's choice.
+          setLimitationClaim("none")
+          setClaimSource("none")
+          setDerivedBasis(null)
+        }
+        resolveOuter(kind)
+      } catch {
+        resolveOuter(null)
+      } finally {
+        if (derivationRef.current?.abort === abort) derivationRef.current = null
+      }
+    }, 1200)
+    derivationRef.current = { promise, abort }
+    return () => {
+      clearTimeout(timer)
+      abort.abort()
+      resolveOuter(null)
+    }
+  }, [keyFacts, additionalContext])
 
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -251,6 +309,17 @@ export default function PredictionsPageClient({ selectedId, prefillMatterId }: C
       return
     }
 
+    // A derivation still running: wait for it (it is short). If it fills a required field now,
+    // stop once so the user sees the kind before the analysis applies it.
+    const pending = derivationRef.current
+    if (pending && claimSource !== "user") {
+      const derived = await Promise.race([pending.promise, new Promise<null>((r) => setTimeout(() => r(null), 6000))])
+      if (derived && limitationRequired) {
+        setError(t("predictions.errors.limitationClaimFilledCheck"))
+        return
+      }
+    }
+
     if (limitationRequired && limitationClaim === "none") {
       setLimitationClaimMissing(true)
       setError(t("predictions.errors.limitationClaimRequired"))
@@ -279,7 +348,9 @@ export default function PredictionsPageClient({ selectedId, prefillMatterId }: C
         jurisdiction: jurisdiction,
         category: mappedCategory,
         outputLanguage: outputLanguageName,
-        ...(limitationClaim !== "none" ? { limitationClaim } : {}),
+        ...(limitationClaim !== "none"
+          ? { limitationClaim, limitationClaimSource: claimSource === "derived" ? "derived" : "user" }
+          : {}),
       }
       const response = await fetch("/api/ai", {
         method: "POST",
@@ -601,6 +672,8 @@ export default function PredictionsPageClient({ selectedId, prefillMatterId }: C
                     value={limitationClaim}
                     onValueChange={(value) => {
                       setLimitationClaim(value as LimitationClaimKind | "none")
+                      setClaimSource("user")
+                      setDerivedBasis(null)
                       setLimitationClaimMissing(false)
                     }}
                   >
@@ -620,6 +693,13 @@ export default function PredictionsPageClient({ selectedId, prefillMatterId }: C
                       ))}
                     </SelectContent>
                   </Select>
+                  {claimSource === "derived" && limitationClaim !== "none" ? (
+                    <p className="text-xs text-amber-700 dark:text-amber-400">
+                      {derivedBasis
+                        ? t("predictions.form.limitationClaim.derived", { basis: derivedBasis })
+                        : t("predictions.form.limitationClaim.derivedNoBasis")}
+                    </p>
+                  ) : null}
                   <p className="text-xs text-muted-foreground/70">
                     {t("predictions.form.limitationClaim.help")}
                   </p>
@@ -790,6 +870,19 @@ export default function PredictionsPageClient({ selectedId, prefillMatterId }: C
               <div className="mt-4 flex-1 rounded-md border bg-muted/40 p-4">
                 {predictionContent ? (
                   <>
+                    {ragData?.limitationGuard?.governingArticle && isLimitationClaimKind(ragData.limitationGuard.claim) ? (
+                      <p className="mb-3 rounded border border-amber-300/60 bg-amber-50/60 px-3 py-2 text-xs text-amber-900 dark:border-amber-700/50 dark:bg-amber-950/30 dark:text-amber-200">
+                        {t(
+                          ragData.limitationGuard.claimSource === "derived"
+                            ? "predictions.result.limitationAppliedDerived"
+                            : "predictions.result.limitationAppliedUser",
+                          {
+                            kind: t(`predictions.form.limitationClaim.${ragData.limitationGuard.claim}`),
+                            article: ragData.limitationGuard.governingArticle,
+                          },
+                        )}
+                      </p>
+                    ) : null}
                     <pre className="max-h-[560px] overflow-y-auto whitespace-pre-wrap text-sm leading-relaxed text-foreground">
                       {predictionContent}
                     </pre>

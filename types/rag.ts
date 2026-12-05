@@ -54,8 +54,10 @@ export type RagMetadata = {
     anchorLaw: string | null
     elapsed: Array<{ from: string; to: string; toIsFiling: boolean; years: number; months: number; days: number; totalDays: number }>
     periods: Array<{ law: string; article: string; value: number; unit: string }>
-    /** The claim kind the user chose on the form, if any. */
+    /** The claim kind on the form, if any. */
     claim: string | null
+    /** Who set the claim kind: filled in from the facts and left as is, or chosen by the user. */
+    claimSource: "derived" | "user" | null
     /** The article that kind maps to, when the anchor holds it under the expected heading. */
     governingArticle: string | null
     /** A claim kind was given but its article could not be confirmed in the anchor. */

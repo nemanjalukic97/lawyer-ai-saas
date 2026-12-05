@@ -349,7 +349,7 @@ export function formatLimitationFactsBlock(f: LimitationFacts): string {
   if (g) {
     lines.push(
       "",
-      `GOVERNING PERIOD — the user identified this claim as ${CLAIM_LABEL_EN[g.claim]}. The program determined the governing article from that: čl. ${g.article}${g.heading ? ` (${g.heading})` : ""}, ${g.periods.map((p) => unitWord(p)).join(", ")}. The other listed articles govern other kinds of claims; do not apply them to this claim.`,
+      `GOVERNING PERIOD — the kind of claim on the form is ${CLAIM_LABEL_EN[g.claim]}. The program determined the governing article from that: čl. ${g.article}${g.heading ? ` (${g.heading})` : ""}, ${g.periods.map((p) => unitWord(p)).join(", ")}. The other listed articles govern other kinds of claims; do not apply them to this claim.`,
     )
     for (const c of g.comparisons) lines.push(`- ${unitWord(c.period)} after ${fmtDate(c.from)} is ${fmtDate(c.ends)}; the filing date ${fmtDate(c.filing)} is ${c.relation === "before" ? "BEFORE" : c.relation === "on" ? "ON" : "AFTER"} that date. (čl. ${g.article})`)
   }
@@ -1083,7 +1083,7 @@ export async function generatePredictionWithGuard(opts: {
 export function summarizeLimitationFacts(
   f: LimitationFacts,
   attempts: PredictionAttempt[],
-  extra?: { fallback?: boolean; fallbackKinds?: LimitationIssueKind[]; fallbackRemoved?: number; anchorMs?: number | null },
+  extra?: { fallback?: boolean; fallbackKinds?: LimitationIssueKind[]; fallbackRemoved?: number; anchorMs?: number | null; claimSource?: "derived" | "user" | null },
 ) {
   return {
     dates: f.dates.map((d) => ({ date: fmtDate(d), filing: d === f.filing })),
@@ -1091,6 +1091,7 @@ export function summarizeLimitationFacts(
     anchorLaw: f.law,
     periods: f.periods.map((p) => ({ law: p.law, article: p.article, value: p.value, unit: p.unit })),
     claim: f.governing?.claim ?? f.governingMiss?.claim ?? null,
+    claimSource: f.governing || f.governingMiss ? (extra?.claimSource ?? "user") : null,
     governingArticle: f.governing?.article ?? null,
     governingMiss: f.governingMiss,
     gaps: f.gaps,

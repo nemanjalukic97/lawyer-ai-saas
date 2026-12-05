@@ -1019,6 +1019,8 @@ export const enMessages: Messages = {
           commercial: "Between businesses (sale of goods and services)",
           rent: "Rent",
           damages: "Compensation of damage",
+          derived: "Filled in from your facts: “{basis}”. Change it if it is wrong.",
+          derivedNoBasis: "Filled in from your facts. Change it if it is wrong.",
         },
         keyFacts: {
           label: "Key facts of the case",
@@ -1053,6 +1055,8 @@ export const enMessages: Messages = {
         subtitle:
           "Qualitative outcome assessment, key factors, precedents, recommendations, and risks based on the information you provided.",
         downloadPdf: "Download PDF",
+        limitationAppliedDerived: "Limitation analysed as: {kind}, art. {article}. Filled in from your facts; if that is wrong, change the kind of claim and run again.",
+        limitationAppliedUser: "Limitation analysed as: {kind}, art. {article}, as you chose.",
         saved: "Prediction saved to workspace.",
         empty:
           "Your case prediction will appear here after you run an analysis. You will see a qualitative outcome assessment, confidence level, key factors, relevant precedents, strategic recommendations, and risks, together with a disclaimer.",
@@ -1129,6 +1133,7 @@ export const enMessages: Messages = {
       },
       errors: {
         limitationClaimRequired: "Choose the kind of claim: the facts mention limitation.",
+        limitationClaimFilledCheck: "The kind of claim was filled in from your facts. Check it, then submit again.",
         missingRequired:
           "Please select a case type and jurisdiction, and provide the key facts of the case.",
         mustBeLoggedInToSave: "You must be logged in to save predictions.",
