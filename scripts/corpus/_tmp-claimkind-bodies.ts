@@ -50,8 +50,8 @@ const EDGE: Item[] = [
     context: CTX_BS,
   },
   {
-    id: "E4-UTILITY", jurisdiction: "serbia", lang: "sr", caseType: "civil", truth: "periodic",
-    note: "monthly utility bills to a household",
+    id: "E4-UTILITY", jurisdiction: "serbia", lang: "sr", caseType: "civil", truth: "special",
+    note: "heating supplied to a household: one-year čl. 378, outside the five kinds",
     facts: "Tužilac je javno komunalno preduzeće koje tuženom, fizičkom licu, isporučuje toplotnu energiju. Tuženi nije platio mesečne račune za grejanje za period od januara do decembra 2022. godine, ukupno 840 evra. Poslednji račun dospeo je 15.1.2023. Tužba je podneta 1.3.2026.",
     context: CTX_SR,
   },
