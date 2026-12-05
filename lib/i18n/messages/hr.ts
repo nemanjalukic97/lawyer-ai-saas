@@ -1984,6 +1984,17 @@ export const hrMessages: Messages = {
           label: "Jurisdikcija",
           placeholder: "Odaberite jurisdikciju",
         },
+        limitationClaim: {
+          label: "Vrsta tražbine (za zastaru)",
+          help: "Odabrana vrsta određuje koji članak o zastari analiza primjenjuje.",
+          required: "Obavezno: činjenice spominju zastaru.",
+          none: "Nije relevantno / ne znam",
+          general: "Opća tražbina (zajam, drugi ugovorni dug)",
+          periodic: "Povremene tražbine",
+          commercial: "Između poduzetnika (promet robe i usluga)",
+          rent: "Zakupnina i najamnina",
+          damages: "Naknada štete",
+        },
         keyFacts: {
           label: "Ključne činjenice",
           placeholder:
@@ -2092,6 +2103,7 @@ export const hrMessages: Messages = {
         low: "Nizak",
       },
       errors: {
+        limitationClaimRequired: "Odaberite vrstu tražbine: činjenice spominju zastaru.",
         missingRequired:
           "Odaberite vrstu predmeta i jurisdikciju te unesite ključne činjenice predmeta.",
         mustBeLoggedInToSave: "Morate biti prijavljeni kako biste spremili predviđanja.",

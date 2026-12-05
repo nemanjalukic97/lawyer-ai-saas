@@ -16,6 +16,14 @@ import { isUnofficialConsolidation } from "@/lib/unofficialConsolidation"
 import { statuteDisplayBody } from "@/lib/excerptTrim"
 import { showsExcerptCard } from "@/lib/researchExcerptFlags"
 import { retrievePredictionLegalContext } from "@/lib/predictionRag"
+import {
+  buildLimitationFacts,
+  formatLimitationFactsBlock,
+  generatePredictionWithGuard,
+  summarizeLimitationFacts,
+  type LimitationFacts,
+} from "@/lib/predictionLimitation"
+import { fetchLimitationAnchor, governingSpec, isLimitationClaimKind } from "@/lib/limitationAnchor"
 import { NextRequest } from "next/server"
 
 import { callAI, OpenAIConfigError, OpenAICallError } from "@/lib/openai"
@@ -79,6 +87,8 @@ interface AiRequestBody {
   jurisdiction?: string
   category?: string
   outputLanguage?: string
+  /** case_prediction only: the kind of claim, which fixes the governing limitation article. */
+  limitationClaim?: string
   /** Document generation only. Embedded and keyword-searched in place of userPrompt. */
   retrievalQuery?: string
   /**
@@ -273,6 +283,9 @@ export async function POST(req: NextRequest) {
     let statuteMs: number | null = null
     let statuteTiming: ReturnType<typeof statuteTimingForLog> = null
     let caseLawMs: number | null = null
+    // case_prediction only: dates, elapsed time and limitation periods computed by the program.
+    let limitationFacts: LimitationFacts | null = null
+    let limitationAnchorMs: number | null = null
 
     if (JURISDICTION_FEATURES.has(featureType) && ragJurisdiction) {
       try {
@@ -438,6 +451,38 @@ export async function POST(req: NextRequest) {
             distill: ragResult.distill ?? null,
           }
 
+          if (featureType === "case_prediction") {
+            // Periods come from the obligations act's limitation section, not from retrieval.
+            const anchorStarted = Date.now()
+            const anchor = await fetchLimitationAnchor(ragJurisdiction)
+            limitationAnchorMs = Date.now() - anchorStarted
+            // The user's claim kind, when given, fixes the governing article; anything else is ignored.
+            const claim = isLimitationClaimKind(body.limitationClaim) ? body.limitationClaim : null
+            limitationFacts = buildLimitationFacts(userPrompt, anchor, new Date(), governingSpec(ragJurisdiction ?? "", claim))
+            finalSystemPrompt += `\n\n${formatLimitationFactsBlock(limitationFacts)}`
+            // The anchor articles the facts list are sources the answer may cite.
+            const periodArticles = new Set(limitationFacts.periods.map((p) => p.article))
+            const have = new Set(ragMetadata.sources.map((s) => `${s.law_name_local}\u0000${s.article_num}`))
+            for (const c of anchor?.chunks ?? []) {
+              if (!periodArticles.has(c.article_num) || have.has(`${c.law_name_local}\u0000${c.article_num}`)) continue
+              have.add(`${c.law_name_local}\u0000${c.article_num}`)
+              const sliced = legislationChunkPreview(c)
+              ragMetadata.sources.push({
+                law_name_local: c.law_name_local,
+                jurisdiction: c.jurisdiction,
+                article_num: c.article_num,
+                paragraph_num: c.paragraph_num,
+                excerpt: false,
+                is_excerpt: c.is_excerpt,
+                text_preview: sliced.preview,
+                previewIsLocal: sliced.fromLocal,
+                unofficialConsolidation: isUnofficialConsolidation(c.jurisdiction, c.law_name_local),
+                similarity: 0,
+                retrievalChannel: "anchor",
+              })
+            }
+          }
+
           if (process.env.NODE_ENV !== "production") {
             console.log(
               `[RAG] ${ragJurisdiction} | statute chunks: ${ragResult.chunks.length}` +
@@ -499,6 +544,29 @@ export async function POST(req: NextRequest) {
       ragQueryLogMetadata = {
         ...(ragQueryLogMetadata ?? {}),
         contract_validation: contractResult.attempts,
+      }
+    } else if (featureType === "case_prediction" && limitationFacts) {
+      const guarded = await generatePredictionWithGuard({
+        call: (s, u) => callAI({ systemPrompt: s, userPrompt: u }),
+        systemPrompt: finalSystemPrompt,
+        userPrompt,
+        facts: limitationFacts,
+        outputLanguage: resolvedOutputLanguage,
+      })
+      content = guarded.content
+      tokensUsed = guarded.tokensUsed
+      costUsd = guarded.costUsd
+      const summary = summarizeLimitationFacts(limitationFacts, guarded.attempts, {
+        fallback: guarded.fallback,
+        fallbackKinds: guarded.fallbackKinds,
+        fallbackRemoved: guarded.fallbackRemoved,
+        anchorMs: limitationAnchorMs,
+      })
+      ragMetadata.limitationGuard = summary
+      ragQueryLogMetadata = { ...(ragQueryLogMetadata ?? {}), limitation_guard: summary }
+      if (guarded.attempts.some((a) => a.errors.length)) {
+        // Logged in production too: we want to learn which rules the model breaks.
+        console.warn(`[prediction] limitation guard: ${JSON.stringify(guarded.attempts)}`)
       }
     } else {
       const reply = await callAI({

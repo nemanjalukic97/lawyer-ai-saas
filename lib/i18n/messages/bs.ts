@@ -1453,6 +1453,17 @@ export const bsMessages: Messages = {
           label: "Jurisdikcija",
           placeholder: "Odaberite jurisdikciju",
         },
+        limitationClaim: {
+          label: "Vrsta potraživanja (za zastarjelost)",
+          help: "Izabrana vrsta određuje koji član o zastarjelosti analiza primjenjuje.",
+          required: "Obavezno: činjenice spominju zastarjelost.",
+          none: "Nije relevantno / ne znam",
+          general: "Opće potraživanje (zajam, drugi ugovorni dug)",
+          periodic: "Povremena potraživanja",
+          commercial: "Između privrednih subjekata (promet robe i usluga)",
+          rent: "Zakupnina",
+          damages: "Naknada štete",
+        },
         keyFacts: {
           label: "Ključne činjenice",
           placeholder:
@@ -1561,6 +1572,7 @@ export const bsMessages: Messages = {
         low: "Nizak",
       },
       errors: {
+        limitationClaimRequired: "Izaberite vrstu potraživanja: činjenice spominju zastarjelost.",
         missingRequired:
           "Odaberite vrstu predmeta i jurisdikciju, i unesite ključne činjenice predmeta.",
         mustBeLoggedInToSave: "Morate biti prijavljeni da biste sačuvali predviđanja.",

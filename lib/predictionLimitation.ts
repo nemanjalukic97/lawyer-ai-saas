@@ -1,0 +1,1103 @@
+/**
+ * Limitation facts for case prediction. The program computes them; the model
+ * reasons from them and may not invent them.
+ *
+ * Measured 2026-12-02 on 21 dated cases: every answer predicted "barred", 11
+ * wrongly; 6 of 20 stated elapsed times were wrong; FBiH, RS and Brčko stated
+ * limitation periods no retrieved article contained. So:
+ *  - dates are parsed from the case text and elapsed time is computed here;
+ *  - a period may be stated only if a retrieved article's text states it;
+ *  - "barred" needs both, and the date arithmetic is done here too.
+ * The model still decides which retrieved period governs the claim.
+ *
+ * Pure module. No database, no network.
+ */
+import type { LegalChunk } from "./legalRag"
+import { normaliseLawName } from "./lawNameDisplay"
+import type { GoverningSpec } from "./limitationClaim"
+import type { LimitationClaimKind } from "./limitationClaim"
+
+/** Same body as legalRag.legislationChunkText (the prompt's statute text). Local so this module stays import-free. */
+function legislationChunkText(chunk: Pick<LegalChunk, "text" | "text_local">): string {
+  const local = (chunk.text_local ?? "").trim()
+  const en = (chunk.text ?? "").trim()
+  if (local && local !== en) return local
+  return en
+}
+
+/* ------------------------------------------------------------------ */
+/* Dates                                                               */
+/* ------------------------------------------------------------------ */
+
+export type CaseDate = { day: number; month: number; year: number; at: number; text: string; filing: boolean }
+export type ImpreciseDate = { text: string; at: number }
+
+const DATE_RE = /(?<![\d.])(\d{1,2})\.\s?(\d{1,2})\.\s?(\d{4})\.?(?!\d)/g
+const MONTH_RE =
+  /(?<!\d\.\s?)\b(januar\w*|februar\w*|mart\w*|marec\w*|march|april\w*|maj\w*|may|jun\w*|jul\w*|avgust\w*|august\w*|septemb\w*|oktob\w*|octob\w*|novemb\w*|decemb\w*|siječ\w*|veljač\w*|ožuj\w*|travn\w*|svib\w*|lipn\w*|srpn\w*|kolovoz\w*|rujn\w*|listopad\w*|studen\w*|prosin\w*|januar|јануар\S*|фебруар\S*|март\S*|април\S*|мај\S*|јун\S*|јул\S*|август\S*|септемб\S*|октоб\S*|новемб\S*|децемб\S*)\s+(\d{4})\b/giu
+/** A filing phrase near the date: "tužba je podneta", "podnesena tužba", "tožba je bila vložena". */
+const FILING_RE =
+  /(tužb|тужб|tožb)\p{L}*[^.\d]{0,60}(podne|podnes|podnij|podnet|поднет|поднес|predat|vlož)|(podne|podnes|podnij|podnet|поднет|поднес|vlož)\p{L}*[^.\d]{0,40}(tužb|тужб|tožb)/iu
+
+function validDate(d: number, m: number, y: number): boolean {
+  if (m < 1 || m > 12 || d < 1 || y < 1900 || y > 2100) return false
+  const t = new Date(Date.UTC(y, m - 1, d))
+  return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d
+}
+
+export function parseCaseDates(text: string): { dates: CaseDate[]; imprecise: ImpreciseDate[] } {
+  const dates: CaseDate[] = []
+  let prevEnd = 0
+  for (const m of text.matchAll(DATE_RE)) {
+    const d = Number(m[1]), mo = Number(m[2]), y = Number(m[3])
+    const at = m.index ?? 0
+    if (!validDate(d, mo, y)) continue
+    const before = text.slice(Math.max(prevEnd, at - 100), at)
+    const after = text.slice(at + m[0].length, at + m[0].length + 30).split(/[.!?]\s/)[0] ?? ""
+    const clause = before.split(/[!?]\s|\.\s+(?=\p{Lu})/u).pop() ?? before
+    dates.push({ day: d, month: mo, year: y, at, text: m[0], filing: FILING_RE.test(clause) || FILING_RE.test(clause + " " + after) })
+    prevEnd = at + m[0].length
+  }
+  const imprecise: ImpreciseDate[] = []
+  for (const m of text.matchAll(MONTH_RE)) imprecise.push({ text: m[0], at: m.index ?? 0 })
+  return { dates, imprecise }
+}
+
+const utc = (d: { day: number; month: number; year: number }) => new Date(Date.UTC(d.year, d.month - 1, d.day))
+export const fmtDate = (d: { day: number; month: number; year: number }) => `${d.day}.${d.month}.${d.year}.`
+
+export type Elapsed = { years: number; months: number; days: number; totalDays: number }
+
+/** Calendar difference: whole years, then whole months, then days. */
+export function elapsed(from: { day: number; month: number; year: number }, to: { day: number; month: number; year: number }): Elapsed {
+  // Whole months stepped from `from` (clamped at month end), then the days left over.
+  const s = utc(from), e = utc(to)
+  let months = (to.year - from.year) * 12 + (to.month - from.month)
+  if (utc(addPeriod(from, months, "month")).getTime() > e.getTime()) months -= 1
+  const anchor = utc(addPeriod(from, months, "month"))
+  return {
+    years: Math.floor(months / 12),
+    months: months % 12,
+    days: Math.round((e.getTime() - anchor.getTime()) / 86_400_000),
+    totalDays: Math.round((e.getTime() - s.getTime()) / 86_400_000),
+  }
+}
+
+/** The calendar date N units after `from`; 29 February moves to 28 February. */
+export function addPeriod(from: { day: number; month: number; year: number }, value: number, unit: PeriodUnit) {
+  if (unit === "day") {
+    const t = new Date(utc(from).getTime() + value * 86_400_000)
+    return { day: t.getUTCDate(), month: t.getUTCMonth() + 1, year: t.getUTCFullYear() }
+  }
+  const months = unit === "year" ? value * 12 : value
+  const total = from.month - 1 + months
+  const year = from.year + Math.floor(total / 12)
+  const month = (total % 12) + 1
+  const last = new Date(Date.UTC(year, month, 0)).getUTCDate()
+  return { day: Math.min(from.day, last), month, year }
+}
+
+/* ------------------------------------------------------------------ */
+/* Periods                                                             */
+/* ------------------------------------------------------------------ */
+
+export type PeriodUnit = "year" | "month" | "day"
+export type Period = { value: number; unit: PeriodUnit }
+export type ArticlePeriod = Period & { law: string; article: string; sentence: string; heading: string }
+
+const NUM_WORDS: Array<[RegExp, number]> = [
+  [/^(jedan|jedna|jednu|jedne|jednog|jednoj|једна|једну|једне|једног|једној|eno|enem|enega|eni|ene)$/u, 1],
+  [/^(dva|dvije|dve|dvaju|dvjema|dvema|два|двије|две|dveh|dvema|dvah)$/u, 2],
+  [/^(tri|triju|три|трију|treh|tremi)$/u, 3],
+  [/^(četiri|четири|štirih|štiri)$/u, 4],
+  [/^(pet|пет|petih|pet)$/u, 5],
+  [/^(šest|шест|šestih)$/u, 6],
+  [/^(deset|десет|desetih)$/u, 10],
+  [/^(petnaest|петнаест|petnajstih)$/u, 15],
+  [/^(dvadeset|двадесет|dvajsetih)$/u, 20],
+  [/^(trideset|тридесет|tridesetih)$/u, 30],
+]
+const ADJ_PREFIX: Array<[RegExp, number]> = [
+  [/^(jedno|једно|eno)/u, 1],
+  [/^(dvo|двo|двo|dve|dvo)/u, 2],
+  [/^(tro|тро|tri)/u, 3],
+  [/^(peto|пето|pet)/u, 5],
+  [/^(deseto|десето|deset)/u, 10],
+]
+const UNIT_YEAR = /^(godin\p{L}*|годин\p{L}*|let|leta|letih|letu|leti)$/u
+const UNIT_MONTH = /^(mjesec\p{L}*|mesec\p{L}*|месец\p{L}*|мјесец\p{L}*)$/u
+const UNIT_DAY = /^(dan|dana|dni|dneh|дан|дана)$/u
+const ADJ_YEAR = /^(\p{L}+?)(godišnj\p{L}*|годишњ\p{L}*|letn\p{L}*)$/u
+
+const LIMITATION_STEM = /(zastar|застар|zastaran|zastara)/iu
+
+function wordValue(w: string): number | null {
+  if (/^\d+$/.test(w)) return Number(w)
+  for (const [re, n] of NUM_WORDS) if (re.test(w)) return n
+  return null
+}
+
+/** Periods written as "<number> <unit>", "<n>-godišnji / triletni", "godinu dana". */
+export function extractPeriods(text: string): Array<Period & { surface: string; at: number }> {
+  const out: Array<Period & { surface: string; at: number }> = []
+  const clean = text.replace(/\*/g, "")
+  const toks = [...clean.matchAll(/[\p{L}\d]+/gu)].map((m) => ({ w: m[0].toLowerCase(), at: m.index ?? 0, end: (m.index ?? 0) + m[0].length }))
+  for (let i = 0; i < toks.length; i++) {
+    const t = toks[i]!
+    const adj = ADJ_YEAR.exec(t.w)
+    if (adj) {
+      for (const [re, n] of ADJ_PREFIX) if (re.test(adj[1]!)) { out.push({ value: n, unit: "year", surface: clean.slice(t.at, t.end), at: t.at }); break }
+      continue
+    }
+    const unit: PeriodUnit | null = UNIT_YEAR.test(t.w) ? "year" : UNIT_MONTH.test(t.w) ? "month" : UNIT_DAY.test(t.w) ? "day" : null
+    if (!unit || i === 0) continue
+    const prev = toks[i - 1]!
+    // "godinu dana" / "годину дана": one year
+    if (unit === "day" && /^(godinu|годину)$/u.test(prev.w)) {
+      out.push({ value: 1, unit: "year", surface: clean.slice(prev.at, t.end), at: prev.at })
+      continue
+    }
+    const v = wordValue(prev.w)
+    if (v == null || v > 400) continue
+    // "1.6.2022. godine", "2023. godina": a date or a calendar year, not a period
+    if (/^\d+$/.test(prev.w) && (clean[prev.end] === "." || v >= 1900)) continue
+    out.push({ value: v, unit, surface: clean.slice(prev.at, t.end), at: prev.at })
+  }
+  return out
+}
+
+/** Article text: stored rows break lines mid-sentence ("za tri\ngodine"), so collapse first. */
+function splitSentences(text: string): string[] {
+  return text
+    .replace(/\s+/g, " ")
+    .split(/(?<=[.;:])\s+(?=[\p{Lu}(\d])/u)
+    .map((s) => s.trim())
+    .filter(Boolean)
+}
+
+/** Answer text: lines first (section headings sit on their own line), then sentences. */
+function splitAnswerSentences(text: string): string[] {
+  return text
+    .split(/\n+/)
+    .flatMap((line) => splitSentences(line))
+}
+
+/** The article's rubrika: the text before its own "Član N" / "Члан N" / "Članak N" / "N. člen". */
+export function articleHeading(body: string, article: string): string {
+  const marker = new RegExp(`(?:Član|Члан|Članak|Чланак)\\s+${article}\\b|(?:^|\\s)${article}\\.\\s*člen`, "u")
+  const m = marker.exec(body)
+  const head = (m ? body.slice(0, m.index) : "").replace(/\s+/g, " ").trim()
+  return head.slice(-140)
+}
+
+/** Limitation periods stated in the retrieved articles, with the sentence that states each one. */
+export function limitationPeriods(chunks: LegalChunk[]): ArticlePeriod[] {
+  const out: ArticlePeriod[] = []
+  const seen = new Set<string>()
+  for (const chunk of chunks) {
+    const body = legislationChunkText(chunk)
+    if (!LIMITATION_STEM.test(body)) continue
+    const heading = articleHeading(body, chunk.article_num)
+    for (const sentence of splitSentences(body)) {
+      if (!LIMITATION_STEM.test(sentence)) continue
+      for (const p of extractPeriods(sentence)) {
+        const key = `${chunk.law_name_local}\u0000${chunk.article_num}\u0000${p.value}\u0000${p.unit}`
+        if (seen.has(key)) continue
+        seen.add(key)
+        out.push({ law: chunk.law_name_local, article: chunk.article_num, value: p.value, unit: p.unit, sentence: sentence.slice(0, 320), heading })
+      }
+    }
+  }
+  return out
+}
+
+/* ------------------------------------------------------------------ */
+/* Facts                                                               */
+/* ------------------------------------------------------------------ */
+
+export type ElapsedRow = { from: CaseDate; to: { day: number; month: number; year: number }; toIsFiling: boolean; elapsed: Elapsed }
+export type Comparison = { from: CaseDate; period: Period; ends: { day: number; month: number; year: number }; filing: { day: number; month: number; year: number }; relation: "before" | "on" | "after"; articles: string[] }
+
+export type LimitationFacts = {
+  dates: CaseDate[]
+  imprecise: ImpreciseDate[]
+  filing: CaseDate | null
+  elapsedRows: ElapsedRow[]
+  periods: ArticlePeriod[]
+  comparisons: Comparison[]
+  gaps: string[]
+  today: { day: number; month: number; year: number }
+  /** The anchor act the periods come from; null when the jurisdiction has none. */
+  law: string | null
+  /** The same gaps as codes, for text the program writes in the user's language. */
+  gapCodes: GapCode[]
+  /** The article the user's claim kind maps to, when the anchor holds it under the expected heading. */
+  governing: Governing | null
+  /** A claim kind was given but its article was missing from the anchor or carried another heading. */
+  governingMiss: { claim: LimitationClaimKind; article: string } | null
+}
+
+export type Governing = { claim: LimitationClaimKind; article: string; heading: string; periods: ArticlePeriod[]; comparisons: Comparison[] }
+
+export type GapCode =
+  | { code: "no_dates" }
+  | { code: "no_filing"; today: string }
+  | { code: "imprecise"; text: string }
+  | { code: "no_act" }
+  | { code: "no_periods" }
+
+const unitWord = (p: Period) => `${p.value} ${p.unit}${p.value === 1 ? "" : "s"}`
+const cmp = (a: { day: number; month: number; year: number }, b: { day: number; month: number; year: number }) => utc(a).getTime() - utc(b).getTime()
+
+/** The limitation-period section of the jurisdiction's obligations act (lib/limitationAnchor.ts), or null. */
+export type LimitationAnchorInput = { law: string; chunks: LegalChunk[] } | null
+
+export function buildLimitationFacts(caseText: string, anchor: LimitationAnchorInput, now: Date, spec?: GoverningSpec | null): LimitationFacts {
+  const today = { day: now.getUTCDate(), month: now.getUTCMonth() + 1, year: now.getUTCFullYear() }
+  const { dates, imprecise } = parseCaseDates(caseText)
+  const filings = dates.filter((d) => d.filing)
+  const filing = filings.length ? filings.reduce((a, b) => (cmp(a, b) >= 0 ? a : b)) : null
+  const end = filing ?? today
+  const starts = dates.filter((d) => d !== filing && cmp(d, end) < 0)
+  const elapsedRows: ElapsedRow[] = starts.map((d) => ({ from: d, to: { day: end.day, month: end.month, year: end.year }, toIsFiling: !!filing, elapsed: elapsed(d, end) }))
+  const periods = anchor ? limitationPeriods(anchor.chunks) : []
+  const distinct = new Map<string, { period: Period; articles: string[] }>()
+  for (const p of periods) {
+    const k = `${p.value}${p.unit}`
+    const e = distinct.get(k) ?? { period: { value: p.value, unit: p.unit }, articles: [] }
+    const label = `čl. ${p.article}`
+    if (!e.articles.includes(label)) e.articles.push(label)
+    distinct.set(k, e)
+  }
+  const comparisons: Comparison[] = []
+  if (filing) {
+    for (const row of elapsedRows) {
+      for (const { period, articles } of distinct.values()) {
+        const ends = addPeriod(row.from, period.value, period.unit)
+        const c = cmp(filing, ends)
+        comparisons.push({ from: row.from, period, ends, filing: { day: filing.day, month: filing.month, year: filing.year }, relation: c < 0 ? "before" : c === 0 ? "on" : "after", articles })
+      }
+    }
+  }
+  const gaps: string[] = []
+  if (!dates.length) gaps.push("No day-precise date (d.m.yyyy) could be read from the case facts, so no elapsed time is computed.")
+  if (dates.length && !filing) gaps.push(`No filing date could be identified in the case facts; elapsed times are measured to today, ${fmtDate(today)}`)
+  for (const i of imprecise) gaps.push(`"${i.text}" gives only a month and year; it is not used for any computation.`)
+  if (!anchor) gaps.push("No obligations act for this jurisdiction is in the database, so the governing limitation period cannot be established from the sources.")
+  else if (!periods.length) gaps.push("The limitation section of the obligations act could not be read, so the governing period cannot be established from the sources.")
+  const gapCodes: GapCode[] = []
+  if (!dates.length) gapCodes.push({ code: "no_dates" })
+  if (dates.length && !filing) gapCodes.push({ code: "no_filing", today: fmtDate(today) })
+  for (const i of imprecise) gapCodes.push({ code: "imprecise", text: i.text })
+  if (!anchor) gapCodes.push({ code: "no_act" })
+  else if (!periods.length) gapCodes.push({ code: "no_periods" })
+  let governing: Governing | null = null
+  let governingMiss: LimitationFacts["governingMiss"] = null
+  if (spec) {
+    const ps = periods.filter((p) => p.article === spec.article)
+    if (ps.length && spec.headingStem.test(ps[0]!.heading)) {
+      const gc: Comparison[] = []
+      if (filing) {
+        for (const row of elapsedRows) {
+          for (const p of ps) {
+            const ends = addPeriod(row.from, p.value, p.unit)
+            const c = cmp(filing, ends)
+            gc.push({ from: row.from, period: { value: p.value, unit: p.unit }, ends, filing: { day: filing.day, month: filing.month, year: filing.year }, relation: c < 0 ? "before" : c === 0 ? "on" : "after", articles: [`čl. ${spec.article}`] })
+          }
+        }
+      }
+      governing = { claim: spec.claim, article: spec.article, heading: articleRubrika(ps[0]!.heading), periods: ps, comparisons: gc }
+    } else {
+      governingMiss = { claim: spec.claim, article: spec.article }
+    }
+  }
+  return { dates, imprecise, filing, elapsedRows, periods, comparisons, gaps, today, law: anchor?.law ?? null, gapCodes, governing, governingMiss }
+}
+
+const CLAIM_LABEL_EN: Record<LimitationClaimKind, string> = {
+  general: "a general claim (a loan or other contractual debt not covered by a special period)",
+  periodic: "periodic claims (recurring payments)",
+  commercial: "a claim between businesses from a contract for the sale of goods or services",
+  rent: "a claim for rent",
+  damages: "a claim for compensation of damage",
+}
+
+const fmtElapsed = (e: Elapsed) => `${e.years} years, ${e.months} months and ${e.days} days (${e.totalDays} days)`
+
+export function formatLimitationFactsBlock(f: LimitationFacts): string {
+  const lines: string[] = ["[COMPUTED LIMITATION FACTS — AUTHORITATIVE]", "These values were computed by the program from the case facts and the retrieved articles. They are correct. Do not recompute them and do not contradict them."]
+  lines.push("", "DATES IN THE CASE FACTS:")
+  if (f.dates.length) for (const d of f.dates) lines.push(`- ${fmtDate(d)}${d === f.filing ? " — the filing date of the claim" : ""}`)
+  else lines.push("- none could be read")
+  lines.push("", f.filing ? "ELAPSED TIME TO THE FILING DATE:" : `ELAPSED TIME TO TODAY (${fmtDate(f.today)}; no filing date was identified):`)
+  if (f.elapsedRows.length) for (const r of f.elapsedRows) lines.push(`- from ${fmtDate(r.from)} to ${fmtDate(r.to)}: ${fmtElapsed(r.elapsed)}`)
+  else lines.push("- none")
+  lines.push(
+    "",
+    f.law
+      ? `LIMITATION PERIODS — the limitation-period section of ${normaliseLawName(f.law)}. These are the only periods you may state. Each article says which claims it governs; choose the one that governs this claim. Periods set by other statutes are not available here.`
+      : "LIMITATION PERIODS: none available (see MISSING OR UNCERTAIN).",
+  )
+  const byArticle = new Map<string, ArticlePeriod[]>()
+  for (const p of f.periods) byArticle.set(p.article, [...(byArticle.get(p.article) ?? []), p])
+  for (const [article, ps] of byArticle) {
+    lines.push(`- čl. ${article}${ps[0]!.heading ? ` (${ps[0]!.heading})` : ""}: ${ps.map((p) => unitWord(p)).join(", ")}`)
+    for (const p of ps) lines.push(`    "${p.sentence}"`)
+  }
+  if (!f.periods.length) lines.push("- none")
+  const g = f.governing
+  if (g) {
+    lines.push(
+      "",
+      `GOVERNING PERIOD — the user identified this claim as ${CLAIM_LABEL_EN[g.claim]}. The program determined the governing article from that: čl. ${g.article}${g.heading ? ` (${g.heading})` : ""}, ${g.periods.map((p) => unitWord(p)).join(", ")}. The other listed articles govern other kinds of claims; do not apply them to this claim.`,
+    )
+    for (const c of g.comparisons) lines.push(`- ${unitWord(c.period)} after ${fmtDate(c.from)} is ${fmtDate(c.ends)}; the filing date ${fmtDate(c.filing)} is ${c.relation === "before" ? "BEFORE" : c.relation === "on" ? "ON" : "AFTER"} that date. (čl. ${g.article})`)
+  }
+  if (f.comparisons.length) {
+    lines.push("", "DATE ARITHMETIC (calendar dates only; which period governs the claim, and from which date it runs, is your legal judgement):")
+    for (const c of f.comparisons) lines.push(`- ${unitWord(c.period)} after ${fmtDate(c.from)} is ${fmtDate(c.ends)}; the filing date ${fmtDate(c.filing)} is ${c.relation === "before" ? "BEFORE" : c.relation === "on" ? "ON" : "AFTER"} that date. (${c.articles.join(", ")})`)
+  }
+  if (f.gaps.length) {
+    lines.push("", "MISSING OR UNCERTAIN:")
+    for (const g of f.gaps) lines.push(`- ${g}`)
+  }
+  lines.push(
+    "",
+    "LIMITATION RULES:",
+    "1. If you state how much time has passed, use only the elapsed times above, exactly. Do not write \"more than N years\" unless the elapsed time above is more than N years.",
+    "2. State a limitation period only if it is listed above, and cite the article it is listed with. Do not state any other period, from memory or from general knowledge.",
+    g
+      ? `3. The governing period for this claim is čl. ${g.article}. Conclude that the claim is time-barred only if the GOVERNING PERIOD arithmetic above shows the filing date AFTER that period ends, and cite čl. ${g.article}. If the filing date is BEFORE the end of the governing period, the claim is not time-barred, unless the case facts show an interruption or suspension of limitation; then name it and the facts it rests on.`
+      : "3. Conclude that the claim is time-barred only if (a) an elapsed time is listed above, (b) you name the listed period that governs this claim and why, and (c) the date arithmetic above shows the filing date AFTER that period ends. If the filing date is BEFORE the end of the governing period, the claim is not time-barred on that period.",
+    "4. If an elapsed time or a governing period is missing, say what is known and what is missing, and do not conclude that the claim is time-barred.",
+  )
+  return lines.join("\n")
+}
+
+/* ------------------------------------------------------------------ */
+/* Post-check                                                          */
+/* ------------------------------------------------------------------ */
+
+const ELAPSED_CUE =
+  /(više od|vise od|više nego|preko|manje od|vise nego|већ од|више од|мање од|preko|več kot|manj kot|vec kot)\s+([\p{L}\d]+(?:\s+(?:i|in|и)\s+[\p{L}\d]+)?)\s+(godin\p{L}*|годин\p{L}*|let\p{L}*|mjesec\p{L}*|mesec\p{L}*|месец\p{L}*)/giu
+/**
+ * Expiry is the noun ("nakon isteka", "protekom roka", "po preteku", "pred iztekom"), never the
+ * verb: "proteklo je manje od tri godine" is an elapsed claim, read by ELAPSED_CUE.
+ */
+const EXPIRY_NOUN = "(?<!\\p{L})(istek(?:a|u|om)?|protek(?:a|om|u)?|pretek(?:u|a)|potek(?:u|a)|iztek(?:u|om))(?!\\p{L})"
+const EXPIRED_ADJ = new RegExp(`${EXPIRY_NOUN}\\s+(?:\\p{L}+\\s+){0,2}?(\\p{L}+?(?:godišnj|годишњ|letn)\\p{L}*)`, "giu")
+/** "nakon isteka roka od tri godine", "po preteku roka treh let" */
+const EXPIRED_NUM = new RegExp(`${EXPIRY_NOUN}\\s+(?:\\p{L}+\\s+){0,3}?(?:od\\s+)?([\\p{L}\\d]+)\\s+(godin\\p{L}*|годин\\p{L}*|let\\p{L}*|leta|mjesec\\p{L}*|mesec\\p{L}*)`, "giu")
+/** "nakon isteka oba roka", "po izteku vseh rokov": every period the answer relies on has run out. */
+const EXPIRED_ALL = new RegExp(`${EXPIRY_NOUN}\\s+(?:oba|obaju|obeh|obje|svih|vseh|оба|свих)\\s+(?:\\p{L}+\\s+)?(?:rok|рок)\\p{L}*`, "giu")
+/** A negation earlier in the same clause: "tužba nije podnesena nakon isteka …". */
+const CLAUSE_NEGATION = /(?<!\p{L})(nije|ni|ne|није|не)(?!\p{L})/iu
+/** "pre isteka …", "do isteka …", "pred iztekom …": before or until expiry, not an expiry claim. */
+const BEFORE_EXPIRY = /(?<!\p{L})(pre|prije|pred|prej|do|before)\s*$/iu
+/** Elapsed time stated with a verb and no comparison word: "prošlo je dvije godine i devet mjeseci". */
+const ELAPSED_VERB =
+  /(prošl\p{L}*|protekl\p{L}*|minil\p{L}*|pretekl\p{L}*|прошл\p{L}*|протекл\p{L}*)\s+(?:je\s+|је\s+)?([\p{L}\d]+)\s+(godin\p{L}*|годин\p{L}*|let\p{L}*|leta|leti)(?:\s*(?:,|i|in|и)\s*([\p{L}\d]+)\s+(mjesec\p{L}*|mesec\p{L}*|месец\p{L}*))?/giu
+/** "Član 374", "članu 374", "članka 230", "člena 346", "čl. 371", "346. člen" */
+const CITED_ARTICLE =/(?:Član(?:a|u|om)?|Članak|Članka|Članku|Člen(?:a|u|om)?|Члан(?:а|у|ом)?|čl\.)\s*(\d{1,4}[a-zа-я]?)|(?:^|[\s(])(\d{1,4})\.\s*člen/giu
+/**
+ * A barred conclusion. "je" must be a word ("pitanje zastarelosti" is not one), and the
+ * word after it must be the participle (zastarelo / zastarjela / zastaralo / zastario),
+ * not the noun (zastarelosti). Up to two words may stand between ("je potraživanje tužioca
+ * zastarelo"). Also read: "odbiti … kao zastareo", and accepting the defence ("prihvatiti /
+ * usvojiti prigovor zastarjelosti", "prigovor … biti usvojen", "ugodilo ugovoru zastaranja").
+ * Negation and hedges are judged per clause (isUnhedgedBarred).
+ */
+const BARRED =
+  /((?<!\p{L})je\s+(?:\p{L}+\s+){0,2}?(?:zastar(?:el|jel|al)[oa]?|zastar(?:e|je|i)o)(?!\p{L})|(?<!\p{L})(?:zastar(?:el|jel|al)[oa]|zastar(?:e|je|i)o)\s+je(?!\p{L})|(?<!\p{L})је\s+(?:\p{L}+\s+){0,2}?(?:застар(?:ел|јел)[оа]?|застар(?:е|је|и)о)(?!\p{L})|(?<!\p{L})kao\s+zastar(?:eo|io|jeo|el[aoi]|jel[aoi]|al[aoi])(?!\p{L})|(?<!\p{L})као\s+застар(?:ео|ио|јео|ел[аои]|јел[аои])(?!\p{L})|(?<!\p{L})(?:prihvat|usvoj|uvaž)\p{L}*\s+(?:\p{L}+\s+)?prigovor\p{L}*\s+zastar\p{L}*|(?<!\p{L})(?:прихват|усвој)\p{L}*\s+(?:\p{L}+\s+)?приговор\p{L}*\s+застар\p{L}*|prigovor\p{L}*\s+zastar\p{L}*\s+(?:\p{L}+\s+){0,3}?(?:usvojen|prihvaćen|uvažen)\p{L}*|приговор\p{L}*\s+застар\p{L}*\s+(?:\p{L}+\s+){0,3}?(?:усвојен|прихваћен)\p{L}*|ugodi\p{L}*\s+ugovoru\s+zastaranja|terjatev\s+(?:je\s+)?zastaral\p{L}*|nastupil\p{L}*\s+zastar|time-barred|zbog\s+(?:\p{L}+\s+){0,2}?zastar\p{L}*|због\s+(?:\p{L}+\s+){0,2}?застар\p{L}*|zaradi\s+(?:\p{L}+\s+){0,2}?zastaran\p{L}*|prigovor\p{L}*\s+zastar\p{L}*\s+(?:je\s+)?(?:osnovan|utemeljen)|ugovor\p{L}*\s+zastaranja\s+(?:je\s+)?utemeljen)/iu
+const NEGATION = /(nije|neće|nece|ne bi|ne će|није|неће|\bni\b|ne bo|ne\s+more|ne\s+može|ne\s+bi)/iu
+/** Risk, condition, possibility: these sentences describe a scenario, not a conclusion. */
+const HEDGE = /(rizik|ризик|tveganj|ako\b|ukoliko|уколико|ако\b|če\s|mogao|mogla|moglo|могло|могао|mogu[ćc]\p{L}*|могућ\p{L}*|(?<!\p{L})može(?!\p{L})|може(?!\p{L})|možnost|eventual|morebit|u slučaju|v primeru)/iu
+/** A sentence that names a risk describes it throughout, across inserted phrases between commas. */
+const RISK_SENTENCE = /(?<!\p{L})(rizik\p{L}*|ризик\p{L}*|tveganj\p{L}*)/iu
+
+const JOIN = "[,\\s]+(?:(?:i|in|и)\\s+)?"
+const NUM_UNIT = "([\\p{L}\\d]+)\\s+\\p{L}+"
+/** Sticky: tried only at a token whose value equals the elapsed years. */
+const ELAPSED_SEQ3 = new RegExp(`${NUM_UNIT}${JOIN}${NUM_UNIT}${JOIN}${NUM_UNIT}`, "uy")
+const ELAPSED_SEQ2 = new RegExp(`${NUM_UNIT}${JOIN}${NUM_UNIT}`, "uy")
+const TOKEN = /(?<![\p{L}\d])[\p{L}\d]+/gu
+
+/**
+ * Masks the answer's own restatement of a computed elapsed time, in digits or in words:
+ * "4 godine, 4 mjeseca i 14 dana", "četiri godine, četiri mjeseca i 14 dana".
+ */
+function maskElapsedRestatements(s: string, rows: Elapsed[]): string {
+  let out = s
+  const num = (w: string | undefined) => (w == null ? null : wordValue(w.toLowerCase()))
+  for (const e of rows) {
+    for (const t of s.matchAll(TOKEN)) {
+      if (num(t[0]) !== e.years) continue
+      const i = t.index ?? 0
+      for (const [re, withDays] of [[ELAPSED_SEQ3, true], [ELAPSED_SEQ2, false]] as const) {
+        re.lastIndex = i
+        const m = re.exec(s)
+        if (m && num(m[2]) === e.months && (!withDays || num(m[3]) === e.days)) {
+          out = out.slice(0, i) + " ".repeat(m[0].length) + out.slice(i + m[0].length)
+          break
+        }
+      }
+    }
+    out = out.replace(new RegExp(`\\b${e.totalDays}\\s+\\p{L}+`, "gu"), (m) => " ".repeat(m.length))
+  }
+  return out
+}
+
+/**
+ * A barred conclusion not negated or hedged in its own clause. The clause runs between the
+ * nearest , ; : on either side of the match, so a hedge elsewhere in the sentence
+ * ("razmotriti mogućnost pregovora, s obzirom na vjerovatnoću da će sud odbiti tužbu zbog
+ * zastarjelosti") does not cover it, and "Rizik da sud prihvati prigovor zastarjelosti" stays a hedge.
+ */
+const BARRED_G = new RegExp(BARRED.source, "giu")
+function isUnhedgedBarred(s: string): boolean {
+  if (RISK_SENTENCE.test(s)) return false
+  for (const m of s.matchAll(BARRED_G)) {
+    const i = m.index ?? 0
+    const start = Math.max(s.lastIndexOf(",", i), s.lastIndexOf(";", i), s.lastIndexOf(":", i)) + 1
+    const after = s.slice(i + m[0].length).search(/[,;:]/)
+    const clause = s.slice(start, after < 0 ? s.length : i + m[0].length + after)
+    if (!NEGATION.test(clause) && !HEDGE.test(clause)) return true
+  }
+  return false
+}
+
+function wordsToNumber(s: string): number | null {
+  const parts = s.toLowerCase().split(/\s+(?:i|in|и)\s+/u)
+  const v = wordValue(parts[0]!)
+  return v
+}
+
+function yearsOf(e: Elapsed): number {
+  return e.years + e.months / 12 + e.days / 365.25
+}
+
+export type LimitationIssueKind =
+  | "elapsed"
+  | "period"
+  | "expired"
+  | "barred_no_basis"
+  | "barred_uncited"
+  | "barred_arith"
+  | "barred_wrong_article"
+  | "barred_conflict"
+export type LimitationIssue = { kind: LimitationIssueKind; message: string }
+
+/** Messages only (the retry prompt and older callers). */
+export function checkLimitationAnswer(content: string, f: LimitationFacts): string[] {
+  return checkLimitationIssues(content, f).map((i) => i.message)
+}
+
+export function checkLimitationIssues(content: string, f: LimitationFacts): LimitationIssue[] {
+  const issues: LimitationIssue[] = []
+  const kindOf = (msg: string): LimitationIssueKind =>
+    /^You wrote that (a|the) .* period had run out/.test(msg) ? "expired"
+      : /^You wrote "/.test(msg) ? "elapsed"
+        : /^You stated a period/.test(msg) ? "period"
+          : /did not cite the governing article/.test(msg) ? "barred_uncited"
+            : /for the article\(s\) you cite|for the governing article/.test(msg) ? "barred_arith"
+              : /but the governing article for this claim is/.test(msg) ? "barred_wrong_article"
+                : /the articles you cite disagree/.test(msg) ? "barred_conflict"
+                  : "barred_no_basis"
+  const errors = { push: (msg: string) => issues.push({ kind: kindOf(msg), message: msg }) }
+  const text = content.split("---META---")[0] ?? content
+  const sents = splitAnswerSentences(text)
+  const rows = f.elapsedRows.map((r) => r.elapsed)
+  const allowed = new Set(f.periods.map((p) => `${p.value}${p.unit}`))
+  const stated = new Set<string>()
+  const anchorArticles = new Set(f.periods.map((p) => p.article))
+  const cited = new Set<string>()
+  for (const m of text.matchAll(CITED_ARTICLE)) {
+    const a = (m[1] ?? m[2] ?? "").toLowerCase()
+    if (anchorArticles.has(a)) cited.add(a)
+  }
+  /** The periods "both / all periods" refers to: the governing article's, else the cited anchor articles'. */
+  const reliedOn = f.periods.filter((p) => (f.governing ? p.article === f.governing.article : cited.has(p.article)))
+
+  for (const s of sents) {
+    // (a) elapsed claims
+    let masked = maskElapsedRestatements(s, rows)
+    for (const m of s.matchAll(ELAPSED_CUE)) {
+      masked = masked.replace(m[0], " ".repeat(m[0].length))
+      const n = wordsToNumber(m[2]!)
+      if (n == null) continue
+      const unit = /^(mjesec|mesec|месец)/iu.test(m[3]!) ? 1 / 12 : 1
+      const claim = n * unit
+      const less = /manje|мање|manj/iu.test(m[1]!)
+      if (!rows.length) {
+        errors.push(`You wrote "${m[0]}", but no elapsed time could be computed from the case facts.`)
+        continue
+      }
+      const ok = rows.some((e) => (less ? yearsOf(e) < claim : yearsOf(e) > claim))
+      if (!ok) errors.push(`You wrote "${m[0]}", but the computed elapsed time is ${rows.map((e) => `${e.years} years, ${e.months} months and ${e.days} days`).join("; ")}.`)
+    }
+    for (const m of s.matchAll(ELAPSED_VERB)) {
+      const years = wordValue(m[2]!.toLowerCase())
+      if (years == null) continue
+      masked = masked.replace(m[0], " ".repeat(m[0].length))
+      const months = m[4] ? wordValue(m[4].toLowerCase()) : null
+      if (!rows.length) {
+        errors.push(`You wrote "${m[0]}", but no elapsed time could be computed from the case facts.`)
+        continue
+      }
+      const ok = rows.some((e) => e.years === years && (months == null || e.months === months))
+      if (!ok) errors.push(`You wrote "${m[0]}", but the computed elapsed time is ${rows.map((e) => `${e.years} years, ${e.months} months and ${e.days} days`).join("; ")}.`)
+    }
+    // (b) periods asserted in limitation sentences
+    if (LIMITATION_STEM.test(masked) || /\brok\p{L}*|\bрок\p{L}*|zastaralni/iu.test(masked)) {
+      for (const p of extractPeriods(masked)) {
+        stated.add(`${p.value}${p.unit}`)
+        if (!allowed.has(`${p.value}${p.unit}`)) errors.push(`You stated a period of "${p.surface}", which is not among the listed limitation periods. Use only the listed periods.`)
+      }
+    }
+    // expired-period claims: "nakon isteka trogodišnjeg roka", "po preteku triletnega roka",
+    // "nakon isteka roka od tri godine", "po preteku roka treh let"
+    const expired: Array<{ p: Period; surface: string }> = []
+    const beforeExpiry = (at: number | undefined) => {
+      const i = at ?? 0
+      if (BEFORE_EXPIRY.test(s.slice(Math.max(0, i - 12), i))) return true
+      const clause = s.slice(0, i).split(/[,;:]/).pop() ?? ""
+      return CLAUSE_NEGATION.test(clause)
+    }
+    for (const m of s.matchAll(EXPIRED_ADJ)) {
+      if (beforeExpiry(m.index)) continue
+      const p = extractPeriods(m[2]!)[0]
+      if (p) expired.push({ p, surface: m[0] })
+    }
+    for (const m of s.matchAll(EXPIRED_NUM)) {
+      if (beforeExpiry(m.index)) continue
+      const p = extractPeriods(`${m[2]} ${m[3]}`)[0]
+      if (p) expired.push({ p, surface: m[0] })
+    }
+    for (const m of s.matchAll(EXPIRED_ALL)) {
+      if (beforeExpiry(m.index)) continue
+      for (const p of reliedOn) expired.push({ p: { value: p.value, unit: p.unit }, surface: m[0] })
+    }
+    for (const { p, surface } of expired) {
+      stated.add(`${p.value}${p.unit}`)
+      const rel = f.comparisons.filter((c) => c.period.value === p.value && c.period.unit === p.unit)
+      if (!rel.length && rows.length) {
+        const fromDates = f.elapsedRows.map((r) => r.from)
+        const allBefore = f.filing && fromDates.every((d) => cmp(f.filing!, addPeriod(d, p.value, p.unit)) < 0)
+        if (allBefore) errors.push(`You wrote that a ${p.value}-${p.unit} period had run out ("${surface}"), but the filing date is before that period ends.`)
+      } else if (rel.length && rel.every((c) => c.relation !== "after")) {
+        errors.push(`You wrote that the ${p.value}-${p.unit} period had run out ("${surface}"), but the date arithmetic shows the filing date is before that period ends.`)
+      }
+    }
+  }
+
+  // (c) a barred conclusion needs an elapsed time, a governing anchor article the answer names,
+  // and date arithmetic on that article's period(s) that supports it
+  const barredSentences = sents.filter(isUnhedgedBarred)
+  if (barredSentences.length) {
+    if (!rows.length || !f.periods.length) {
+      errors.push(`You concluded that the claim is time-barred ("${barredSentences[0]!.slice(0, 120)}"), but ${!rows.length ? "no elapsed time could be computed" : "no limitation period is available from the sources"}. Say what is missing instead.`)
+    } else {
+      const list = (as: Iterable<string>) => [...as].map((a) => `čl. ${a}`).join(", ")
+      const g = f.governing
+      if (g) {
+        // The user's claim kind fixes the article; citing another one does not support the conclusion.
+        const label = `čl. ${g.article}${g.heading ? ` (${g.heading})` : ""}`
+        if (!cited.has(g.article)) {
+          if (cited.size) errors.push(`You concluded that the claim is time-barred on ${list(cited)}, but the governing article for this claim is ${label}. Apply čl. ${g.article}, or do not conclude that the claim is time-barred.`)
+          else errors.push(`You concluded that the claim is time-barred but did not cite the governing article for this claim, ${label}. Name it, or do not conclude that the claim is time-barred.`)
+        } else if (g.comparisons.length && g.comparisons.every((c) => c.relation !== "after")) {
+          errors.push(`You concluded that the claim is time-barred, but for the governing article ${label} the date arithmetic shows the filing date is before the period ends.`)
+        }
+      } else if (!cited.size) {
+        errors.push(`You concluded that the claim is time-barred but did not cite the governing article from the listed limitation periods (${list(anchorArticles)}). Name it, or do not conclude that the claim is time-barred.`)
+      } else {
+        const compsOf = (a: string) => {
+          const ps = f.periods.filter((p) => p.article === a)
+          return f.comparisons.filter((c) => ps.some((p) => p.value === c.period.value && p.unit === c.period.unit))
+        }
+        const run = [...cited].filter((a) => compsOf(a).some((c) => c.relation === "after"))
+        const notRun = [...cited].filter((a) => compsOf(a).length > 0 && compsOf(a).every((c) => c.relation !== "after"))
+        if (!run.length && notRun.length) {
+          errors.push(`You concluded that the claim is time-barred, but for the article(s) you cite (${list(cited)}) the date arithmetic shows the filing date is before the period ends.`)
+        } else if (run.length && notRun.length) {
+          errors.push(`You concluded that the claim is time-barred, but the articles you cite disagree: the period of ${list(run)} has run out, the period of ${list(notRun)} has not. State which one governs this claim and why, or do not conclude that the claim is time-barred.`)
+        }
+      }
+    }
+  }
+  const seen = new Set<string>()
+  return issues.filter((i) => (seen.has(i.message) ? false : (seen.add(i.message), true)))
+}
+
+/* ------------------------------------------------------------------ */
+/* Fallback: a failed retry never ships a barred conclusion            */
+/* ------------------------------------------------------------------ */
+
+type Lang = "sr" | "bs" | "hr" | "me" | "sl" | "en"
+
+export function langOf(outputLanguage: string | null | undefined): Lang {
+  const l = (outputLanguage ?? "").toLowerCase()
+  if (l.includes("serb")) return "sr"
+  if (l.includes("bosn")) return "bs"
+  if (l.includes("croat")) return "hr"
+  if (l.includes("montenegr")) return "me"
+  if (l.includes("sloven")) return "sl"
+  return "en"
+}
+
+/** BCS plural: one / few / many (11–14 take many). */
+function bcs(n: number, one: string, few: string, many: string) {
+  const d = n % 10, h = n % 100
+  if (d === 1 && h !== 11) return `${n} ${one}`
+  if (d >= 2 && d <= 4 && (h < 12 || h > 14)) return `${n} ${few}`
+  return `${n} ${many}`
+}
+/** Slovene plural: 1 / 2 / 3–4 / 5+ (by the last two digits). */
+function sl(n: number, one: string, two: string, few: string, many: string) {
+  const h = n % 100
+  if (h === 1) return `${n} ${one}`
+  if (h === 2) return `${n} ${two}`
+  if (h === 3 || h === 4) return `${n} ${few}`
+  return `${n} ${many}`
+}
+
+const TEXT: Record<Lang, {
+  intro: string
+  established: string
+  elapsed: (from: string, to: string, filing: boolean, e: Elapsed) => string
+  periodsHead: (law: string) => string
+  noPeriods: string
+  missing: string
+  governing: string
+  gap: (g: GapCode) => string
+  period: (p: Period) => string
+}> = {
+  sr: {
+    intro: "Merodavni rok zastarelosti nije bilo moguće pouzdano utvrditi iz izvora, pa se ne može zaključiti da je potraživanje zastarelo.",
+    established: "Utvrđeno je:",
+    elapsed: (f, t, fil, e) => `od ${f} do ${t}${fil ? " (podnošenje tužbe)" : ""} proteklo je ${bcs(e.years, "godina", "godine", "godina")}, ${bcs(e.months, "mesec", "meseca", "meseci")} i ${bcs(e.days, "dan", "dana", "dana")}`,
+    periodsHead: (law) => `Rokovi zastarelosti iz zakona ${law}:`,
+    noPeriods: "Rokovi zastarelosti nisu dostupni iz izvora.",
+    missing: "Nedostaje:",
+    governing: "potvrda koji se od navedenih rokova primenjuje na ovo potraživanje",
+    gap: (g) => g.code === "no_dates" ? "datumi u činjenicama predmeta (u obliku dan.mesec.godina)"
+      : g.code === "no_filing" ? `datum podnošenja tužbe (proteklo vreme je izračunato do danas, ${g.today})`
+      : g.code === "imprecise" ? `tačan dan za „${g.text}"`
+      : g.code === "no_act" ? "zakon o obligacionim odnosima za ovu jurisdikciju u bazi podataka"
+      : "odredbe o rokovima zastarelosti iz zakona o obligacionim odnosima",
+    period: (p) => p.unit === "year" ? bcs(p.value, "godina", "godine", "godina") : p.unit === "month" ? bcs(p.value, "mesec", "meseca", "meseci") : bcs(p.value, "dan", "dana", "dana"),
+  },
+  bs: {
+    intro: "Mjerodavni rok zastarjelosti nije bilo moguće pouzdano utvrditi iz izvora, pa se ne može zaključiti da je potraživanje zastarjelo.",
+    established: "Utvrđeno je:",
+    elapsed: (f, t, fil, e) => `od ${f} do ${t}${fil ? " (podnošenje tužbe)" : ""} proteklo je ${bcs(e.years, "godina", "godine", "godina")}, ${bcs(e.months, "mjesec", "mjeseca", "mjeseci")} i ${bcs(e.days, "dan", "dana", "dana")}`,
+    periodsHead: (law) => `Rokovi zastarjelosti iz zakona ${law}:`,
+    noPeriods: "Rokovi zastarjelosti nisu dostupni iz izvora.",
+    missing: "Nedostaje:",
+    governing: "potvrda koji se od navedenih rokova primjenjuje na ovo potraživanje",
+    gap: (g) => g.code === "no_dates" ? "datumi u činjenicama predmeta (u obliku dan.mjesec.godina)"
+      : g.code === "no_filing" ? `datum podnošenja tužbe (proteklo vrijeme je izračunato do danas, ${g.today})`
+      : g.code === "imprecise" ? `tačan dan za „${g.text}"`
+      : g.code === "no_act" ? "zakon o obligacionim odnosima za ovu jurisdikciju u bazi podataka"
+      : "odredbe o rokovima zastarjelosti iz zakona o obligacionim odnosima",
+    period: (p) => p.unit === "year" ? bcs(p.value, "godina", "godine", "godina") : p.unit === "month" ? bcs(p.value, "mjesec", "mjeseca", "mjeseci") : bcs(p.value, "dan", "dana", "dana"),
+  },
+  me: {
+    intro: "Mjerodavni rok zastarjelosti nije bilo moguće pouzdano utvrditi iz izvora, pa se ne može zaključiti da je potraživanje zastarjelo.",
+    established: "Utvrđeno je:",
+    elapsed: (f, t, fil, e) => `od ${f} do ${t}${fil ? " (podnošenje tužbe)" : ""} proteklo je ${bcs(e.years, "godina", "godine", "godina")}, ${bcs(e.months, "mjesec", "mjeseca", "mjeseci")} i ${bcs(e.days, "dan", "dana", "dana")}`,
+    periodsHead: (law) => `Rokovi zastarjelosti iz zakona ${law}:`,
+    noPeriods: "Rokovi zastarjelosti nijesu dostupni iz izvora.",
+    missing: "Nedostaje:",
+    governing: "potvrda koji se od navedenih rokova primjenjuje na ovo potraživanje",
+    gap: (g) => g.code === "no_dates" ? "datumi u činjenicama predmeta (u obliku dan.mjesec.godina)"
+      : g.code === "no_filing" ? `datum podnošenja tužbe (proteklo vrijeme je izračunato do danas, ${g.today})`
+      : g.code === "imprecise" ? `tačan dan za „${g.text}"`
+      : g.code === "no_act" ? "zakon o obligacionim odnosima za ovu jurisdikciju u bazi podataka"
+      : "odredbe o rokovima zastarjelosti iz zakona o obligacionim odnosima",
+    period: (p) => p.unit === "year" ? bcs(p.value, "godina", "godine", "godina") : p.unit === "month" ? bcs(p.value, "mjesec", "mjeseca", "mjeseci") : bcs(p.value, "dan", "dana", "dana"),
+  },
+  hr: {
+    intro: "Mjerodavni rok zastare nije bilo moguće pouzdano utvrditi iz izvora, pa se ne može zaključiti da je tražbina zastarjela.",
+    established: "Utvrđeno je:",
+    elapsed: (f, t, fil, e) => `od ${f} do ${t}${fil ? " (podnošenje tužbe)" : ""} proteklo je ${bcs(e.years, "godina", "godine", "godina")}, ${bcs(e.months, "mjesec", "mjeseca", "mjeseci")} i ${bcs(e.days, "dan", "dana", "dana")}`,
+    periodsHead: (law) => `Rokovi zastare iz zakona ${law}:`,
+    noPeriods: "Rokovi zastare nisu dostupni iz izvora.",
+    missing: "Nedostaje:",
+    governing: "potvrda koji se od navedenih rokova primjenjuje na ovu tražbinu",
+    gap: (g) => g.code === "no_dates" ? "datumi u činjenicama predmeta (u obliku dan.mjesec.godina)"
+      : g.code === "no_filing" ? `datum podnošenja tužbe (proteklo vrijeme izračunato je do danas, ${g.today})`
+      : g.code === "imprecise" ? `točan dan za „${g.text}"`
+      : g.code === "no_act" ? "zakon o obveznim odnosima za ovu jurisdikciju u bazi podataka"
+      : "odredbe o rokovima zastare iz zakona o obveznim odnosima",
+    period: (p) => p.unit === "year" ? bcs(p.value, "godina", "godine", "godina") : p.unit === "month" ? bcs(p.value, "mjesec", "mjeseca", "mjeseci") : bcs(p.value, "dan", "dana", "dana"),
+  },
+  sl: {
+    intro: "Odločilnega zastaralnega roka iz virov ni bilo mogoče zanesljivo ugotoviti, zato ni mogoče sklepati, da je terjatev zastarala.",
+    established: "Ugotovljeno:",
+    elapsed: (f, t, fil, e) => `od ${f} do ${t}${fil ? " (vložitev tožbe)" : ""} je preteklo ${sl(e.years, "leto", "leti", "leta", "let")}, ${sl(e.months, "mesec", "meseca", "meseci", "mesecev")} in ${sl(e.days, "dan", "dneva", "dnevi", "dni")}`,
+    periodsHead: (law) => `Zastaralni roki iz zakona ${law}:`,
+    noPeriods: "Zastaralni roki iz virov niso na voljo.",
+    missing: "Manjka:",
+    governing: "potrditev, kateri od navedenih rokov velja za to terjatev",
+    gap: (g) => g.code === "no_dates" ? "datumi v dejstvih zadeve (v obliki dan.mesec.leto)"
+      : g.code === "no_filing" ? `datum vložitve tožbe (pretečeni čas je izračunan do danes, ${g.today})`
+      : g.code === "imprecise" ? `točen dan za „${g.text}"`
+      : g.code === "no_act" ? "obligacijski zakonik za to pristojnost v podatkovni zbirki"
+      : "določbe o zastaralnih rokih iz obligacijskega zakonika",
+    period: (p) => p.unit === "year" ? sl(p.value, "leto", "leti", "leta", "let") : p.unit === "month" ? sl(p.value, "mesec", "meseca", "meseci", "mesecev") : sl(p.value, "dan", "dneva", "dnevi", "dni"),
+  },
+  en: {
+    intro: "The governing limitation period could not be confirmed from the sources, so this analysis does not conclude that the claim is time-barred.",
+    established: "Established:",
+    elapsed: (f, t, fil, e) => `from ${f} to ${t}${fil ? " (filing of the claim)" : ""}: ${e.years} year${e.years === 1 ? "" : "s"}, ${e.months} month${e.months === 1 ? "" : "s"} and ${e.days} day${e.days === 1 ? "" : "s"}`,
+    periodsHead: (law) => `Limitation periods in ${law}:`,
+    noPeriods: "No limitation periods are available from the sources.",
+    missing: "Missing:",
+    governing: "confirmation of which of these periods governs this claim",
+    gap: (g) => g.code === "no_dates" ? "day-precise dates in the case facts (d.m.yyyy)"
+      : g.code === "no_filing" ? `the filing date (elapsed time was computed to today, ${g.today})`
+      : g.code === "imprecise" ? `the exact day for "${g.text}"`
+      : g.code === "no_act" ? "an obligations act for this jurisdiction in the database"
+      : "the limitation provisions of the obligations act",
+    period: (p) => `${p.value} ${p.unit}${p.value === 1 ? "" : "s"}`,
+  },
+}
+
+type Rel = Comparison["relation"]
+/** Fallback text when the user's claim kind fixed the governing article. */
+const GOV_TEXT: Record<Lang, { intro: (a: string) => string; line: (a: string, h: string, period: string, from: string, ends: string, filing: string, rel: Rel) => string }> = {
+  sr: {
+    intro: (a) => `Zaključak odgovora o zastarelosti nije bilo moguće uskladiti sa merodavnim rokom (čl. ${a}), pa ga ova analiza ne iznosi.`,
+    line: (a, h, p, from, ends, filing, rel) => `merodavni rok, čl. ${a}${h ? ` (${h})` : ""}: ${p}; računato od ${from} ističe ${ends}; tužba je podneta ${filing}, ${rel === "before" ? "pre isteka roka" : rel === "on" ? "na dan isteka roka" : "posle isteka roka"}`,
+  },
+  bs: {
+    intro: (a) => `Zaključak odgovora o zastarjelosti nije bilo moguće uskladiti s mjerodavnim rokom (čl. ${a}), pa ga ova analiza ne iznosi.`,
+    line: (a, h, p, from, ends, filing, rel) => `mjerodavni rok, čl. ${a}${h ? ` (${h})` : ""}: ${p}; računato od ${from} ističe ${ends}; tužba je podnesena ${filing}, ${rel === "before" ? "prije isteka roka" : rel === "on" ? "na dan isteka roka" : "nakon isteka roka"}`,
+  },
+  me: {
+    intro: (a) => `Zaključak odgovora o zastarjelosti nije bilo moguće uskladiti s mjerodavnim rokom (čl. ${a}), pa ga ova analiza ne iznosi.`,
+    line: (a, h, p, from, ends, filing, rel) => `mjerodavni rok, čl. ${a}${h ? ` (${h})` : ""}: ${p}; računato od ${from} ističe ${ends}; tužba je podnijeta ${filing}, ${rel === "before" ? "prije isteka roka" : rel === "on" ? "na dan isteka roka" : "nakon isteka roka"}`,
+  },
+  hr: {
+    intro: (a) => `Zaključak odgovora o zastari nije bilo moguće uskladiti s mjerodavnim rokom (čl. ${a}), pa ga ova analiza ne iznosi.`,
+    line: (a, h, p, from, ends, filing, rel) => `mjerodavni rok, čl. ${a}${h ? ` (${h})` : ""}: ${p}; računajući od ${from} istječe ${ends}; tužba je podnesena ${filing}, ${rel === "before" ? "prije isteka roka" : rel === "on" ? "na dan isteka roka" : "nakon isteka roka"}`,
+  },
+  sl: {
+    intro: (a) => `Sklepa odgovora o zastaranju ni bilo mogoče uskladiti z odločilnim rokom (čl. ${a}), zato ga ta analiza ne navaja.`,
+    line: (a, h, p, from, ends, filing, rel) => `odločilni rok, čl. ${a}${h ? ` (${h})` : ""}: ${p}; računano od ${from} poteče ${ends}; tožba je bila vložena ${filing}, ${rel === "before" ? "pred iztekom roka" : rel === "on" ? "na dan izteka roka" : "po izteku roka"}`,
+  },
+  en: {
+    intro: (a) => `The answer's limitation conclusion could not be reconciled with the governing period (art. ${a}), so this analysis does not state it.`,
+    line: (a, h, p, from, ends, filing, rel) => `governing period, art. ${a}${h ? ` (${h})` : ""}: ${p}; counted from ${from} it ends on ${ends}; the claim was filed on ${filing}, ${rel === "before" ? "before the period ends" : rel === "on" ? "on the day the period ends" : "after the period ends"}`,
+  },
+}
+
+/**
+ * The article's own rubrika without the section label before it:
+ * "2. odsek: ČAS, KI JE POTREBEN ZA ZASTARANJE Splošni zastaralni rok" -> "Splošni zastaralni rok",
+ * "Odsek 2 Vreme potrebno za zastarelost Opšti rok zastarelosti" -> "Opšti rok zastarelosti".
+ */
+export function articleRubrika(heading: string): string {
+  let s = heading.replace(/^\d+\.\s*\p{L}+:\s*/u, "").replace(/^(?:Odsjek|Odsek|Odjeljak|Odeljak|Одсек|Одељак)\s+\d+\.?\s+/u, "")
+  s = s.replace(/^(?:[\p{Lu}\d.:,]+\s+)+(?=\p{Lu}\p{Ll})/u, "")
+  return (s.split(/(?<=\p{Ll})\s+(?=\p{Lu}\p{Ll})/u).pop() ?? "").trim()
+}
+
+/** The program-written limitation statement that replaces a conclusion the guard could not fix. */
+export function limitationFallbackStatement(f: LimitationFacts, outputLanguage: string | null | undefined): string {
+  const t = TEXT[langOf(outputLanguage)]
+  const gov = f.governing
+  const gt = GOV_TEXT[langOf(outputLanguage)]
+  const lines: string[] = [gov ? gt.intro(gov.article) : t.intro, "", t.established]
+  for (const r of f.elapsedRows) lines.push(`- ${t.elapsed(fmtDate(r.from), fmtDate(r.to), r.toIsFiling, r.elapsed)}`)
+  if (!f.elapsedRows.length) lines.push(`- ${t.gap({ code: "no_dates" })}`)
+  if (gov) {
+    // The governing article is known: show its arithmetic, not the whole section.
+    for (const c of gov.comparisons) lines.push(`- ${gt.line(gov.article, gov.heading, t.period(c.period), fmtDate(c.from), fmtDate(c.ends), fmtDate(c.filing), c.relation)}`)
+    if (!gov.comparisons.length) lines.push(`- čl. ${gov.article}${gov.heading ? ` (${gov.heading})` : ""}: ${gov.periods.map((p) => t.period(p)).join(" / ")}`)
+    if (f.gapCodes.length) {
+      lines.push("", t.missing)
+      for (const g of f.gapCodes) lines.push(`- ${t.gap(g)}`)
+    }
+    return lines.join("\n")
+  }
+  lines.push("")
+  if (f.periods.length && f.law) {
+    // A stored law_name_local shown to a person goes through the display normaliser.
+    lines.push(t.periodsHead(normaliseLawName(f.law)))
+    const byArticle = new Map<string, ArticlePeriod[]>()
+    for (const p of f.periods) byArticle.set(p.article, [...(byArticle.get(p.article) ?? []), p])
+    for (const [article, ps] of byArticle) {
+      const heading = articleRubrika(ps[0]!.heading)
+      lines.push(`- čl. ${article}${heading ? ` (${heading})` : ""}: ${ps.map((p) => t.period(p)).join(" / ")}`)
+    }
+  } else {
+    lines.push(t.noPeriods)
+  }
+  lines.push("", t.missing, `- ${t.governing}`)
+  for (const g of f.gapCodes) lines.push(`- ${t.gap(g)}`)
+  return lines.join("\n")
+}
+
+function isExpiryClaim(s: string): boolean {
+  for (const re of [EXPIRED_ADJ, EXPIRED_NUM]) {
+    for (const m of s.matchAll(re)) {
+      const i = m.index ?? 0
+      if (BEFORE_EXPIRY.test(s.slice(Math.max(0, i - 12), i))) continue
+      if (CLAUSE_NEGATION.test(s.slice(0, i).split(/[,;:]/).pop() ?? "")) continue
+      return true
+    }
+  }
+  return false
+}
+
+const isBarredClaim = (s: string) => isUnhedgedBarred(s) || isExpiryClaim(s)
+
+/** The confidence line and the removal note the fallback writes into the body. */
+const FALLBACK_BODY: Record<Lang, { low: string; removed: string; govLow: string; govRemoved: string }> = {
+  sr: {
+    low: "Nizak — merodavni rok zastarelosti nije potvrđen iz izvora.",
+    removed: "Delovi analize koji su se oslanjali na određeni rok zastarelosti ili na član o zastarelosti uklonjeni su, jer merodavni rok nije potvrđen.",
+    govLow: "Nizak — zaključak odgovora o zastarelosti nije usklađen sa merodavnim rokom.",
+    govRemoved: "Delovi analize koji su se oslanjali na rok zastarelosti ili na član o zastarelosti uklonjeni su, jer nisu usklađeni sa merodavnim rokom.",
+  },
+  bs: {
+    low: "Nizak — mjerodavni rok zastarjelosti nije potvrđen iz izvora.",
+    removed: "Dijelovi analize koji su se oslanjali na određeni rok zastarjelosti ili na član o zastarjelosti uklonjeni su, jer mjerodavni rok nije potvrđen.",
+    govLow: "Nizak — zaključak odgovora o zastarjelosti nije usklađen s mjerodavnim rokom.",
+    govRemoved: "Dijelovi analize koji su se oslanjali na rok zastarjelosti ili na član o zastarjelosti uklonjeni su, jer nisu usklađeni s mjerodavnim rokom.",
+  },
+  me: {
+    low: "Nizak — mjerodavni rok zastarjelosti nije potvrđen iz izvora.",
+    removed: "Djelovi analize koji su se oslanjali na određeni rok zastarjelosti ili na član o zastarjelosti uklonjeni su, jer mjerodavni rok nije potvrđen.",
+    govLow: "Nizak — zaključak odgovora o zastarjelosti nije usklađen s mjerodavnim rokom.",
+    govRemoved: "Djelovi analize koji su se oslanjali na rok zastarjelosti ili na član o zastarjelosti uklonjeni su, jer nijesu usklađeni s mjerodavnim rokom.",
+  },
+  hr: {
+    low: "Niska — mjerodavni rok zastare nije potvrđen iz izvora.",
+    removed: "Dijelovi analize koji su se oslanjali na određeni rok zastare ili na članak o zastari uklonjeni su jer mjerodavni rok nije potvrđen.",
+    govLow: "Niska — zaključak odgovora o zastari nije usklađen s mjerodavnim rokom.",
+    govRemoved: "Dijelovi analize koji su se oslanjali na rok zastare ili na članak o zastari uklonjeni su jer nisu usklađeni s mjerodavnim rokom.",
+  },
+  sl: {
+    low: "Nizka — odločilni zastaralni rok iz virov ni potrjen.",
+    removed: "Deli analize, ki so se opirali na določen zastaralni rok ali na člen o zastaranju, so odstranjeni, ker odločilni rok ni potrjen.",
+    govLow: "Nizka — sklep odgovora o zastaranju ni usklajen z odločilnim rokom.",
+    govRemoved: "Deli analize, ki so se opirali na zastaralni rok ali na člen o zastaranju, so odstranjeni, ker niso usklajeni z odločilnim rokom.",
+  },
+  en: {
+    low: "Low — the governing limitation period is not confirmed from the sources.",
+    removed: "Parts of the analysis that relied on a particular limitation period or limitation article were removed, because the governing period is not confirmed.",
+    govLow: "Low — the answer's limitation conclusion does not match the governing period.",
+    govRemoved: "Parts of the analysis that relied on a limitation period or limitation article were removed, because they do not match the governing period.",
+  },
+}
+
+/** Connectives that point back at a previous sentence; they read as broken once that sentence is removed. */
+const LEADING_CONNECTOR =
+  /^(?:Takođe|Također|Isto tako|Osim toga|Pored toga|Nadalje|Međutim|Stoga|Zato|Dakle|Такође|Осим тога|Међутим|Стога|Зато|Prav tako|Poleg tega|Vendar|Tudi|Also|Additionally|Moreover|Furthermore|However|Therefore|Thus)(?!\p{L}),?\s+/u
+
+function dropLeadingConnector(s: string): string {
+  const m = LEADING_CONNECTOR.exec(s)
+  if (!m) return s
+  const rest = s.slice(m[0].length)
+  return rest.charAt(0).toLocaleUpperCase() + rest.slice(1)
+}
+
+/** Split an answer line into sentences only before a capital letter: "(čl. 371" and "1.6.2022. godine" stay whole. */
+const splitBodySentences = (body: string) => body.split(/(?<=[.!?])\s+(?=[\p{Lu}„"])/u)
+
+/**
+ * Limitation reasoning the fallback cannot stand behind: a barred or expiry claim, a stated
+ * limitation period (the computed elapsed time masked, as the checker does), or a citation of an
+ * article of the limitation section, since which of those governs is what could not be confirmed.
+ */
+function isLimitationReasoning(s: string, f: LimitationFacts): boolean {
+  if (isBarredClaim(s)) return true
+  let masked = maskElapsedRestatements(s, f.elapsedRows.map((r) => r.elapsed))
+  for (const re of [ELAPSED_CUE, ELAPSED_VERB]) for (const m of s.matchAll(re)) masked = masked.replace(m[0], " ".repeat(m[0].length))
+  if ((LIMITATION_STEM.test(masked) || /\brok\p{L}*|\bрок\p{L}*|zastaralni/iu.test(masked)) && extractPeriods(masked).length) return true
+  const anchorArticles = new Set(f.periods.map((p) => p.article))
+  for (const m of s.matchAll(CITED_ARTICLE)) if (anchorArticles.has((m[1] ?? m[2] ?? "").toLowerCase())) return true
+  return false
+}
+
+/**
+ * Replaces the outcome section (the "1)" title of the page's system prompt up to the "2)" title)
+ * with the program-written statement, the confidence section (to the "3)" title) with a low line,
+ * and removes the limitation reasoning from every other section, with one note when anything was
+ * removed. Sets the confidence footer to low. Without recognisable titles the statement goes on top.
+ */
+export function applyLimitationFallback(content: string, f: LimitationFacts, systemPrompt: string, outputLanguage: string | null | undefined): string {
+  return applyLimitationFallbackDetailed(content, f, systemPrompt, outputLanguage).content
+}
+
+export function applyLimitationFallbackDetailed(
+  content: string,
+  f: LimitationFacts,
+  systemPrompt: string,
+  outputLanguage: string | null | undefined,
+): { content: string; removed: string[] } {
+  const statement = limitationFallbackStatement(f, outputLanguage)
+  const body = FALLBACK_BODY[langOf(outputLanguage)]
+  const [visibleRaw, ...metaParts] = content.split("---META---")
+  const visible = (visibleRaw ?? "").trimEnd()
+  const title = (n: number) => new RegExp(`^${n}\\)\\s*(.+)$`, "m").exec(systemPrompt)?.[1]?.trim()
+  const title1 = title(1), title2 = title(2), title3 = title(3)
+  const lines = visible.split("\n")
+  const norm = (s: string) => s.replace(/[*#_]/g, "").trim().toUpperCase()
+  const i1 = title1 ? lines.findIndex((l) => norm(l).includes(title1.toUpperCase())) : -1
+  const i2 = title2 ? lines.findIndex((l, i) => i > i1 && norm(l).includes(title2.toUpperCase())) : -1
+  const titles = [3, 4, 5, 6].map(title).filter((x): x is string => !!x).map((x) => x.toUpperCase())
+  const isTitle = (l: string) => titles.some((t) => norm(l).includes(t))
+  // The confidence section ends at the next section title, whichever the answer has (3 may be missing).
+  const i3 = title3 && i2 >= 0 ? lines.findIndex((l, i) => i > i2 && isTitle(l)) : -1
+
+  const removed: string[] = []
+  const clean = (ls: string[]) => {
+    // A kept sentence that the removal made first, in its line or in its section, loses a leading
+    // connector ("Takođe, može…" -> "Može…"). A sentence that was first in the model's text keeps it.
+    let removedInSection = false
+    let keptInSection = false
+    return ls.flatMap((line) => {
+      if (isTitle(line)) {
+        removedInSection = false
+        keptInSection = false
+        return [line]
+      }
+      const prefix = /^\s*(?:[-•*]|\d+\))\s*/.exec(line)?.[0] ?? ""
+      const text = line.slice(prefix.length)
+      if (!text.trim()) return [line]
+      const kept: string[] = []
+      let removedInLine = false
+      for (const s of splitBodySentences(text)) {
+        if (isLimitationReasoning(s, f)) {
+          removed.push(s.trim())
+          removedInLine = true
+          removedInSection = true
+          continue
+        }
+        const madeFirst = !kept.length && (removedInLine || (removedInSection && !keptInSection))
+        kept.push(madeFirst ? dropLeadingConnector(s) : s)
+        keptInSection = true
+      }
+      if (!kept.length) return []
+      return [prefix + kept.join(" ")]
+    })
+  }
+  // The confidence section's own words would contradict the low footer.
+  const rest = (from: number) => {
+    if (from < 0) return clean(lines)
+    if (i3 > from) return [lines[from]!, (f.governing ? body.govLow : body.low), "", ...clean(lines.slice(i3))]
+    return clean(lines.slice(from))
+  }
+
+  let out: string[]
+  let tail: string[]
+  let head: string[]
+  if (i1 >= 0) {
+    const headLine = lines[i1]!
+    const at = norm(headLine).indexOf(title1!.toUpperCase())
+    const heading = at >= 0 ? headLine.replace(/[*#_]/g, "").trim().slice(0, at + title1!.length) : headLine
+    head = [...lines.slice(0, i1), heading, ""]
+    tail = i2 > i1 ? rest(i2) : []
+  } else {
+    head = []
+    tail = rest(i2)
+  }
+  // A section the removal emptied keeps its title with a dash, not a bare heading.
+  const marked: string[] = []
+  tail.forEach((l, i) => {
+    marked.push(l)
+    if (!isTitle(l)) return
+    const next = tail.slice(i + 1).find((x) => x.trim())
+    if (next === undefined || isTitle(next)) marked.push("—")
+  })
+  const note = removed.length ? ["", f.governing ? body.govRemoved : body.removed] : []
+  out = [...head, statement, ...note, "", ...marked]
+  const meta = metaParts.join("---META---")
+  const footer = meta.trim()
+    ? meta.replace(/CONFIDENCE_LEVEL:\s*\w+/i, "CONFIDENCE_LEVEL: low")
+    : "\nCONFIDENCE_LEVEL: low\n"
+  return { content: `${out.join("\n").replace(/\n{3,}/g, "\n\n").trimEnd()}\n---META---${footer.startsWith("\n") ? "" : "\n"}${footer}`, removed }
+}
+
+/* ------------------------------------------------------------------ */
+/* Generate, check, retry once, fall back                              */
+/* ------------------------------------------------------------------ */
+
+export type PredictionCall = (systemPrompt: string, userPrompt: string) => Promise<{ content: string; tokensUsed: number; costUsd: number }>
+export type PredictionAttempt = { attempt: number; errors: string[]; kinds: LimitationIssueKind[]; ms: number }
+
+const FALLBACK_KINDS: LimitationIssueKind[] = ["expired", "barred_no_basis", "barred_uncited", "barred_arith", "barred_wrong_article", "barred_conflict"]
+
+function retryPrompt(original: string, previous: string, errors: string[]): string {
+  return (
+    `${original}\n\n` +
+    `Your previous answer was:\n<<<\n${previous.split("---META---")[0]!.trim()}\n>>>\n\n` +
+    `It broke the LIMITATION RULES of the computed limitation facts:\n${errors.map((e) => `- ${e}`).join("\n")}\n\n` +
+    "Write the whole answer again, in the same format and language, using only the computed limitation facts for dates, elapsed time and periods."
+  )
+}
+
+export async function generatePredictionWithGuard(opts: {
+  call: PredictionCall
+  systemPrompt: string
+  userPrompt: string
+  facts: LimitationFacts
+  outputLanguage?: string | null
+  now?: () => number
+}): Promise<{ content: string; tokensUsed: number; costUsd: number; attempts: PredictionAttempt[]; fallback: boolean; fallbackKinds: LimitationIssueKind[]; fallbackRemoved: number }> {
+  const clock = opts.now ?? Date.now
+  const attempts: PredictionAttempt[] = []
+  let tokensUsed = 0
+  let costUsd = 0
+  let userPrompt = opts.userPrompt
+  let content = ""
+  let issues: LimitationIssue[] = []
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const t0 = clock()
+    const reply = await opts.call(opts.systemPrompt, userPrompt)
+    const ms = clock() - t0
+    tokensUsed += reply.tokensUsed
+    costUsd += reply.costUsd
+    content = reply.content
+    issues = checkLimitationIssues(content, opts.facts)
+    attempts.push({ attempt, errors: issues.map((i) => i.message), kinds: issues.map((i) => i.kind), ms })
+    if (!issues.length) break
+    userPrompt = retryPrompt(opts.userPrompt, content, issues.map((i) => i.message))
+  }
+  const fallbackKinds = [...new Set(issues.map((i) => i.kind).filter((k) => FALLBACK_KINDS.includes(k)))]
+  const fallback = attempts.length === 2 && fallbackKinds.length > 0
+  let fallbackRemoved = 0
+  if (fallback) {
+    const applied = applyLimitationFallbackDetailed(content, opts.facts, opts.systemPrompt, opts.outputLanguage)
+    content = applied.content
+    fallbackRemoved = applied.removed.length
+  }
+  return { content, tokensUsed, costUsd: Number(costUsd.toFixed(6)), attempts, fallback, fallbackKinds: fallback ? fallbackKinds : [], fallbackRemoved }
+}
+
+/** Compact record for ragMetadata / rag_query_logs. */
+export function summarizeLimitationFacts(
+  f: LimitationFacts,
+  attempts: PredictionAttempt[],
+  extra?: { fallback?: boolean; fallbackKinds?: LimitationIssueKind[]; fallbackRemoved?: number; anchorMs?: number | null },
+) {
+  return {
+    dates: f.dates.map((d) => ({ date: fmtDate(d), filing: d === f.filing })),
+    elapsed: f.elapsedRows.map((r) => ({ from: fmtDate(r.from), to: fmtDate(r.to), toIsFiling: r.toIsFiling, ...r.elapsed })),
+    anchorLaw: f.law,
+    periods: f.periods.map((p) => ({ law: p.law, article: p.article, value: p.value, unit: p.unit })),
+    claim: f.governing?.claim ?? f.governingMiss?.claim ?? null,
+    governingArticle: f.governing?.article ?? null,
+    governingMiss: f.governingMiss,
+    gaps: f.gaps,
+    attempts,
+    fallback: extra?.fallback ?? false,
+    fallbackKinds: extra?.fallbackKinds ?? [],
+    fallbackRemoved: extra?.fallbackRemoved ?? 0,
+    timing: { anchorMs: extra?.anchorMs ?? null, attemptMs: attempts.map((a) => a.ms) },
+  }
+}

@@ -271,6 +271,56 @@ const ALLOW: Allow[] = [
     line: "const name = row.law_name_local",
     why: "parent-match fold input. That fold is legalActParentParse, not the display title.",
   },
+  {
+    file: "lib/limitationAnchor.ts",
+    line: '.select("id, jurisdiction, law_name, law_name_local, law_category, article_num, paragraph_num, is_excerpt, text, text_local, source_url")',
+    why: "column list of the limitation-anchor select.",
+  },
+  {
+    file: "lib/limitationAnchor.ts",
+    line: '.eq("law_name_local", cfg.law)',
+    why: "the anchor is found by the stored statute name.",
+  },
+  {
+    file: "lib/limitationAnchor.ts",
+    line: 'law_name_local: String(r.law_name_local ?? ""),',
+    why: "row mapping onto the chunk. The fallback text normalises the act name it shows.",
+  },
+  {
+    file: "app/api/ai/route.ts",
+    line: "const have = new Set(ragMetadata.sources.map((s) => `${s.law_name_local}\\u0000${s.article_num}`))",
+    why: "dedupe key of the sources already listed, before adding anchor articles.",
+  },
+  {
+    file: "app/api/ai/route.ts",
+    line: "if (!periodArticles.has(c.article_num) || have.has(`${c.law_name_local}\\u0000${c.article_num}`)) continue",
+    why: "dedupe check of an anchor article against the listed sources.",
+  },
+  {
+    file: "app/api/ai/route.ts",
+    line: "have.add(`${c.law_name_local}\\u0000${c.article_num}`)",
+    why: "dedupe key of an added anchor article.",
+  },
+  {
+    file: "app/api/ai/route.ts",
+    line: "unofficialConsolidation: isUnofficialConsolidation(c.jurisdiction, c.law_name_local),",
+    why: "unofficial-consolidation check against the stored name, for an anchor source.",
+  },
+  {
+    file: "lib/predictionLimitation.ts",
+    line: "const key = `${chunk.law_name_local}\\u0000${chunk.article_num}\\u0000${p.value}\\u0000${p.unit}`",
+    why: "dedupe key of a limitation period.",
+  },
+  {
+    file: "lib/predictionLimitation.ts",
+    line: "out.push({ law: chunk.law_name_local, article: chunk.article_num, value: p.value, unit: p.unit, sentence: sentence.slice(0, 320), heading })",
+    why: "the period's act in limitation metadata, not rendered. Shown names go through normaliseLawName(f.law).",
+  },
+  {
+    file: "lib/predictionLimitation.test.ts",
+    line: 'return { id: `${law}-${article}`, jurisdiction: "x", law_name: law, law_name_local: law, law_category: "civil", article_num: article, paragraph_num: null, text: "stub", text_local: text, source_url: null, similarity: 0.8 } as LegalChunk',
+    why: "test fixture.",
+  },
 ]
 
 function walk(dir: string): string[] {

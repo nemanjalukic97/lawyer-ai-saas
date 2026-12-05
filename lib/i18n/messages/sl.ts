@@ -1452,6 +1452,17 @@ export const slMessages: Messages = {
           label: "Jurisdikcija",
           placeholder: "Izberite jurisdikcijo",
         },
+        limitationClaim: {
+          label: "Vrsta terjatve (za zastaranje)",
+          help: "Izbrana vrsta določa, kateri člen o zastaranju analiza uporabi.",
+          required: "Obvezno: dejstva omenjajo zastaranje.",
+          none: "Ni pomembno / ne vem",
+          general: "Splošna terjatev (posojilo, drug pogodbeni dolg)",
+          periodic: "Občasne terjatve",
+          commercial: "Med gospodarskimi subjekti (prodaja blaga in storitev)",
+          rent: "Zakupnina",
+          damages: "Odškodnina",
+        },
         keyFacts: {
           label: "Ključna dejstva zadeve",
           placeholder:
@@ -1560,6 +1571,7 @@ export const slMessages: Messages = {
         low: "Nizka",
       },
       errors: {
+        limitationClaimRequired: "Izberite vrsto terjatve: dejstva omenjajo zastaranje.",
         missingRequired:
           "Izberite vrsto zadeve in jurisdikcijo ter vnesite ključna dejstva zadeve.",
         mustBeLoggedInToSave: "Za shranjevanje napovedi morate biti prijavljeni.",

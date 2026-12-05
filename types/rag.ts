@@ -27,7 +27,8 @@ export type RagSource = {
   /** Derived from the English stub; not a database column. */
   unofficialConsolidation?: boolean
   similarity: number
-  retrievalChannel?: "narrative" | "distilled" | "both" | null
+  /** "anchor": supplied by the program (limitation section of the obligations act), not by retrieval. */
+  retrievalChannel?: "narrative" | "distilled" | "both" | "anchor" | null
 }
 
 export type RagValidation = {
@@ -47,5 +48,26 @@ export type RagMetadata = {
   sources: RagSource[]
   caseLawSources: CaseLawSource[]
   caseLawConfidence: "high" | "medium" | "low" | "none"
+  /** case_prediction only: the computed limitation facts and the guard's attempts. */
+  limitationGuard?: {
+    dates: Array<{ date: string; filing: boolean }>
+    anchorLaw: string | null
+    elapsed: Array<{ from: string; to: string; toIsFiling: boolean; years: number; months: number; days: number; totalDays: number }>
+    periods: Array<{ law: string; article: string; value: number; unit: string }>
+    /** The claim kind the user chose on the form, if any. */
+    claim: string | null
+    /** The article that kind maps to, when the anchor holds it under the expected heading. */
+    governingArticle: string | null
+    /** A claim kind was given but its article could not be confirmed in the anchor. */
+    governingMiss: { claim: string; article: string } | null
+    gaps: string[]
+    attempts: Array<{ attempt: number; errors: string[]; kinds: string[]; ms: number }>
+    /** True when the retry still broke a barred/expiry rule and the program rewrote the conclusion. */
+    fallback: boolean
+    fallbackKinds: string[]
+    /** Sentences of limitation reasoning the fallback removed from the other sections. */
+    fallbackRemoved: number
+    timing: { anchorMs: number | null; attemptMs: number[] }
+  }
 }
 

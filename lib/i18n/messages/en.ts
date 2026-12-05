@@ -1009,6 +1009,17 @@ export const enMessages: Messages = {
           label: "Jurisdiction",
           placeholder: "Select jurisdiction",
         },
+        limitationClaim: {
+          label: "Kind of claim (for limitation)",
+          help: "The chosen kind decides which limitation article the analysis applies.",
+          required: "Required: the facts mention limitation.",
+          none: "Not relevant / not sure",
+          general: "General claim (loan, other contractual debt)",
+          periodic: "Periodic payments",
+          commercial: "Between businesses (sale of goods and services)",
+          rent: "Rent",
+          damages: "Compensation of damage",
+        },
         keyFacts: {
           label: "Key facts of the case",
           placeholder:
@@ -1117,6 +1128,7 @@ export const enMessages: Messages = {
         low: "Low",
       },
       errors: {
+        limitationClaimRequired: "Choose the kind of claim: the facts mention limitation.",
         missingRequired:
           "Please select a case type and jurisdiction, and provide the key facts of the case.",
         mustBeLoggedInToSave: "You must be logged in to save predictions.",
