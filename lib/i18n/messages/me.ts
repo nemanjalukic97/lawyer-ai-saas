@@ -726,6 +726,7 @@ export const meMessages: Messages = {
           document_analysis: "Analiza dok.",
           contract_drafting: "Nacrt ugovora",
           legal_research: "Pravno istraživanje",
+          claim_kind_derivation: "Vrsta potraživanja (auto)",
           conflict_check: "Provjera sukoba",
           document_redlining: "Izmjene ugovora",
         },

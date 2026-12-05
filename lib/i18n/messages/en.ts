@@ -1962,6 +1962,7 @@ export const enMessages: Messages = {
           document_analysis: "Doc. Analysis",
           contract_drafting: "Contract Draft",
           legal_research: "Research",
+          claim_kind_derivation: "Claim kind (auto)",
           conflict_check: "Conflict Check",
           document_redlining: "Redlining",
         },

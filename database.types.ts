@@ -1679,6 +1679,7 @@ export type Database = {
         | "document_analysis"
         | "template_generation"
         | "legal_research"
+        | "claim_kind_derivation"
       analysis_status: "processing" | "completed" | "failed"
       case_type:
         | "civil"
@@ -1896,6 +1897,7 @@ export const Constants = {
         "document_analysis",
         "template_generation",
         "legal_research",
+        "claim_kind_derivation",
       ],
       analysis_status: ["processing", "completed", "failed"],
       case_type: [

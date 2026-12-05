@@ -254,6 +254,8 @@ export async function POST(req: NextRequest) {
       .select("*", { count: "exact", head: true })
       .eq("user_id", user.id)
       .eq("usage_date", today)
+      // Logged for cost, not charged: the prediction form derives the claim kind on a debounce.
+      .neq("feature_type", "claim_kind_derivation")
 
     if ((count ?? 0) >= limit) {
       return Response.json(

@@ -726,6 +726,7 @@ export const slMessages: Messages = {
           document_analysis: "Analiza dok.",
           contract_drafting: "Osnutek pogodbe",
           legal_research: "Raziskovanje",
+          claim_kind_derivation: "Vrsta terjatve (samodejno)",
           conflict_check: "Preverjanje",
           document_redlining: "Spremembe",
         },
