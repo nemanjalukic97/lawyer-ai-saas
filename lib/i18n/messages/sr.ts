@@ -726,6 +726,7 @@ export const srMessages: Messages = {
           document_analysis: "Analiza dok.",
           contract_drafting: "Nacrt ugovora",
           legal_research: "Pravno istraživanje",
+          claim_kind_derivation: "Vrsta potraživanja (auto)",
           conflict_check: "Provera sukoba",
           document_redlining: "Izmene ugovora",
         },
@@ -1463,6 +1464,16 @@ export const srMessages: Messages = {
           commercial: "Između privrednih subjekata (promet robe i usluga)",
           rent: "Zakupnina",
           damages: "Naknada štete",
+          periodic_right: "Samo pravo iz kog proističu povremena potraživanja",
+          utilities: "Komunalne usluge za domaćinstvo, telefon, pretplate",
+          court_established: "Utvrđeno pravnosnažnom odlukom ili sudskim poravnanjem",
+          insurance: "Ugovor o osiguranju",
+          criminal_damages: "Šteta prouzrokovana krivičnim delom",
+          derived: "Popunjeno na osnovu vaših činjenica: „{basis}”. Promenite ako nije tačno.",
+          derivedNoBasis: "Popunjeno na osnovu vaših činjenica. Promenite ako nije tačno.",
+          other: "Nijedno od ovoga",
+          withheldOutside: "Vaše činjenice opisuju potraživanje sa posebnim rokom zastarelosti koji ova lista ne obuhvata. Izaberite „Nijedno od ovoga” ili sami izaberite vrstu.",
+          withheldPartyStatus: "Vaše činjenice ne navode da li su obe stranke privredni subjekti. Dodajte to u činjenice ili sami izaberite vrstu.",
         },
         keyFacts: {
           label: "Ključne činjenice",
@@ -1497,6 +1508,9 @@ export const srMessages: Messages = {
         subtitle:
           "Kvalitativna procena ishoda, ključni faktori, presedani, preporuke i rizici na osnovu unesenih informacija.",
         downloadPdf: "Preuzmi PDF",
+        limitationAppliedDerived: "Zastarelost je analizirana kao: {kind}, čl. {article}. Popunjeno na osnovu vaših činjenica; ako nije tačno, promenite vrstu potraživanja i pokrenite ponovo.",
+        limitationAppliedUser: "Zastarelost je analizirana kao: {kind}, čl. {article}, prema vašem izboru.",
+        limitationIndeterminate: "Rok zastarelosti za ovu vrstu zavisi od roka zastarelosti krivičnog gonjenja, koji izvori ne sadrže, pa analiza ne zaključuje da je potraživanje zastarelo.",
         saved: "Predviđanje je sačuvano u radni prostor.",
         empty:
           "Vaše predviđanje će se pojaviti ovde nakon analize. Videćete kvalitativnu procenu ishoda, nivo pouzdanosti, ključne faktore, relevantne presedane, preporuke i rizike, uz odricanje odgovornosti.",
@@ -1573,6 +1587,7 @@ export const srMessages: Messages = {
       },
       errors: {
         limitationClaimRequired: "Izaberite vrstu potraživanja: činjenice pominju zastarelost.",
+        limitationClaimFilledCheck: "Vrsta potraživanja je popunjena na osnovu vaših činjenica. Proverite je, pa pošaljite ponovo.",
         missingRequired:
           "Izaberite vrstu predmeta i jurisdikciju, i unesite ključne činjenice predmeta.",
         mustBeLoggedInToSave: "Morate biti prijavljeni da biste sačuvali predviđanja.",

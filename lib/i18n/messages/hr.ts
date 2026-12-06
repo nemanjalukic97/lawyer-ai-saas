@@ -1257,6 +1257,7 @@ export const hrMessages: Messages = {
           document_analysis: "Analiza dok.",
           contract_drafting: "Nacrt ugovora",
           legal_research: "Pravno istraživanje",
+          claim_kind_derivation: "Vrsta tražbine (auto)",
           conflict_check: "Provjera sukoba",
           document_redlining: "Izmjene ugovora",
         },
@@ -1994,6 +1995,16 @@ export const hrMessages: Messages = {
           commercial: "Između poduzetnika (promet robe i usluga)",
           rent: "Zakupnina i najamnina",
           damages: "Naknada štete",
+          periodic_right: "Pravo iz kojega proistječu povremene tražbine",
+          utilities: "Komunalne usluge za kućanstvo, telefon, pretplate",
+          court_established: "Utvrđeno pravomoćnom odlukom ili sudskom nagodbom",
+          insurance: "Ugovor o osiguranju",
+          criminal_damages: "Šteta prouzročena kaznenim djelom",
+          derived: "Popunjeno prema vašim činjenicama: „{basis}”. Promijenite ako nije točno.",
+          derivedNoBasis: "Popunjeno prema vašim činjenicama. Promijenite ako nije točno.",
+          other: "Ništa od navedenog",
+          withheldOutside: "Vaše činjenice opisuju tražbinu s posebnim rokom zastare koji ovaj popis ne obuhvaća. Odaberite „Ništa od navedenog” ili sami odaberite vrstu.",
+          withheldPartyStatus: "Vaše činjenice ne navode jesu li obje stranke poslovni subjekti. Dodajte to u činjenice ili sami odaberite vrstu.",
         },
         keyFacts: {
           label: "Ključne činjenice",
@@ -2028,6 +2039,9 @@ export const hrMessages: Messages = {
         subtitle:
           "Kvalitativna procjena ishoda, ključni čimbenici, presedani, preporuke i rizici na temelju unesenih informacija.",
         downloadPdf: "Preuzmi PDF",
+        limitationAppliedDerived: "Zastara je analizirana kao: {kind}, čl. {article}. Popunjeno prema vašim činjenicama; ako nije točno, promijenite vrstu tražbine i pokrenite ponovno.",
+        limitationAppliedUser: "Zastara je analizirana kao: {kind}, čl. {article}, prema vašem odabiru.",
+        limitationIndeterminate: "Rok zastare za ovu vrstu ovisi o roku zastare kaznenog progona, koji izvori ne sadrže, pa analiza ne zaključuje da je tražbina zastarjela.",
         saved: "Predviđanje je spremljeno u radni prostor.",
         empty:
           "Vaše predviđanje pojavit će se ovdje nakon analize. Vidjet ćete kvalitativnu procjenu ishoda, razinu pouzdanosti, ključne čimbenike, relevantne presedane, preporuke i rizike, uz odricanje odgovornosti.",
@@ -2104,6 +2118,7 @@ export const hrMessages: Messages = {
       },
       errors: {
         limitationClaimRequired: "Odaberite vrstu tražbine: činjenice spominju zastaru.",
+        limitationClaimFilledCheck: "Vrsta tražbine popunjena je prema vašim činjenicama. Provjerite je, pa pošaljite ponovno.",
         missingRequired:
           "Odaberite vrstu predmeta i jurisdikciju te unesite ključne činjenice predmeta.",
         mustBeLoggedInToSave: "Morate biti prijavljeni kako biste spremili predviđanja.",

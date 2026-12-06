@@ -726,6 +726,7 @@ export const slMessages: Messages = {
           document_analysis: "Analiza dok.",
           contract_drafting: "Osnutek pogodbe",
           legal_research: "Raziskovanje",
+          claim_kind_derivation: "Vrsta terjatve (samodejno)",
           conflict_check: "Preverjanje",
           document_redlining: "Spremembe",
         },
@@ -1462,6 +1463,16 @@ export const slMessages: Messages = {
           commercial: "Med gospodarskimi subjekti (prodaja blaga in storitev)",
           rent: "Zakupnina",
           damages: "Odškodnina",
+          periodic_right: "Pravica sama, iz katere izvirajo občasne terjatve",
+          utilities: "Komunalne storitve za gospodinjstvo, telefon, naročnine",
+          court_established: "Ugotovljeno s pravnomočno odločbo ali sodno poravnavo",
+          insurance: "Zavarovalna pogodba",
+          criminal_damages: "Škoda, povzročena s kaznivim dejanjem",
+          derived: "Izpolnjeno na podlagi vaših dejstev: »{basis}«. Spremenite, če ni pravilno.",
+          derivedNoBasis: "Izpolnjeno na podlagi vaših dejstev. Spremenite, če ni pravilno.",
+          other: "Nič od naštetega",
+          withheldOutside: "Vaša dejstva opisujejo terjatev s posebnim zastaralnim rokom, ki ga ta seznam ne zajema. Izberite »Nič od naštetega« ali sami izberite vrsto.",
+          withheldPartyStatus: "Vaša dejstva ne navajajo, ali sta obe stranki gospodarska subjekta. Dodajte to v dejstva ali sami izberite vrsto.",
         },
         keyFacts: {
           label: "Ključna dejstva zadeve",
@@ -1496,6 +1507,9 @@ export const slMessages: Messages = {
         subtitle:
           "Kakovostna ocena izida, ključni dejavniki, precedensi, priporočila in tveganja na podlagi vnesenih informacij.",
         downloadPdf: "Prenesi PDF",
+        limitationAppliedDerived: "Zastaranje je analizirano kot: {kind}, {article}. člen. Izpolnjeno na podlagi vaših dejstev; če to ni pravilno, spremenite vrsto terjatve in zaženite znova.",
+        limitationAppliedUser: "Zastaranje je analizirano kot: {kind}, {article}. člen, po vaši izbiri.",
+        limitationIndeterminate: "Zastaralni rok za to vrsto je odvisen od zastaralnega roka kazenskega pregona, ki ga viri ne vsebujejo, zato analiza ne sklepa, da je terjatev zastarala.",
         saved: "Napoved je shranjena v vaš prostor.",
         empty:
           "Vaša napoved zadeve se bo pojavila tukaj po analizi. Videli boste kakovostno oceno izida, raven zaupanja, ključne dejavnike, relevantne precedense, strateška priporočila in tveganja, skupaj z odpovedjo odgovornosti.",
@@ -1572,6 +1586,7 @@ export const slMessages: Messages = {
       },
       errors: {
         limitationClaimRequired: "Izberite vrsto terjatve: dejstva omenjajo zastaranje.",
+        limitationClaimFilledCheck: "Vrsta terjatve je bila izpolnjena na podlagi vaših dejstev. Preverite jo in pošljite znova.",
         missingRequired:
           "Izberite vrsto zadeve in jurisdikcijo ter vnesite ključna dejstva zadeve.",
         mustBeLoggedInToSave: "Za shranjevanje napovedi morate biti prijavljeni.",

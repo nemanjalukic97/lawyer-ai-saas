@@ -14,7 +14,7 @@
  */
 import type { LegalChunk } from "./legalRag"
 import { normaliseLawName } from "./lawNameDisplay"
-import type { GoverningSpec } from "./limitationClaim"
+import type { GoverningRule, GoverningSpec } from "./limitationClaim"
 import type { LimitationClaimKind } from "./limitationClaim"
 
 /** Same body as legalRag.legislationChunkText (the prompt's statute text). Local so this module stays import-free. */
@@ -237,7 +237,17 @@ export type LimitationFacts = {
   governingMiss: { claim: LimitationClaimKind; article: string } | null
 }
 
-export type Governing = { claim: LimitationClaimKind; article: string; heading: string; periods: ArticlePeriod[]; comparisons: Comparison[] }
+export type Governing = {
+  claim: LimitationClaimKind
+  article: string
+  heading: string
+  periods: ArticlePeriod[]
+  comparisons: Comparison[]
+  /** How the periods decide a barred conclusion (lib/limitationClaim.ts GoverningRule). */
+  rule: GoverningRule
+  /** rule "none": the ordinary article the special one extends, with its periods and arithmetic. */
+  floor: { article: string; heading: string; periods: ArticlePeriod[]; comparisons: Comparison[] } | null
+}
 
 export type GapCode =
   | { code: "no_dates" }
@@ -293,20 +303,33 @@ export function buildLimitationFacts(caseText: string, anchor: LimitationAnchorI
   else if (!periods.length) gapCodes.push({ code: "no_periods" })
   let governing: Governing | null = null
   let governingMiss: LimitationFacts["governingMiss"] = null
-  if (spec) {
+  const compare = (ps: ArticlePeriod[], article: string): Comparison[] => {
+    const out: Comparison[] = []
+    if (!filing) return out
+    for (const row of elapsedRows) {
+      for (const p of ps) {
+        const ends = addPeriod(row.from, p.value, p.unit)
+        const c = cmp(filing, ends)
+        out.push({ from: row.from, period: { value: p.value, unit: p.unit }, ends, filing: { day: filing.day, month: filing.month, year: filing.year }, relation: c < 0 ? "before" : c === 0 ? "on" : "after", articles: [`čl. ${article}`] })
+      }
+    }
+    return out
+  }
+  if (spec && spec.rule === "none") {
+    // The article states no period (damages from a criminal offence): name it from its own rubrika.
+    const body = (anchor?.chunks ?? []).filter((c) => c.article_num === spec.article).map((c) => legislationChunkText(c)).join(" ")
+    const heading = body ? articleRubrika(articleHeading(body, spec.article)) : ""
+    if (heading && spec.headingStem.test(heading)) {
+      const fps = spec.floorArticle ? periods.filter((p) => p.article === spec.floorArticle) : []
+      const floor = spec.floorArticle && fps.length ? { article: spec.floorArticle, heading: articleRubrika(fps[0]!.heading), periods: fps, comparisons: compare(fps, spec.floorArticle) } : null
+      governing = { claim: spec.claim, article: spec.article, heading, periods: [], comparisons: [], rule: "none", floor }
+    } else {
+      governingMiss = { claim: spec.claim, article: spec.article }
+    }
+  } else if (spec) {
     const ps = periods.filter((p) => p.article === spec.article)
     if (ps.length && spec.headingStem.test(ps[0]!.heading)) {
-      const gc: Comparison[] = []
-      if (filing) {
-        for (const row of elapsedRows) {
-          for (const p of ps) {
-            const ends = addPeriod(row.from, p.value, p.unit)
-            const c = cmp(filing, ends)
-            gc.push({ from: row.from, period: { value: p.value, unit: p.unit }, ends, filing: { day: filing.day, month: filing.month, year: filing.year }, relation: c < 0 ? "before" : c === 0 ? "on" : "after", articles: [`čl. ${spec.article}`] })
-          }
-        }
-      }
-      governing = { claim: spec.claim, article: spec.article, heading: articleRubrika(ps[0]!.heading), periods: ps, comparisons: gc }
+      governing = { claim: spec.claim, article: spec.article, heading: articleRubrika(ps[0]!.heading), periods: ps, comparisons: compare(ps, spec.article), rule: spec.rule, floor: null }
     } else {
       governingMiss = { claim: spec.claim, article: spec.article }
     }
@@ -320,6 +343,12 @@ const CLAIM_LABEL_EN: Record<LimitationClaimKind, string> = {
   commercial: "a claim between businesses from a contract for the sale of goods or services",
   rent: "a claim for rent",
   damages: "a claim for compensation of damage",
+  periodic_right: "the right itself from which periodic claims arise (not the individual instalments)",
+  utilities: "a claim for household supply of electricity, heat, gas or water, for chimney or cleaning services, or for telecom, broadcasting or subscription charges",
+  court_established:
+    "a claim established by a final decision of a court or other authority, or by a settlement before one (periodic instalments under such a decision that fall due later run under the periodic-claims period instead)",
+  insurance: "a claim from an insurance contract",
+  criminal_damages: "a claim for compensation of damage caused by a criminal offence",
 }
 
 const fmtElapsed = (e: Elapsed) => `${e.years} years, ${e.months} months and ${e.days} days (${e.totalDays} days)`
@@ -346,12 +375,26 @@ export function formatLimitationFactsBlock(f: LimitationFacts): string {
   }
   if (!f.periods.length) lines.push("- none")
   const g = f.governing
-  if (g) {
+  if (g && g.rule === "none") {
+    const fl = g.floor
     lines.push(
       "",
-      `GOVERNING PERIOD — the user identified this claim as ${CLAIM_LABEL_EN[g.claim]}. The program determined the governing article from that: čl. ${g.article}${g.heading ? ` (${g.heading})` : ""}, ${g.periods.map((p) => unitWord(p)).join(", ")}. The other listed articles govern other kinds of claims; do not apply them to this claim.`,
+      `GOVERNING ARTICLE — the kind of claim on the form is ${CLAIM_LABEL_EN[g.claim]}. The program determined the governing article from that: čl. ${g.article}${g.heading ? ` (${g.heading})` : ""}. That article states no period of its own: the claim becomes time-barred when the limitation period for criminal prosecution of the specific offence runs out, if that period is longer than the ordinary period for damages${fl ? ` (čl. ${fl.article}: ${fl.periods.map((p) => unitWord(p)).join(", ")})` : ""}. The prosecution period is set by the criminal code, which is not available here, so the governing period could not be established. Do not state a prosecution period. Do not conclude that the claim is time-barred. Say plainly that the governing period depends on the limitation period for criminal prosecution of the offence and could not be established, and name what is missing (which offence, and its prosecution period).${fl ? ` If the ordinary period of čl. ${fl.article} has not run, the claim is not time-barred whatever the offence.` : ""}`,
     )
+    if (fl) for (const c of fl.comparisons) lines.push(`- ${unitWord(c.period)} after ${fmtDate(c.from)} is ${fmtDate(c.ends)}; the filing date ${fmtDate(c.filing)} is ${c.relation === "before" ? "BEFORE" : c.relation === "on" ? "ON" : "AFTER"} that date. (čl. ${fl.article}, ordinary period)`)
+  } else if (g) {
+    lines.push(
+      "",
+      `GOVERNING PERIOD — the kind of claim on the form is ${CLAIM_LABEL_EN[g.claim]}. The program determined the governing article from that: čl. ${g.article}${g.heading ? ` (${g.heading})` : ""}, ${g.periods.map((p) => unitWord(p)).join(", ")}. The other listed articles govern other kinds of claims; do not apply them to this claim.`,
+    )
+    if (g.rule === "all")
+      lines.push(`The periods of čl. ${g.article} are alternatives: they differ by type of contract and by who claims (for the insured or a third party, life insurance has one period and other insurance another; the insurer's own claims have their own). Conclude that the claim is time-barred only if the filing date is AFTER the end of every period listed for čl. ${g.article}; otherwise say which type of contract and claimant decides, and what the facts say about it.`)
     for (const c of g.comparisons) lines.push(`- ${unitWord(c.period)} after ${fmtDate(c.from)} is ${fmtDate(c.ends)}; the filing date ${fmtDate(c.filing)} is ${c.relation === "before" ? "BEFORE" : c.relation === "on" ? "ON" : "AFTER"} that date. (čl. ${g.article})`)
+  } else if (f.periods.length) {
+    lines.push(
+      "",
+      "NO KIND OF CLAIM — the form gives no kind of claim the program could map to an article, so which listed article governs is not confirmed. Conclude that the claim is time-barred only if the filing date is AFTER the end of every listed period; otherwise say that the outcome depends on which article governs the claim, and which facts would decide it.",
+    )
   }
   if (f.comparisons.length) {
     lines.push("", "DATE ARITHMETIC (calendar dates only; which period governs the claim, and from which date it runs, is your legal judgement):")
@@ -366,7 +409,11 @@ export function formatLimitationFactsBlock(f: LimitationFacts): string {
     "LIMITATION RULES:",
     "1. If you state how much time has passed, use only the elapsed times above, exactly. Do not write \"more than N years\" unless the elapsed time above is more than N years.",
     "2. State a limitation period only if it is listed above, and cite the article it is listed with. Do not state any other period, from memory or from general knowledge.",
-    g
+    g && g.rule === "none"
+      ? `3. The governing article for this claim is čl. ${g.article}, and its period could not be established. Do not conclude that the claim is time-barred.`
+      : g && g.rule === "all"
+        ? `3. The governing article for this claim is čl. ${g.article}. Conclude that the claim is time-barred only if the GOVERNING PERIOD arithmetic above shows the filing date AFTER the end of every listed period of čl. ${g.article}, and cite čl. ${g.article}. Otherwise the outcome depends on the type of contract and who claims; say so.`
+      : g
       ? `3. The governing period for this claim is čl. ${g.article}. Conclude that the claim is time-barred only if the GOVERNING PERIOD arithmetic above shows the filing date AFTER that period ends, and cite čl. ${g.article}. If the filing date is BEFORE the end of the governing period, the claim is not time-barred, unless the case facts show an interruption or suspension of limitation; then name it and the facts it rests on.`
       : "3. Conclude that the claim is time-barred only if (a) an elapsed time is listed above, (b) you name the listed period that governs this claim and why, and (c) the date arithmetic above shows the filing date AFTER that period ends. If the filing date is BEFORE the end of the governing period, the claim is not time-barred on that period.",
     "4. If an elapsed time or a governing period is missing, say what is known and what is missing, and do not conclude that the claim is time-barred.",
@@ -485,6 +532,8 @@ export type LimitationIssueKind =
   | "barred_arith"
   | "barred_wrong_article"
   | "barred_conflict"
+  | "barred_unconfirmed"
+  | "barred_indeterminate"
 export type LimitationIssue = { kind: LimitationIssueKind; message: string }
 
 /** Messages only (the retry prompt and older callers). */
@@ -495,13 +544,15 @@ export function checkLimitationAnswer(content: string, f: LimitationFacts): stri
 export function checkLimitationIssues(content: string, f: LimitationFacts): LimitationIssue[] {
   const issues: LimitationIssue[] = []
   const kindOf = (msg: string): LimitationIssueKind =>
-    /^You wrote that (a|the) .* period had run out/.test(msg) ? "expired"
+    /states no period of its own/.test(msg) ? "barred_indeterminate"
+    : /^You wrote that (a|the) .* period had run out/.test(msg) ? "expired"
       : /^You wrote "/.test(msg) ? "elapsed"
         : /^You stated a period/.test(msg) ? "period"
           : /did not cite the governing article/.test(msg) ? "barred_uncited"
             : /for the article\(s\) you cite|for the governing article/.test(msg) ? "barred_arith"
               : /but the governing article for this claim is/.test(msg) ? "barred_wrong_article"
                 : /the articles you cite disagree/.test(msg) ? "barred_conflict"
+                  : /which article governs is not confirmed/.test(msg) ? "barred_unconfirmed"
                   : "barred_no_basis"
   const errors = { push: (msg: string) => issues.push({ kind: kindOf(msg), message: msg }) }
   const text = content.split("---META---")[0] ?? content
@@ -602,11 +653,16 @@ export function checkLimitationIssues(content: string, f: LimitationFacts): Limi
       if (g) {
         // The user's claim kind fixes the article; citing another one does not support the conclusion.
         const label = `čl. ${g.article}${g.heading ? ` (${g.heading})` : ""}`
-        if (!cited.has(g.article)) {
+        const notRunPeriods = g.periods.filter((p) => !g.comparisons.some((c) => c.period.value === p.value && c.period.unit === p.unit && c.relation === "after"))
+        if (g.rule === "none") {
+          errors.push(`You concluded that the claim is time-barred, but the governing article ${label} states no period of its own: the period is the limitation period for criminal prosecution of the specific offence, which could not be established from the sources. Do not conclude that the claim is time-barred; say that the governing period depends on the prosecution period for the offence and could not be established.`)
+        } else if (!cited.has(g.article)) {
           if (cited.size) errors.push(`You concluded that the claim is time-barred on ${list(cited)}, but the governing article for this claim is ${label}. Apply čl. ${g.article}, or do not conclude that the claim is time-barred.`)
           else errors.push(`You concluded that the claim is time-barred but did not cite the governing article for this claim, ${label}. Name it, or do not conclude that the claim is time-barred.`)
         } else if (g.comparisons.length && g.comparisons.every((c) => c.relation !== "after")) {
           errors.push(`You concluded that the claim is time-barred, but for the governing article ${label} the date arithmetic shows the filing date is before the period ends.`)
+        } else if (g.rule === "all" && g.comparisons.length && notRunPeriods.length) {
+          errors.push(`You concluded that the claim is time-barred, but for the governing article ${label} the periods differ by type of contract and the date arithmetic shows the filing date is before the end of ${notRunPeriods.map((p) => unitWord(p)).join(", ")}. Say which type of contract decides and what the facts say about it, or do not conclude that the claim is time-barred.`)
         }
       } else if (!cited.size) {
         errors.push(`You concluded that the claim is time-barred but did not cite the governing article from the listed limitation periods (${list(anchorArticles)}). Name it, or do not conclude that the claim is time-barred.`)
@@ -621,6 +677,17 @@ export function checkLimitationIssues(content: string, f: LimitationFacts): Limi
           errors.push(`You concluded that the claim is time-barred, but for the article(s) you cite (${list(cited)}) the date arithmetic shows the filing date is before the period ends.`)
         } else if (run.length && notRun.length) {
           errors.push(`You concluded that the claim is time-barred, but the articles you cite disagree: the period of ${list(run)} has run out, the period of ${list(notRun)} has not. State which one governs this claim and why, or do not conclude that the claim is time-barred.`)
+        } else {
+          // No kind of claim confirms the article, so the model's choice of it cannot be checked
+          // (measured 2026-12-05: čl. 383 for goods with no party status, čl. 374 for a household).
+          // Barred only if it is barred under every article the anchor states a period for.
+          const anchorNotRun = [...anchorArticles].filter((a) => compsOf(a).length > 0 && compsOf(a).every((c) => c.relation !== "after"))
+          if (anchorNotRun.length) {
+            const ps = (a: string) => f.periods.filter((p) => p.article === a).map((p) => unitWord(p)).join(" / ")
+            errors.push(
+              `You concluded that the claim is time-barred on ${list(cited)}, but which article governs is not confirmed (the form gives no kind of claim the program could map to an article): under ${anchorNotRun.map((a) => `čl. ${a} (${ps(a)})`).join(", ")} the filing date is before the period ends. Do not conclude that the claim is time-barred; say that the outcome depends on which article governs the claim, and which facts would decide it.`,
+            )
+          }
         }
       }
     }
@@ -793,6 +860,25 @@ const GOV_TEXT: Record<Lang, { intro: (a: string) => string; line: (a: string, h
   },
 }
 
+/** rule "none": the program-written statement that the governing period could not be established. */
+const INDETERMINATE_NOTE: Record<Lang, (a: string, h: string, floor: string | null) => string> = {
+  sr: (a, h, fl) => `Napomena o zastarelosti: merodavan je čl. ${a}${h ? ` (${h})` : ""}. Zahtev za naknadu štete prouzrokovane krivičnim delom zastareva kad istekne rok zastarelosti krivičnog gonjenja za konkretno krivično delo, ako je taj rok duži od opšteg roka za naknadu štete${fl ? ` (${fl})` : ""}. Taj rok propisuje krivični zakon, koji nije među dostupnim izvorima, pa merodavni rok zastarelosti nije bilo moguće utvrditi.`,
+  bs: (a, h, fl) => `Napomena o zastarjelosti: mjerodavan je čl. ${a}${h ? ` (${h})` : ""}. Zahtjev za naknadu štete prouzrokovane krivičnim djelom zastarijeva kad istekne rok zastarjelosti krivičnog gonjenja za konkretno krivično djelo, ako je taj rok duži od općeg roka za naknadu štete${fl ? ` (${fl})` : ""}. Taj rok propisuje krivični zakon, koji nije među dostupnim izvorima, pa mjerodavni rok zastarjelosti nije bilo moguće utvrditi.`,
+  me: (a, h, fl) => `Napomena o zastarjelosti: mjerodavan je čl. ${a}${h ? ` (${h})` : ""}. Zahtjev za naknadu štete prouzrokovane krivičnim djelom zastarijeva kad istekne rok zastarjelosti krivičnog gonjenja za konkretno krivično djelo, ako je taj rok duži od opšteg roka za naknadu štete${fl ? ` (${fl})` : ""}. Taj rok propisuje krivični zakonik, koji nije među dostupnim izvorima, pa mjerodavni rok zastarjelosti nije bilo moguće utvrditi.`,
+  hr: (a, h, fl) => `Napomena o zastari: mjerodavan je čl. ${a}${h ? ` (${h})` : ""}. Zahtjev za naknadu štete prouzročene kaznenim djelom zastarijeva kad istekne rok zastare kaznenog progona za konkretno kazneno djelo, ako je taj rok dulji od općeg roka za naknadu štete${fl ? ` (${fl})` : ""}. Taj rok propisuje kazneni zakon, koji nije među dostupnim izvorima, pa mjerodavni rok zastare nije bilo moguće utvrditi.`,
+  sl: (a, h, fl) => `Opomba o zastaranju: odločilen je čl. ${a}${h ? ` (${h})` : ""}. Odškodninski zahtevek za škodo, povzročeno s kaznivim dejanjem, zastara, ko izteče zastaralni rok za kazenski pregon za konkretno kaznivo dejanje, če je ta rok daljši od splošnega roka za odškodninske terjatve${fl ? ` (${fl})` : ""}. Ta rok določa kazenski zakonik, ki ni med razpoložljivimi viri, zato odločilnega zastaralnega roka ni bilo mogoče ugotoviti.`,
+  en: (a, h, fl) => `Note on limitation: the governing article is art. ${a}${h ? ` (${h})` : ""}. A claim for damage caused by a criminal offence becomes time-barred when the limitation period for criminal prosecution of the specific offence runs out, if that period is longer than the ordinary period for damages${fl ? ` (${fl})` : ""}. That period is set by the criminal code, which is not among the available sources, so the governing limitation period could not be established.`,
+}
+
+/** The note for a governing article with no period of its own; null for every other case. */
+export function indeterminateLimitationNote(f: LimitationFacts, outputLanguage: string | null | undefined): string | null {
+  const g = f.governing
+  if (!g || g.rule !== "none") return null
+  const lang = langOf(outputLanguage)
+  const fl = g.floor ? `čl. ${g.floor.article}: ${g.floor.periods.map((p) => TEXT[lang].period(p)).join(" / ")}` : null
+  return INDETERMINATE_NOTE[lang](g.article, g.heading, fl)
+}
+
 /**
  * The article's own rubrika without the section label before it:
  * "2. odsek: ČAS, KI JE POTREBEN ZA ZASTARANJE Splošni zastaralni rok" -> "Splošni zastaralni rok",
@@ -812,6 +898,14 @@ export function limitationFallbackStatement(f: LimitationFacts, outputLanguage: 
   const lines: string[] = [gov ? gt.intro(gov.article) : t.intro, "", t.established]
   for (const r of f.elapsedRows) lines.push(`- ${t.elapsed(fmtDate(r.from), fmtDate(r.to), r.toIsFiling, r.elapsed)}`)
   if (!f.elapsedRows.length) lines.push(`- ${t.gap({ code: "no_dates" })}`)
+  if (gov && gov.rule === "none") {
+    lines.push("", indeterminateLimitationNote(f, outputLanguage)!)
+    if (f.gapCodes.length) {
+      lines.push("", t.missing)
+      for (const g of f.gapCodes) lines.push(`- ${t.gap(g)}`)
+    }
+    return lines.join("\n")
+  }
   if (gov) {
     // The governing article is known: show its arithmetic, not the whole section.
     for (const c of gov.comparisons) lines.push(`- ${gt.line(gov.article, gov.heading, t.period(c.period), fmtDate(c.from), fmtDate(c.ends), fmtDate(c.filing), c.relation)}`)
@@ -1030,7 +1124,7 @@ export function applyLimitationFallbackDetailed(
 export type PredictionCall = (systemPrompt: string, userPrompt: string) => Promise<{ content: string; tokensUsed: number; costUsd: number }>
 export type PredictionAttempt = { attempt: number; errors: string[]; kinds: LimitationIssueKind[]; ms: number }
 
-const FALLBACK_KINDS: LimitationIssueKind[] = ["expired", "barred_no_basis", "barred_uncited", "barred_arith", "barred_wrong_article", "barred_conflict"]
+const FALLBACK_KINDS: LimitationIssueKind[] = ["expired", "barred_no_basis", "barred_uncited", "barred_arith", "barred_wrong_article", "barred_conflict", "barred_unconfirmed", "barred_indeterminate"]
 
 function retryPrompt(original: string, previous: string, errors: string[]): string {
   return (
@@ -1075,6 +1169,13 @@ export async function generatePredictionWithGuard(opts: {
     const applied = applyLimitationFallbackDetailed(content, opts.facts, opts.systemPrompt, opts.outputLanguage)
     content = applied.content
     fallbackRemoved = applied.removed.length
+  } else {
+    // A governing article with no period of its own: the answer always says so, in the program's words.
+    const note = indeterminateLimitationNote(opts.facts, opts.outputLanguage)
+    if (note) {
+      const [visible, ...meta] = content.split("---META---")
+      content = `${(visible ?? "").trimEnd()}\n\n${note}\n${meta.length ? `---META---${meta.join("---META---")}` : ""}`
+    }
   }
   return { content, tokensUsed, costUsd: Number(costUsd.toFixed(6)), attempts, fallback, fallbackKinds: fallback ? fallbackKinds : [], fallbackRemoved }
 }
@@ -1083,7 +1184,7 @@ export async function generatePredictionWithGuard(opts: {
 export function summarizeLimitationFacts(
   f: LimitationFacts,
   attempts: PredictionAttempt[],
-  extra?: { fallback?: boolean; fallbackKinds?: LimitationIssueKind[]; fallbackRemoved?: number; anchorMs?: number | null },
+  extra?: { fallback?: boolean; fallbackKinds?: LimitationIssueKind[]; fallbackRemoved?: number; anchorMs?: number | null; claimSource?: "derived" | "user" | null },
 ) {
   return {
     dates: f.dates.map((d) => ({ date: fmtDate(d), filing: d === f.filing })),
@@ -1091,6 +1192,7 @@ export function summarizeLimitationFacts(
     anchorLaw: f.law,
     periods: f.periods.map((p) => ({ law: p.law, article: p.article, value: p.value, unit: p.unit })),
     claim: f.governing?.claim ?? f.governingMiss?.claim ?? null,
+    claimSource: f.governing || f.governingMiss ? (extra?.claimSource ?? "user") : null,
     governingArticle: f.governing?.article ?? null,
     governingMiss: f.governingMiss,
     gaps: f.gaps,

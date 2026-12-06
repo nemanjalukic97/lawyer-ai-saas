@@ -89,6 +89,8 @@ interface AiRequestBody {
   outputLanguage?: string
   /** case_prediction only: the kind of claim, which fixes the governing limitation article. */
   limitationClaim?: string
+  /** case_prediction only: "derived" when the form filled the kind in from the facts and the user left it. */
+  limitationClaimSource?: string
   /** Document generation only. Embedded and keyword-searched in place of userPrompt. */
   retrievalQuery?: string
   /**
@@ -252,6 +254,8 @@ export async function POST(req: NextRequest) {
       .select("*", { count: "exact", head: true })
       .eq("user_id", user.id)
       .eq("usage_date", today)
+      // Logged for cost, not charged: the prediction form derives the claim kind on a debounce.
+      .neq("feature_type", "claim_kind_derivation")
 
     if ((count ?? 0) >= limit) {
       return Response.json(
@@ -561,6 +565,7 @@ export async function POST(req: NextRequest) {
         fallbackKinds: guarded.fallbackKinds,
         fallbackRemoved: guarded.fallbackRemoved,
         anchorMs: limitationAnchorMs,
+        claimSource: body.limitationClaimSource === "derived" ? "derived" : "user",
       })
       ragMetadata.limitationGuard = summary
       ragQueryLogMetadata = { ...(ragQueryLogMetadata ?? {}), limitation_guard: summary }

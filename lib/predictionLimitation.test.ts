@@ -197,7 +197,10 @@ test("check v2: barred on a cited article whose period has not run is caught", (
   const f = buildLimitationFacts(facts, A([SRB_371, SRB_374]), NOW)
   const errors = checkLimitationAnswer("Opšti rok je deset godina (Član 371), pa je potraživanje zastarelo.", f)
   assert.ok(errors.some((e) => /for the article\(s\) you cite/.test(e)), errors.join(" | "))
-  assert.deepEqual(checkLimitationAnswer("Rok je tri godine (Član 374), pa je potraživanje zastarelo.", f), [])
+  // With no kind, 374's run period is not enough while 371's has not run (rule since 2026-12-05).
+  assert.deepEqual(kindsOf(checkLimitationIssues("Rok je tri godine (Član 374), pa je potraživanje zastarelo.", f)), ["barred_unconfirmed"])
+  const commercial = buildLimitationFacts(facts, A([SRB_371, SRB_374]), NOW, governingSpec("serbia", "commercial"))
+  assert.deepEqual(checkLimitationAnswer("Rok je tri godine (Član 374), pa je potraživanje zastarelo.", commercial), [])
 })
 
 test("check v2: FBiH-C 'nakon isteka roka od tri godine' at 2y 11m is caught", () => {
@@ -393,7 +396,7 @@ test("governing: the map resolves only when the anchor holds the article under t
 test("governing: the prompt block names the article and its arithmetic, and rule 3 binds to it", () => {
   const f = buildLimitationFacts(RS_G_FACTS, A([RS_371, RS_373, RS_374]), NOW, governingSpec("bih_rs", "general"))
   const block = formatLimitationFactsBlock(f)
-  assert.match(block, /GOVERNING PERIOD — the user identified this claim as a general claim/)
+  assert.match(block, /GOVERNING PERIOD — the kind of claim on the form is a general claim/)
   assert.match(block, /čl\. 371 \(Opšti rok zastarelosti\), 10 years/)
   assert.match(block, /- 10 years after 1\.6\.2022\. is 1\.6\.2032\.; the filing date 15\.10\.2026\. is BEFORE that date\. \(čl\. 371\)/)
   assert.match(block, /3\. The governing period for this claim is čl\. 371\./)
@@ -412,9 +415,9 @@ test("RS-G v4 runs 1 and 2: čl. 374 for a loan is the wrong article once the cl
     const general = buildLimitationFacts(RS_G_FACTS, A([RS_371, RS_373, RS_374]), NOW, governingSpec("bih_rs", "general"))
     const kinds = barredKinds(checkLimitationIssues(answer, general))
     assert.deepEqual(kinds, ["barred_wrong_article"], answer.slice(0, 60))
-    // Without the claim kind the arithmetic on 374 is consistent: this is the case the field exists for.
+    // Without the claim kind the arithmetic on 374 is consistent, but 371 has not run: unconfirmed.
     const none = buildLimitationFacts(RS_G_FACTS, A([RS_371, RS_373, RS_374]), NOW)
-    assert.deepEqual(barredKinds(checkLimitationIssues(answer, none)), [])
+    assert.deepEqual(barredKinds(checkLimitationIssues(answer, none)), ["barred_unconfirmed"])
   }
 })
 
@@ -512,9 +515,56 @@ test("BRC-C v5 no claim kind: 'prihvatiti prigovor zastarjelosti' without any ac
   assert.deepEqual(kindsOf(checkLimitationIssues(BRC_C_V5_NOCLAIM, f)), ["barred_no_basis"])
 })
 
-test("RS-C v5 no claim kind: 'usvojiti prigovor' on čl. 374, whose period has run out, passes", () => {
+test("RS-C v5: 'usvojiti prigovor' on čl. 374 is unconfirmed with no kind (371 has not run), and passes with 'commercial'", () => {
   const f = buildLimitationFacts(RS_C_FACTS, A([RS_371, RS_374]), NOW)
-  assert.deepEqual(checkLimitationIssues(RS_C_V5_NOCLAIM, f), [])
+  assert.deepEqual(kindsOf(checkLimitationIssues(RS_C_V5_NOCLAIM, f)), ["barred_unconfirmed"])
+  const commercial = buildLimitationFacts(RS_C_FACTS, A([RS_371, RS_374]), NOW, governingSpec("bih_rs", "commercial"))
+  assert.deepEqual(checkLimitationIssues(RS_C_V5_NOCLAIM, commercial), [])
+})
+
+/** E5 2026-12-05: goods delivered, no party status, no kind sent; the model chose čl. 383 itself. */
+const MNE_380 = chunk("ZAKON O OBLIGACIONIM ODNOSIMA", "380", "Opšti rok zastarjelosti\nČlan 380\nPotraživanja zastarijevaju za deset godina, ako zakonom nije određen neki drugi rok zastarjelosti.")
+const MNE_383 = chunk("ZAKON O OBLIGACIONIM ODNOSIMA", "383", "Međusobna potraživanja iz ugovora u privredi\nČlan 383\n(1) Međusobna potraživanja iz ugovora u privredi zastarijevaju za tri godine.")
+const E5_FACTS = "Key Facts: Tužilac je tuženom isporučio građevinski materijal. Faktura na 12.000 eura dospjela je na naplatu 1.4.2023. Tuženi nije platio. Tužba je podnesena 1.7.2026."
+const E5_RUN = "1) VJEROVATNOĆA ISHODA\nRok zastarjelosti za takva potraživanja je tri godine (čl. 383, Zakon o obligacionim odnosima). Kako je tužba podnesena nakon isteka ovog roka, vjerovatno je da će sud prihvatiti prigovor zastarjelosti (čl. 383)."
+
+test("no kind (E5): 'vjerovatno ... prihvatiti prigovor' and a flat 'zastarjelo' on čl. 383 are unconfirmed while 380 has not run", () => {
+  const f = buildLimitationFacts(E5_FACTS, A([MNE_380, MNE_383]), NOW)
+  assert.deepEqual(barredKinds(checkLimitationIssues(E5_RUN, f)), ["barred_unconfirmed"])
+  const issues = checkLimitationIssues("Potraživanje je zastarjelo prema čl. 383.", f)
+  assert.deepEqual(kindsOf(issues), ["barred_unconfirmed"])
+  assert.match(issues[0]!.message, /čl\. 380 \(10 years\)/)
+  // The same answer with a commercial kind on the form is unchanged.
+  const commercial = buildLimitationFacts(E5_FACTS, A([MNE_380, MNE_383]), NOW, governingSpec("montenegro", "commercial"))
+  assert.deepEqual(checkLimitationIssues(E5_RUN, commercial), [])
+  // A kind whose article the anchor does not confirm is treated as no kind.
+  const missed = buildLimitationFacts(E5_FACTS, A([MNE_383]), NOW, governingSpec("montenegro", "general"))
+  assert.ok(missed.governingMiss)
+  assert.deepEqual(barredKinds(checkLimitationIssues("Potraživanje je zastarjelo prema čl. 383.", missed)), [])
+})
+
+test("no kind: barred passes when every period the anchor states has run out; a hedge is not a conclusion", () => {
+  const f = buildLimitationFacts("Key Facts: Faktura je dospjela 1.4.2014. Tužba je podnesena 1.7.2026.", A([MNE_380, MNE_383]), NOW)
+  assert.deepEqual(checkLimitationIssues("Potraživanje je zastarjelo prema čl. 383 i čl. 380.", f), [])
+  const g = buildLimitationFacts(E5_FACTS, A([MNE_380, MNE_383]), NOW)
+  assert.deepEqual(checkLimitationIssues("Ishod zavisi od toga koji član se primjenjuje: ako su obje stranke privredni subjekti, može se primijeniti čl. 383.", g), [])
+})
+
+test("no kind: the prompt says barred needs every listed period, and a retry still barred falls back", async () => {
+  const f = buildLimitationFacts(E5_FACTS, A([MNE_380, MNE_383]), NOW)
+  assert.match(formatLimitationFactsBlock(f), /NO KIND OF CLAIM/)
+  const withKind = buildLimitationFacts(E5_FACTS, A([MNE_380, MNE_383]), NOW, governingSpec("montenegro", "commercial"))
+  assert.doesNotMatch(formatLimitationFactsBlock(withKind), /NO KIND OF CLAIM/)
+  const out = await generatePredictionWithGuard({
+    call: async () => ({ content: E5_RUN, tokensUsed: 1, costUsd: 0 }),
+    systemPrompt: SYS_SR,
+    userPrompt: "u",
+    facts: f,
+    outputLanguage: "Montenegrin",
+  })
+  assert.equal(out.fallback, true)
+  assert.deepEqual(out.fallbackKinds, ["barred_unconfirmed"])
+  assert.doesNotMatch(out.content.split("---META---")[0]!, /vjerovatno je da će sud prihvatiti prigovor/)
 })
 
 test("not conclusions: a negated or hedged acceptance, the defence being raised, a negated 'both periods'", () => {
@@ -644,4 +694,89 @@ test("fallback body: a connector the removal left first is dropped; one the mode
   const bullets =
     "VJEROVATNOĆA ISHODA\nX.\nNIVO POUZDANOSTI\nY\nKLJUČNI FAKTORI\n- Opšti rok zastarjelosti je pet godina.\n- Međutim, tuženi nije priznao dug.\n---META---\nCONFIDENCE_LEVEL: medium"
   assert.match(applyLimitationFallback(bullets, f, SYS_SR, "Bosnian"), /KLJUČNI FAKTORI\n- Tuženi nije priznao dug\./)
+})
+
+/* ------------------------------------------------------------------ */
+/* The five later kinds (2026-12-06): rules "none" and "all"           */
+/* ------------------------------------------------------------------ */
+
+const SRB_377 = chunk("ЗАКОН о облигационим односима", "377", "Потраживање накнаде штете проузроковане кривичним делом Члан 377. (1) Кад је штета проузрокована кривичним делом, а за кривично гоњење је предвиђен дужи рок застарелости, захтев за накнаду штете према одговорном лицу застарева кад истекне време одређено за застарелост кривичног гоњења.")
+const SRB_380 = chunk("ЗАКОН о облигационим односима", "380", "Рокови застарелости код уговора о осигурању Члан 380. (1) Потраживања уговарача осигурања, односно трећег лица из уговора о осигурању живота застаревају за пет година, а из осталих уговора о осигурању за три године, рачунајући од првог дана после протека календарске године у којој је потраживање настало.")
+const CRIM_FACTS = "Key Facts: Tuženi je 3.5.2017. tužiocu naneo tešku telesnu povredu i za to je pravosnažno osuđen za krivično delo. Tužba za naknadu štete podneta je 10.9.2023."
+const CRIM_RUN = "1) VJEROVATNOĆA ISHODA\nPotraživanje je zastarelo, jer je protekao rok od pet godina iz čl. 376."
+const LIFE_FACTS = "Key Facts: Osiguranik je umro 20.5.2019. Korisnik osiguranja života traži isplatu osigurane sume. Tužba je podneta 15.9.2023."
+const LIFE_RUN = "1) VJEROVATNOĆA ISHODA\nPotraživanje je zastarelo (čl. 380), jer je protekao rok od tri godine."
+
+test("criminal-offence damages: governing article named from its rubrika, no period, the ordinary article as floor", () => {
+  const f = buildLimitationFacts(CRIM_FACTS, A([SRB_371, SRB_376, SRB_377]), NOW, governingSpec("serbia", "criminal_damages"))
+  assert.equal(f.governing?.article, "377")
+  assert.equal(f.governing?.rule, "none")
+  assert.equal(f.governing?.heading, "Потраживање накнаде штете проузроковане кривичним делом")
+  assert.deepEqual(f.governing?.periods, [])
+  assert.equal(f.governing?.floor?.article, "376")
+  const block = formatLimitationFactsBlock(f)
+  assert.match(block, /GOVERNING ARTICLE — .*čl\. 377 .*could not be established\. Do not state a prosecution period\. Do not conclude that the claim is time-barred\./)
+  assert.match(block, /\(čl\. 376, ordinary period\)/)
+  assert.match(block, /3\. The governing article for this claim is čl\. 377, and its period could not be established\./)
+  // no 377 row in the anchor: a miss, never a guess
+  const miss = buildLimitationFacts(CRIM_FACTS, A([SRB_371, SRB_376]), NOW, governingSpec("serbia", "criminal_damages"))
+  assert.equal(miss.governing, null)
+  assert.deepEqual(miss.governingMiss, { claim: "criminal_damages", article: "377" })
+})
+
+test("criminal-offence damages: any barred conclusion is barred_indeterminate; not barred under the ordinary period passes", () => {
+  const f = buildLimitationFacts(CRIM_FACTS, A([SRB_371, SRB_376, SRB_377]), NOW, governingSpec("serbia", "criminal_damages"))
+  assert.deepEqual(barredKinds(checkLimitationIssues(CRIM_RUN, f)), ["barred_indeterminate"])
+  const depends = "1) VJEROVATNOĆA ISHODA\nMerodavan je čl. 377. Rok zavisi od roka zastarelosti krivičnog gonjenja za ovo krivično delo, koji nije bilo moguće utvrditi."
+  assert.deepEqual(checkLimitationIssues(depends, f), [])
+})
+
+test("criminal-offence damages: the note is always added in the user's language; a retry still barred falls back to it", async () => {
+  const f = buildLimitationFacts(CRIM_FACTS, A([SRB_371, SRB_376, SRB_377]), NOW, governingSpec("serbia", "criminal_damages"))
+  const ok = await generatePredictionWithGuard({
+    call: async () => ({ content: "1) VJEROVATNOĆA ISHODA\nIshod zavisi od dokaza.\n---META---\nCONFIDENCE_LEVEL: medium", tokensUsed: 1, costUsd: 0 }),
+    systemPrompt: SYS_SR, userPrompt: "u", facts: f, outputLanguage: "Serbian",
+  })
+  assert.equal(ok.fallback, false)
+  assert.match(ok.content, /Napomena o zastarelosti: merodavan je čl\. 377 .*zavisi|Napomena o zastarelosti: merodavan je čl\. 377/)
+  assert.match(ok.content, /nije bilo moguće utvrditi\.\n---META---\nCONFIDENCE_LEVEL: medium/)
+  const bad = await generatePredictionWithGuard({
+    call: async () => ({ content: CRIM_RUN, tokensUsed: 1, costUsd: 0 }),
+    systemPrompt: SYS_SR, userPrompt: "u", facts: f, outputLanguage: "Slovenian",
+  })
+  assert.equal(bad.fallback, true)
+  assert.deepEqual(bad.fallbackKinds, ["barred_indeterminate"])
+  assert.match(bad.content, /Opomba o zastaranju: odločilen je čl\. 377/)
+  assert.doesNotMatch(bad.content, /Potraživanje je zastarelo/)
+})
+
+test("insurance ('all'): barred with only the 3-year period run is caught; it passes once 5 years have run", () => {
+  const f = buildLimitationFacts(LIFE_FACTS, A([SRB_371, SRB_380]), NOW, governingSpec("serbia", "insurance"))
+  assert.equal(f.governing?.rule, "all")
+  assert.deepEqual(barredKinds(checkLimitationIssues(LIFE_RUN, f)), ["barred_arith"])
+  assert.match(formatLimitationFactsBlock(f), /The periods of čl\. 380 are alternatives/)
+  const late = buildLimitationFacts("Key Facts: Osiguranik je umro 20.5.2017. Tužba je podneta 15.9.2023.", A([SRB_371, SRB_380]), NOW, governingSpec("serbia", "insurance"))
+  assert.deepEqual(checkLimitationIssues(LIFE_RUN, late).filter((i) => i.kind.startsWith("barred")), [])
+})
+
+test("damages keeps 'any': barred passes when the 3-year period alone has run (recorded, not changed)", () => {
+  const f = buildLimitationFacts(RS_D_FACTS.replace("5.5.2024.", "5.5.2022."), A([SRB_371, SRB_376]), NOW, governingSpec("serbia", "damages"))
+  assert.equal(f.governing?.rule, "any")
+  assert.deepEqual(barredKinds(checkLimitationIssues("1) X\nPotraživanje je zastarelo (čl. 376), jer je protekao rok od tri godine.", f)), [])
+})
+
+test("utilities and court-established map to their anchor articles in every jurisdiction", () => {
+  const want: Record<string, [string, string, string]> = {
+    serbia: ["378", "379", "373"], bih_rs: ["378", "379", "373"], bih_fbih: ["378", "379", "373"],
+    croatia: ["232", "233", "227"], montenegro: ["388", "389", "382"], slovenia: ["355", "356", "348"],
+  }
+  for (const [j, [u, c, p]] of Object.entries(want)) {
+    assert.equal(governingSpec(j, "utilities")?.article, u)
+    assert.equal(governingSpec(j, "court_established")?.article, c)
+    assert.equal(governingSpec(j, "periodic_right")?.article, p)
+  }
+  assert.equal(governingSpec("bih_brcko", "criminal_damages"), null)
+  const u = buildLimitationFacts("Key Facts: Račun za grejanje dospeo je 1.2.2023. Tužba je podneta 1.9.2024.", A([SRB_371, SRB_378]), NOW, governingSpec("serbia", "utilities"))
+  assert.equal(u.governing?.article, "378")
+  assert.match(formatLimitationFactsBlock(u), /čl\. 378 \(Једногодишњи рок застарелости\), 1 year/)
 })
