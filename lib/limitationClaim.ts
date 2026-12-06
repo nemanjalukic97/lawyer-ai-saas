@@ -26,7 +26,9 @@ export const isLimitationClaimKind = (v: unknown): v is LimitationClaimKind =>
 /**
  * How the governing article's periods decide a barred conclusion.
  *  - "any": barred when any of the article's periods has run (one period, or damages 3 y / 5 y:
- *    whichever runs out first). The date each period counts from is not checked.
+ *    whichever runs out first). Which date starts each period is not known to the program, so a
+ *    period counts as run only when it has run from every date in the facts and the answer names
+ *    the date it counts from (lib/predictionLimitation.ts PeriodStatus); otherwise undetermined.
  *  - "all": the periods are alternatives by sub-type (insurance: 5 y life, 3 y other), so barred
  *    only when every one has run.
  *  - "none": the article states no period of its own (damages from a criminal offence run for the
@@ -43,7 +45,19 @@ export type GoverningSpec = {
   rule: GoverningRule
   /** "none" only: the ordinary article whose period the special one extends (čl. 376 for čl. 377). */
   floorArticle?: string
+  /**
+   * When the period starts, where that is arithmetic the program owns:
+   *  - "date": counted from the date in the facts;
+   *  - "next_calendar_year": from the first day after the calendar year of that date (insurance:
+   *    "računajući od prvog dana posle proteka kalendarske godine u kojoj je potraživanje nastalo",
+   *    SRB/RS/FBiH 380, HR 234, MNE 390, SLO 357).
+   */
+  start: StartRule
 }
+
+export type StartRule = "date" | "next_calendar_year"
+
+const START: Partial<Record<LimitationClaimKind, StartRule>> = { insurance: "next_calendar_year" }
 
 const STEMS: Record<LimitationClaimKind, RegExp> = {
   general: /opšt|opšti|opć|opci|општ|splošn/iu,
@@ -138,7 +152,7 @@ export function governingSpec(jurisdiction: string, claim: LimitationClaimKind |
   const article = map?.[claim]
   if (!map || !article) return null
   const rule = RULE[claim]
-  return { claim, article, headingStem: STEMS[claim], rule, ...(rule === "none" ? { floorArticle: map.damages } : {}) }
+  return { claim, article, headingStem: STEMS[claim], rule, start: START[claim] ?? "date", ...(rule === "none" ? { floorArticle: map.damages } : {}) }
 }
 
 /**
