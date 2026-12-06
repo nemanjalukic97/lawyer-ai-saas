@@ -892,6 +892,9 @@ export default function PredictionsPageClient({ selectedId, prefillMatterId }: C
                             article: ragData.limitationGuard.governingArticle,
                           },
                         )}
+                        {ragData.limitationGuard.claim === "criminal_damages" ? (
+                          <span className="mt-1 block">{t("predictions.result.limitationIndeterminate")}</span>
+                        ) : null}
                       </p>
                     ) : null}
                     <pre className="max-h-[560px] overflow-y-auto whitespace-pre-wrap text-sm leading-relaxed text-foreground">

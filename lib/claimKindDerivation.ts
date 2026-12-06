@@ -10,10 +10,11 @@
  *
  * Withheld (the field stays empty, as before):
  *   - the answer is not JSON or uses an unknown category; the claim is "unclear";
- *   - the claim is "special": it has its own limitation period outside the five kinds (the one-year
- *     articles, court-established claims, insurance, criminal-offence damages, ...). Never mapped to
- *     the nearest kind: a wrong kind is a confident wrong article;
- *   - a sale of goods or services where a party's status is not stated (or not quoted);
+ *   - the claim is "special": it has its own limitation period that no kind covers (corruption
+ *     damages, a land-register document, building-management charges). Never mapped to the nearest
+ *     kind: a wrong kind is a confident wrong article;
+ *   - a sale of goods or services, or a utility supply, where a party's status the decision needs
+ *     is not stated (or not quoted);
  *   - a quote the facts do not contain (folded for case, whitespace and quotes).
  *
  * Pure module: the endpoint (app/api/ai/claim-kind/route.ts) makes the call.
@@ -22,7 +23,22 @@ import type { LimitationClaimKind } from "./limitationClaim"
 
 export const CLAIM_KIND_MIN_FACTS = 40
 
-export const CLAIM_CATEGORIES = ["sale_goods_services", "loan", "other_debt", "periodic", "rent", "damages", "special", "unclear"] as const
+export const CLAIM_CATEGORIES = [
+  "sale_goods_services",
+  "loan",
+  "other_debt",
+  "periodic",
+  "periodic_right",
+  "rent",
+  "damages",
+  "criminal_damages",
+  "utility_supply",
+  "telecom_subscription",
+  "court_established",
+  "insurance",
+  "special",
+  "unclear",
+] as const
 export type ClaimCategory = (typeof CLAIM_CATEGORIES)[number]
 export const PARTY_STATUSES = ["business", "individual", "not_stated"] as const
 export type PartyStatus = (typeof PARTY_STATUSES)[number]
@@ -33,10 +49,16 @@ export const CLAIM_KIND_SYSTEM_PROMPT = `You read the facts of a civil money cla
 - "sale_goods_services": payment under a contract for the sale of goods, the performance of works or the provision of services (e.g. an unpaid invoice for goods delivered, for construction work, for a service).
 - "loan": repayment of a money loan, including a loan repaid in instalments.
 - "other_debt": another contractual money debt that is not a sale of goods, works or services, or unjust enrichment.
-- "periodic": interest, maintenance, annuities or other recurring payments falling due yearly or more often under one continuing right. Not loan instalments, not rent, not charges for goods or services supplied.
+- "periodic": interest, maintenance, annuities or other recurring payments falling due yearly or more often under one continuing right, when the claim is for the instalments. Not loan instalments, not rent, not charges for goods or services supplied.
+- "periodic_right": the right as a whole from which periodic payments arise (e.g. the claimant asks the court to confirm the right to a lifelong annuity or to future payments itself, not only overdue instalments).
 - "rent": rent owed under a lease.
-- "damages": compensation for damage caused to the claimant (e.g. a traffic accident, injury, damage to property).
-- "special": the claim is one of these, which have their own limitation periods: supply of electricity, heat, gas or water, chimney-sweeping or waste/cleaning services to a household; radio or television fees; post, telephone, mobile, internet, e-mail, web or cable charges; subscriptions to periodicals; charges for managing a residential building; a claim already established by a final court or other authority decision, a court settlement or a notarial act; a claim under an insurance contract; compensation for damage caused by a criminal offence or by corruption; the right as a whole from which periodic payments arise; a claim to be given a document for entry in the land register.
+- "damages": compensation for damage caused to the claimant (e.g. a traffic accident, injury, damage to property), when the facts do not state that the damage was caused by a criminal offence.
+- "criminal_damages": compensation for damage caused by a criminal offence, when the facts state the offence (a conviction, a criminal charge or proceedings, or an act the facts call a criminal offence).
+- "utility_supply": payment for supplied electricity, heat, gas or water, or for chimney-sweeping or waste/cleaning services.
+- "telecom_subscription": radio or television fees; post, telephone, mobile, internet, e-mail, web or cable charges; subscriptions to periodicals.
+- "court_established": a claim already established by a final decision of a court or other authority, a settlement before a court or other authority, or a notarial act (e.g. collecting a debt awarded by a final judgment).
+- "insurance": a claim under an insurance contract (by the insured, a beneficiary, a third party or the insurer).
+- "special": compensation for damage caused by corruption; a claim to be given a document for entry in the land register; charges for managing a residential building.
 - "unclear": the facts describe several claims of different kinds, no money claim, or a claim that fits two of the categories above.
 
 2. "claimant" and "defendant" — each exactly one of:
@@ -101,9 +123,20 @@ export function decideClaimKind(r: ClaimKindReport): { kind: LimitationClaimKind
     case "other_debt":
       return { kind: "general" }
     case "periodic":
+    case "periodic_right":
     case "rent":
     case "damages":
+    case "criminal_damages":
+    case "court_established":
+    case "insurance":
       return { kind: r.claim }
+    case "telecom_subscription":
+      return { kind: "utilities" }
+    case "utility_supply":
+      // The one-year article covers supply to a household; supply to a business is a sale.
+      if (r.defendant === "individual") return { kind: "utilities" }
+      if (r.defendant === "business") return decideClaimKind({ ...r, claim: "sale_goods_services" })
+      return { withheld: "party_status_not_stated" }
     case "sale_goods_services":
       if (r.claimant === "individual" || r.defendant === "individual") return { kind: "general" }
       if (r.claimant === "business" && r.defendant === "business") return { kind: "commercial" }
@@ -149,9 +182,11 @@ export function parseClaimKind(raw: string, facts: string, context: string): Cla
   if ("withheld" in decided) return withheld(decided.withheld, report)
 
   const quotes = [(o.claim_basis as string).trim()]
-  if (o.claim === "sale_goods_services") {
+  if (o.claim === "sale_goods_services" || (o.claim === "utility_supply" && decided.kind !== "utilities")) {
     // The deciding statuses: both for commercial, the individual one(s) for general.
     for (const p of [claimant, defendant]) if (p.quote && (decided.kind === "commercial" || p.status === "individual")) quotes.push(p.quote)
+  } else if (o.claim === "utility_supply" && defendant.quote) {
+    quotes.push(defendant.quote) // the household
   }
   const basis = [...new Set(quotes)].join(" · ")
   return { kind: decided.kind, basis, withheld: null, report }

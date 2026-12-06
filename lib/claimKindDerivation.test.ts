@@ -25,6 +25,15 @@ test("decideClaimKind: every row of the table", () => {
   assert.deepEqual(r("sale_goods_services", "individual", "not_stated"), { kind: "general" })
   assert.deepEqual(r("sale_goods_services", "business", "not_stated"), { withheld: "party_status_not_stated" })
   assert.deepEqual(r("sale_goods_services"), { withheld: "party_status_not_stated" })
+  // the five later kinds (2026-12-06)
+  assert.deepEqual(r("periodic_right"), { kind: "periodic_right" })
+  assert.deepEqual(r("criminal_damages"), { kind: "criminal_damages" })
+  assert.deepEqual(r("court_established", "business", "business"), { kind: "court_established" })
+  assert.deepEqual(r("insurance"), { kind: "insurance" })
+  assert.deepEqual(r("telecom_subscription", "business", "not_stated"), { kind: "utilities" })
+  assert.deepEqual(r("utility_supply", "business", "individual"), { kind: "utilities" })
+  assert.deepEqual(r("utility_supply", "business", "business"), { kind: "commercial" })
+  assert.deepEqual(r("utility_supply", "business", "not_stated"), { withheld: "party_status_not_stated" })
 })
 
 test("a loan with a quote from the facts is general", () => {
@@ -95,4 +104,25 @@ test("a missing, trivial or invented claim quote is withheld", () => {
 test("the user prompt carries facts and, when present, context", () => {
   assert.equal(buildClaimKindUserPrompt(" a ", ""), "KEY FACTS:\na")
   assert.equal(buildClaimKindUserPrompt("a", "b"), "KEY FACTS:\na\n\nADDITIONAL CONTEXT:\nb")
+})
+
+const HEAT = "Toplana d.o.o. je tuženoj, fizičkom licu, isporučivala toplotnu energiju za njen stan. Računi za grejanje nisu plaćeni."
+
+test("utility supply: the household quote is part of the basis; supply to a business is a sale", () => {
+  const r = parseClaimKind(
+    ans({ claim: "utility_supply", claim_basis: "isporučivala toplotnu energiju", claimant: "business", claimant_basis: "Toplana d.o.o.", defendant: "individual", defendant_basis: "fizičkom licu" }),
+    HEAT,
+    "",
+  )
+  assert.equal(r.kind, "utilities")
+  assert.equal(r.basis, "isporučivala toplotnu energiju · fizičkom licu")
+  const noStatus = parseClaimKind(ans({ claim: "utility_supply", claim_basis: "isporučivala toplotnu energiju" }), HEAT, "")
+  assert.equal(noStatus.kind, null)
+  assert.equal(noStatus.withheld, "party_status_not_stated")
+})
+
+test("criminal-offence damages need a claim basis from the facts, like every kind but special", () => {
+  const F = "Tuženi je pravosnažno osuđen za krivično delo teške telesne povrede nanete tužiocu 3.5.2017."
+  assert.equal(parseClaimKind(ans({ claim: "criminal_damages", claim_basis: "osuđen za krivično delo" }), F, "").kind, "criminal_damages")
+  assert.equal(parseClaimKind(ans({ claim: "criminal_damages", claim_basis: "" }), F, "").withheld, "basis_missing")
 })
