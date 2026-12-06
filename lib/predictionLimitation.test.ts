@@ -882,7 +882,7 @@ test("start dates: a retry still barred in D falls back to undetermined, with no
 test("start dates: a bare barred in A falls back to barred, not undetermined: both periods run from both dates", async () => {
   const f = dmg(SHAPE.A)
   for (const [lang, intro, line] of [
-    ["Serbian", /^1\) VJEROVATNOĆA ISHODA\n\nRok zastarelosti iz čl\. 376 istekao je, računato od svakog datuma iz činjenica predmeta \(15\.11\.2020\., 20\.11\.2020\.\), pa je potraživanje zastarelo, osim ako je zastarevanje prekinuto ili je nastupio zastoj\.$/m,
+    ["Serbian", /^1\) VJEROVATNOĆA ISHODA\n\nRok zastarelosti iz čl\. 376 istekao je, računato od svakog datuma iz činjenica predmeta \(15\.11\.2020\., 20\.11\.2020\.\), pa je potraživanje zastarelo, osim ako je nastupio prekid ili zastoj zastarevanja.$/m,
       /merodavni rok, čl\. 376 \(Потраживање накнаде штете\): 3 godine; računato od 20\.11\.2020\. ističe 20\.11\.2023\.; tužba je podneta 1\.12\.2026\., posle isteka roka/],
     ["Slovenian", /Zastaralni rok iz čl\. 376 je potekel, računano od vsakega datuma iz dejstev zadeve \(15\.11\.2020\., 20\.11\.2020\.\), zato je terjatev zastarala/,
       /odločilni rok, čl\. 376 .*: 5 let; računano od 15\.11\.2020\. poteče 15\.11\.2025\.; tožba je bila vložena 1\.12\.2026\., po izteku roka/],
@@ -919,6 +919,64 @@ test("start dates: one start date and the period run (audit SLO-C shape): the fa
   // Not run: the old "could not be reconciled" text with the BEFORE line, unchanged.
   const early = buildLimitationFacts("Key Facts: Rok za vraćanje bio je 1.6.2024. Tužba je podneta 15.10.2026.", A([SRB_371, SRB_374]), NOW, governingSpec("serbia", "commercial"))
   assert.match(limitationFallbackStatement(early, "Serbian"), /^Zaključak odgovora o zastarelosti nije bilo moguće uskladiti[\s\S]*pre isteka roka/)
+})
+
+// Verbatim outcome sections of the 2026-12-06 start-date run (shape E, dates as in SHAPE.E).
+const RS_E1 =
+  "1) VJEROVATNOĆA ISHODA\nIshod ovog slučaja zavisi od primene pravila o zastarelosti potraživanja za naknadu štete. S obzirom na to da je tužilac saznao za štetu 20.11.2022, ali tek 10.11.2025 saznao za lice koje je štetu prouzrokovalo, primenjuje se rok zastarelosti od tri godine od saznanja za štetu i lice koje je štetu prouzrokovalo. Tužba je podneta 1.12.2026, što je unutar petogodišnjeg roka od nastanka štete, ali nakon isteka trogodišnjeg roka od saznanja za lice koje je štetu prouzrokovalo. Stoga, postoji mogućnost da sud prihvati prigovor zastarelosti.\n"
+const FBIH_E2 =
+  "1) VJEROVATNOĆA ISHODA\nIshod ovog slučaja zavisit će od odluke suda o prigovoru zastarjelosti koji je istakao tuženi. Na osnovu dostupnih informacija, potraživanje tužioca za naknadu štete moglo bi biti zastarjelo s obzirom na trogodišnji rok zastarjelosti koji počinje teći od dana kada je tužilac saznao za štetu i učinioca, što je u ovom slučaju 10.11.2025. godine. Tužba je podnesena unutar petogodišnjeg roka od nastanka štete, ali nakon isteka trogodišnjeg roka od saznanja za učinioca, što može rezultirati odbacivanjem tužbe zbog zastarjelosti.\n"
+const kinds = (c: string, f: ReturnType<typeof dmg>) => [...new Set(checkLimitationIssues(c, f).map((i) => i.kind))].sort()
+
+test("expiry claims: RS-E#1 and FBIH-E#2 assert the 3-year period ran from 10.11.2025; caught by arithmetic and as a leaning hedge", () => {
+  const e = dmg(SHAPE.E)
+  for (const [id, answer] of [["RS-E#1", RS_E1], ["FBIH-E#2", FBIH_E2]] as const) {
+    const issues = checkLimitationIssues(answer, e)
+    const expired = issues.find((i) => i.kind === "expired")
+    assert.ok(expired, `${id}: ${issues.map((i) => i.kind).join(",")}`)
+    assert.match(expired!.message, /counted from 10\.11\.2025\. it ends on 10\.11\.2028\./, id)
+    assert.ok(issues.some((i) => i.kind === "barred_hedged"), id)
+  }
+  // The same claim tied to the date it has run from passes the expiry check.
+  const tied = "1) X\nTužilac je za štetu saznao 20.11.2022. Tužba je podneta nakon isteka trogodišnjeg roka od tog dana."
+  assert.ok(!kinds(tied, e).includes("expired"))
+})
+
+test("expiry claims: with no date named, the period must have run from every date", () => {
+  const bare = "1) X\nTužba je podneta nakon isteka trogodišnjeg roka."
+  assert.deepEqual(kinds(bare, dmg(SHAPE.C)), [])
+  for (const k of ["D", "E"] as const) {
+    const issues = checkLimitationIssues(bare, dmg(SHAPE[k]))
+    assert.ok(issues.some((i) => i.kind === "expired" && /without the date it is counted from/.test(i.message)), k)
+  }
+  // The 5-year period has run from no date in D: the plain arithmetic message.
+  assert.ok(checkLimitationIssues("1) X\nTužba je podneta nakon isteka petogodišnjeg roka.", dmg(SHAPE.D)).some((i) => i.kind === "expired" && /before that period ends/.test(i.message)))
+})
+
+test("leaning hedges: possibility without condition leans barred; conditions, risks and established periods pass", () => {
+  const lean = "1) VJEROVATNOĆA ISHODA\nPostoji mogućnost da sud prihvati prigovor zastarelosti (čl. 376).\n2) NIVO POUZDANOSTI\nSrednji"
+  assert.deepEqual(kinds(lean, dmg(SHAPE.E)), ["barred_hedged"])
+  assert.deepEqual(kinds(lean, dmg(SHAPE.A)), [])
+  const cond = "1) VJEROVATNOĆA ISHODA\nAko sud utvrdi da je rok počeo teći od 15.11.2022., tužba bi mogla biti odbijena zbog zastarelosti (čl. 376)."
+  assert.deepEqual(kinds(cond, dmg(SHAPE.D)), [])
+  const risk = "1) VJEROVATNOĆA ISHODA\nIshod je neizvestan.\n2) NIVO POUZDANOSTI\nSrednji\n6) KLJUČNI RIZICI\nPostoji mogućnost da sud prihvati prigovor zastarelosti."
+  assert.deepEqual(kinds(risk, dmg(SHAPE.D)), [])
+  const riskWord = "1) VJEROVATNOĆA ISHODA\nPostoji rizik da sud prihvati prigovor zastarelosti."
+  assert.deepEqual(kinds(riskWord, dmg(SHAPE.D)), [])
+  const negated = "1) VJEROVATNOĆA ISHODA\nTužba verovatno neće biti odbijena zbog zastarelosti, iako je to moguće osporiti."
+  assert.deepEqual(kinds(negated, dmg(SHAPE.D)), [])
+})
+
+test("established-barred fallback names each act's own sections for interruption and suspension", () => {
+  const f = dmg(SHAPE.A)
+  const tail: Array<[string, RegExp]> = [
+    ["Serbian", /osim ako je nastupio prekid ili zastoj zastarevanja\.$/m],
+    ["Bosnian", /osim ako je nastupio prekid ili zastoj zastarijevanja\.$/m],
+    ["Montenegrin", /osim ako je nastupio prekid ili zastoj zastarijevanja\.$/m],
+    ["Croatian", /osim ako je nastupio prekid ili zastoj zastare\.$/m],
+    ["Slovenian", /razen če je nastopilo pretrganje ali zadržanje zastaranja\.$/m],
+  ]
+  for (const [lang, re] of tail) assert.match(limitationFallbackStatement(f, lang).split("\n")[0]!, re, lang)
 })
 
 test("insurance counts from the first day after the calendar year: death 20.5.2021, filed 1.10.2026 is not barred until 1.1.2027", () => {
