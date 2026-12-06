@@ -278,6 +278,10 @@ export type Governing = {
 /** A period counts as run for a barred conclusion only when it has run from every possible start date. */
 export const isEstablished = (g: Pick<Governing, "startKnown">, s: PeriodStatus) => g.startKnown && s.status === "run_all"
 
+/** The facts establish a barred claim under the governing article: rule "all" needs every period run, otherwise one. */
+export const barredEstablished = (g: Pick<Governing, "startKnown" | "status" | "rule">) =>
+  g.status.length > 0 && (g.rule === "all" ? g.status.every((s) => isEstablished(g, s)) : g.status.some((s) => isEstablished(g, s)))
+
 export type GapCode =
   | { code: "no_dates" }
   | { code: "no_filing"; today: string }
@@ -773,7 +777,7 @@ export function checkLimitationIssues(content: string, f: LimitationFacts): Limi
           errors.push(`You concluded that the claim is time-barred, but for the governing article ${label} the periods differ by type of contract and the date arithmetic shows the filing date is before the end of ${notRunPeriods.map((p) => unitWord(p)).join(", ")}. Say which type of contract decides and what the facts say about it, or do not conclude that the claim is time-barred.`)
         } else if (!namesStart) {
           errors.push(noStartMsg(`čl. ${g.article}`))
-        } else if (!(g.rule === "all" ? g.status.every((s) => isEstablished(g, s)) : g.status.some((s) => isEstablished(g, s)))) {
+        } else if (!barredEstablished(g)) {
           const why = g.status
             .map((s) =>
               s.status === "run_some" ? `${unitWord(s.period)} has run from ${datesList(s.runFrom)} but not from ${datesList(s.notRunFrom)}`
@@ -1023,6 +1027,22 @@ const START_TEXT: Record<Lang, { intro: (a: string) => string; missing: (a: stri
   },
 }
 
+/**
+ * The facts establish the claim as barred (barredEstablished): the governing period has run counted
+ * from the one date in the facts, or from every date when there are several, so which of them starts
+ * it does not matter. The fallback states that instead of "undetermined". Measured 2026-12-06: shape A
+ * (both periods run from both dates) and audit SLO-C fell back because the answer named no start date,
+ * and the fallback then told the user the outcome could not be determined.
+ */
+const ESTABLISHED_TEXT: Record<Lang, (a: string, dates: string[]) => string> = {
+  sr: (a, d) => `Rok zastarelosti iz čl. ${a} istekao je, računato ${d.length === 1 ? `od ${d[0]}` : `od svakog datuma iz činjenica predmeta (${d.join(", ")})`}, pa je potraživanje zastarelo, osim ako je zastarevanje prekinuto ili je nastupio zastoj.`,
+  bs: (a, d) => `Rok zastarjelosti iz čl. ${a} istekao je, računato ${d.length === 1 ? `od ${d[0]}` : `od svakog datuma iz činjenica predmeta (${d.join(", ")})`}, pa je potraživanje zastarjelo, osim ako je zastarijevanje prekinuto ili je nastupio zastoj.`,
+  me: (a, d) => `Rok zastarjelosti iz čl. ${a} istekao je, računato ${d.length === 1 ? `od ${d[0]}` : `od svakog datuma iz činjenica predmeta (${d.join(", ")})`}, pa je potraživanje zastarjelo, osim ako je zastarijevanje prekinuto ili je nastupio zastoj.`,
+  hr: (a, d) => `Rok zastare iz čl. ${a} istekao je, računajući ${d.length === 1 ? `od ${d[0]}` : `od svakog datuma iz činjenica predmeta (${d.join(", ")})`}, pa je tražbina zastarjela, osim ako je zastara prekinuta ili je nastupio zastoj zastare.`,
+  sl: (a, d) => `Zastaralni rok iz čl. ${a} je potekel, računano ${d.length === 1 ? `od ${d[0]}` : `od vsakega datuma iz dejstev zadeve (${d.join(", ")})`}, zato je terjatev zastarala, razen če je bilo zastaranje pretrgano ali zadržano.`,
+  en: (a, d) => `The limitation period of art. ${a} has run, counted ${d.length === 1 ? `from ${d[0]}` : `from every date in the case facts (${d.join(", ")})`}, so the claim is time-barred unless the limitation was interrupted or suspended.`,
+}
+
 /** rule "none": the program-written statement that the governing period could not be established. */
 const INDETERMINATE_NOTE: Record<Lang, (a: string, h: string, floor: string | null) => string> = {
   sr: (a, h, fl) => `Napomena o zastarelosti: merodavan je čl. ${a}${h ? ` (${h})` : ""}. Zahtev za naknadu štete prouzrokovane krivičnim delom zastareva kad istekne rok zastarelosti krivičnog gonjenja za konkretno krivično delo, ako je taj rok duži od opšteg roka za naknadu štete${fl ? ` (${fl})` : ""}. Taj rok propisuje krivični zakon, koji nije među dostupnim izvorima, pa merodavni rok zastarelosti nije bilo moguće utvrditi.`,
@@ -1073,11 +1093,17 @@ export function limitationFallbackStatement(f: LimitationFacts, outputLanguage: 
     // The governing article is known. With one possible start date, show its arithmetic; with
     // several (or a month-only date) the start is not established, so no BEFORE/AFTER line is
     // shown: any one of them would assert a start the program cannot confirm.
-    const startKnown = gov.startKnown && gov.starts.length === 1
+    // When the period has run from every start date, the claim is barred whichever date starts it:
+    // say so, and show the arithmetic of the periods that establish it.
+    const barred = barredEstablished(gov)
+    const startKnown = barred || (gov.startKnown && gov.starts.length === 1)
     const st = START_TEXT[langOf(outputLanguage)]
-    if (!startKnown) lines[0] = st.intro(gov.article)
+    if (barred) lines[0] = ESTABLISHED_TEXT[langOf(outputLanguage)](gov.article, gov.starts.map((d) => fmtDate(d)))
+    else if (!startKnown) lines[0] = st.intro(gov.article)
+    const shown = gov.starts.length === 1 ? gov.comparisons
+      : gov.comparisons.filter((c) => gov.status.some((s) => isEstablished(gov, s) && s.period.value === c.period.value && s.period.unit === c.period.unit))
     if (startKnown)
-      for (const c of gov.comparisons) lines.push(`- ${gt.line(gov.article, gov.heading, t.period(c.period), fmtDate(c.start ?? c.from), fmtDate(c.ends), fmtDate(c.filing), c.relation)}`)
+      for (const c of shown) lines.push(`- ${gt.line(gov.article, gov.heading, t.period(c.period), fmtDate(c.start ?? c.from), fmtDate(c.ends), fmtDate(c.filing), c.relation)}`)
     if (!startKnown || !gov.comparisons.length) lines.push(`- čl. ${gov.article}${gov.heading ? ` (${gov.heading})` : ""}: ${gov.periods.map((p) => t.period(p)).join(" / ")}`)
     if (f.gapCodes.length || !startKnown) {
       lines.push("", t.missing)

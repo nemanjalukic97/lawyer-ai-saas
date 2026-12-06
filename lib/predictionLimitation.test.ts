@@ -455,7 +455,8 @@ test("fallback with a governing article: the statement shows its arithmetic, in 
     buildLimitationFacts("Key Facts: Rok za vračilo je bil 1.2.2021. Tožba je bila vložena 1.4.2026.", A([SLO_346]), NOW, governingSpec("slovenia", "general")),
     "Slovenian",
   )
-  assert.match(slo, /^Sklepa odgovora o zastaranju ni bilo mogoče uskladiti z odločilnim rokom \(čl\. 346\)/)
+  // Since 2026-12-06 a period run from the only date in the facts makes the fallback state barred.
+  assert.match(slo, /^Zastaralni rok iz čl\. 346 je potekel, računano od 1\.2\.2021\., zato je terjatev zastarala/)
   assert.match(slo, /odločilni rok, čl\. 346 \(Splošni zastaralni rok\): 5 let; računano od 1\.2\.2021\. poteče 1\.2\.2026\.; tožba je bila vložena 1\.4\.2026\., po izteku roka/)
 })
 
@@ -876,6 +877,48 @@ test("start dates: a retry still barred in D falls back to undetermined, with no
     assert.match(out.content, /čl\. 376 \(Потраживање накнаде штете\): 3 /)
     assert.doesNotMatch(out.content, /posle isteka roka|po izteku roka|Potraživanje je zastarelo/)
   }
+})
+
+test("start dates: a bare barred in A falls back to barred, not undetermined: both periods run from both dates", async () => {
+  const f = dmg(SHAPE.A)
+  for (const [lang, intro, line] of [
+    ["Serbian", /^1\) VJEROVATNOĆA ISHODA\n\nRok zastarelosti iz čl\. 376 istekao je, računato od svakog datuma iz činjenica predmeta \(15\.11\.2020\., 20\.11\.2020\.\), pa je potraživanje zastarelo, osim ako je zastarevanje prekinuto ili je nastupio zastoj\.$/m,
+      /merodavni rok, čl\. 376 \(Потраживање накнаде штете\): 3 godine; računato od 20\.11\.2020\. ističe 20\.11\.2023\.; tužba je podneta 1\.12\.2026\., posle isteka roka/],
+    ["Slovenian", /Zastaralni rok iz čl\. 376 je potekel, računano od vsakega datuma iz dejstev zadeve \(15\.11\.2020\., 20\.11\.2020\.\), zato je terjatev zastarala/,
+      /odločilni rok, čl\. 376 .*: 5 let; računano od 15\.11\.2020\. poteče 15\.11\.2025\.; tožba je bila vložena 1\.12\.2026\., po izteku roka/],
+  ] as const) {
+    const out = await generatePredictionWithGuard({
+      call: async () => ({ content: `${BARE}\n---META---\nCONFIDENCE_LEVEL: high`, tokensUsed: 1, costUsd: 0 }),
+      systemPrompt: SYS_SR, userPrompt: "u", facts: f, outputLanguage: lang,
+    })
+    assert.equal(out.fallback, true)
+    assert.deepEqual(out.fallbackKinds, ["barred_no_start"])
+    assert.match(out.content, intro)
+    assert.match(out.content, line)
+    assert.doesNotMatch(out.content, /nije moguće utvrditi|ni mogoče ugotoviti|Nedostaje:|Manjka:/)
+  }
+})
+
+test("start dates: the barred fallback shows only the period that establishes it (C), and D stays undetermined", () => {
+  const c = limitationFallbackStatement(dmg(SHAPE.C), "Serbian")
+  assert.match(c, /^Rok zastarelosti iz čl\. 376 istekao je, računato od svakog datuma iz činjenica predmeta \(15\.11\.2022\., 20\.11\.2022\.\)/)
+  assert.equal((c.match(/: 3 godine; računato od/g) ?? []).length, 2)
+  assert.doesNotMatch(c, /5 godina; računato od|pre isteka roka/)
+  assert.match(limitationFallbackStatement(dmg(SHAPE.D), "Serbian"), /^Iz činjenica predmeta nije moguće utvrditi od kog datuma teče rok/)
+  assert.match(limitationFallbackStatement(dmg(SHAPE.B), "Serbian"), /^Iz činjenica predmeta nije moguće utvrditi/)
+  // A month-only date: nothing is established, so no barred statement.
+  const m = dmg(SHAPE.A.replace(" Tužba", " Ponovo je pregledao kuću u martu 2025. Tužba"))
+  assert.match(limitationFallbackStatement(m, "Serbian"), /^Iz činjenica predmeta nije moguće utvrditi/)
+})
+
+test("start dates: one start date and the period run (audit SLO-C shape): the fallback states barred from that date", () => {
+  const f = buildLimitationFacts("Key Facts: Rok za vraćanje bio je 1.6.2022. Tužba je podneta 15.10.2026.", A([SRB_371, SRB_374]), NOW, governingSpec("serbia", "commercial"))
+  const s = limitationFallbackStatement(f, "Serbian")
+  assert.match(s, /^Rok zastarelosti iz čl\. 374 istekao je, računato od 1\.6\.2022\., pa je potraživanje zastarelo/)
+  assert.match(s, /3 godine; računato od 1\.6\.2022\. ističe 1\.6\.2025\.; tužba je podneta 15\.10\.2026\., posle isteka roka/)
+  // Not run: the old "could not be reconciled" text with the BEFORE line, unchanged.
+  const early = buildLimitationFacts("Key Facts: Rok za vraćanje bio je 1.6.2024. Tužba je podneta 15.10.2026.", A([SRB_371, SRB_374]), NOW, governingSpec("serbia", "commercial"))
+  assert.match(limitationFallbackStatement(early, "Serbian"), /^Zaključak odgovora o zastarelosti nije bilo moguće uskladiti[\s\S]*pre isteka roka/)
 })
 
 test("insurance counts from the first day after the calendar year: death 20.5.2021, filed 1.10.2026 is not barred until 1.1.2027", () => {
