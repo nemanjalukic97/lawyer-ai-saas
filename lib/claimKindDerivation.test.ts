@@ -13,27 +13,27 @@ const ans = (o: Record<string, string>) =>
 test("decideClaimKind: every row of the table", () => {
   const r = (claim: ClaimKindReport["claim"], claimant: ClaimKindReport["claimant"] = "not_stated", defendant: ClaimKindReport["defendant"] = "not_stated") =>
     decideClaimKind({ claim, claimant, defendant })
-  assert.deepEqual(r("special", "business", "business"), { withheld: "outside_taxonomy" })
+  assert.deepEqual(r("special", "legal_person", "legal_person"), { withheld: "outside_taxonomy" })
   assert.deepEqual(r("unclear"), { withheld: "unclear" })
-  assert.deepEqual(r("loan", "business", "business"), { kind: "general" })
+  assert.deepEqual(r("loan", "legal_person", "legal_person"), { kind: "general" })
   assert.deepEqual(r("other_debt"), { kind: "general" })
   assert.deepEqual(r("periodic"), { kind: "periodic" })
   assert.deepEqual(r("rent"), { kind: "rent" })
   assert.deepEqual(r("damages"), { kind: "damages" })
-  assert.deepEqual(r("sale_goods_services", "business", "business"), { kind: "commercial" })
-  assert.deepEqual(r("sale_goods_services", "business", "individual"), { kind: "general" })
+  assert.deepEqual(r("sale_goods_services", "legal_person", "legal_person"), { kind: "commercial" })
+  assert.deepEqual(r("sale_goods_services", "legal_person", "individual"), { kind: "general" })
   assert.deepEqual(r("sale_goods_services", "individual", "not_stated"), { kind: "general" })
-  assert.deepEqual(r("sale_goods_services", "business", "not_stated"), { withheld: "party_status_not_stated" })
+  assert.deepEqual(r("sale_goods_services", "legal_person", "not_stated"), { withheld: "party_status_not_stated" })
   assert.deepEqual(r("sale_goods_services"), { withheld: "party_status_not_stated" })
   // the five later kinds (2026-12-06)
   assert.deepEqual(r("periodic_right"), { kind: "periodic_right" })
   assert.deepEqual(r("criminal_damages"), { kind: "criminal_damages" })
-  assert.deepEqual(r("court_established", "business", "business"), { kind: "court_established" })
+  assert.deepEqual(r("court_established", "legal_person", "legal_person"), { kind: "court_established" })
   assert.deepEqual(r("insurance"), { kind: "insurance" })
-  assert.deepEqual(r("telecom_subscription", "business", "not_stated"), { kind: "utilities" })
-  assert.deepEqual(r("utility_supply", "business", "individual"), { kind: "utilities" })
-  assert.deepEqual(r("utility_supply", "business", "business"), { kind: "commercial" })
-  assert.deepEqual(r("utility_supply", "business", "not_stated"), { withheld: "party_status_not_stated" })
+  assert.deepEqual(r("telecom_subscription", "legal_person", "not_stated"), { kind: "utilities" })
+  assert.deepEqual(r("utility_supply", "legal_person", "individual"), { kind: "utilities" })
+  assert.deepEqual(r("utility_supply", "legal_person", "legal_person"), { kind: "commercial" })
+  assert.deepEqual(r("utility_supply", "legal_person", "not_stated"), { withheld: "party_status_not_stated" })
 })
 
 test("a loan with a quote from the facts is general", () => {
@@ -45,7 +45,7 @@ test("a loan with a quote from the facts is general", () => {
 
 test("a sale between two quoted businesses is commercial, with all deciding quotes", () => {
   const r = parseClaimKind(
-    ans({ claim: "sale_goods_services", claim_basis: "isporučio građevinski materijal", claimant: "business", claimant_basis: "privredna društva", defendant: "business", defendant_basis: "privredna društva" }),
+    ans({ claim: "sale_goods_services", claim_basis: "isporučio građevinski materijal", claimant: "legal_person", claimant_basis: "privredna društva", defendant: "legal_person", defendant_basis: "privredna društva" }),
     SALE,
     "",
   )
@@ -56,7 +56,7 @@ test("a sale between two quoted businesses is commercial, with all deciding quot
 test("a sale with no party status is withheld, even if the model claims business without a quote", () => {
   assert.equal(parseClaimKind(ans({ claim: "sale_goods_services", claim_basis: "isporučio građevinski materijal" }), NOSTATUS, "").withheld, "party_status_not_stated")
   const r = parseClaimKind(
-    ans({ claim: "sale_goods_services", claim_basis: "isporučio građevinski materijal", claimant: "business", claimant_basis: "", defendant: "business", defendant_basis: "Tužilac je privredno društvo" }),
+    ans({ claim: "sale_goods_services", claim_basis: "isporučio građevinski materijal", claimant: "legal_person", claimant_basis: "", defendant: "legal_person", defendant_basis: "Tužilac je privredno društvo" }),
     NOSTATUS,
     "",
   )
@@ -77,7 +77,7 @@ test("the quote is matched ignoring case, quotes, whitespace and edge punctuatio
 
 test("Cyrillic facts", () => {
   const r = parseClaimKind(
-    ans({ claim: "sale_goods_services", claim_basis: "испоручену робу", claimant: "business", claimant_basis: "привредна друштва", defendant: "business", defendant_basis: "привредна друштва" }),
+    ans({ claim: "sale_goods_services", claim_basis: "испоручену робу", claimant: "legal_person", claimant_basis: "привредна друштва", defendant: "legal_person", defendant_basis: "привредна друштва" }),
     CYR,
     "",
   )
@@ -110,7 +110,7 @@ const HEAT = "Toplana d.o.o. je tuženoj, fizičkom licu, isporučivala toplotnu
 
 test("utility supply: the household quote is part of the basis; supply to a business is a sale", () => {
   const r = parseClaimKind(
-    ans({ claim: "utility_supply", claim_basis: "isporučivala toplotnu energiju", claimant: "business", claimant_basis: "Toplana d.o.o.", defendant: "individual", defendant_basis: "fizičkom licu" }),
+    ans({ claim: "utility_supply", claim_basis: "isporučivala toplotnu energiju", claimant: "legal_person", claimant_basis: "Toplana d.o.o.", defendant: "individual", defendant_basis: "fizičkom licu" }),
     HEAT,
     "",
   )
@@ -125,4 +125,39 @@ test("criminal-offence damages need a claim basis from the facts, like every kin
   const F = "Tuženi je pravosnažno osuđen za krivično delo teške telesne povrede nanete tužiocu 3.5.2017."
   assert.equal(parseClaimKind(ans({ claim: "criminal_damages", claim_basis: "osuđen za krivično delo" }), F, "").kind, "criminal_damages")
   assert.equal(parseClaimKind(ans({ claim: "criminal_damages", claim_basis: "" }), F, "").withheld, "basis_missing")
+})
+
+test("sale of goods or services: the commercial article's parties by act (decided 2026-12-07)", () => {
+  const sale = (claimant: ClaimKindReport["claimant"], defendant: ClaimKindReport["defendant"], j: string) =>
+    decideClaimKind({ claim: "sale_goods_services", claimant, defendant }, j)
+  for (const j of ["serbia", "bih_rs", "bih_fbih", "montenegro", "bih_brcko"]) {
+    // 374 / 383: "pravnih lica"
+    assert.deepEqual(sale("legal_person", "legal_person", j), { kind: "commercial" }, j)
+    assert.deepEqual(sale("legal_person", "sole_trader", j), { withheld: "sole_trader" }, j)
+    assert.deepEqual(sale("sole_trader", "sole_trader", j), { withheld: "sole_trader" }, j)
+    assert.deepEqual(sale("legal_person", "individual", j), { kind: "general" }, j)
+    assert.deepEqual(sale("legal_person", "not_stated", j), { withheld: "party_status_not_stated" }, j)
+  }
+  // SLO 349 with OZ 13: business entities, sole traders included
+  assert.deepEqual(sale("legal_person", "sole_trader", "slovenia"), { kind: "commercial" })
+  assert.deepEqual(sale("sole_trader", "sole_trader", "slovenia"), { kind: "commercial" })
+  assert.deepEqual(sale("legal_person", "individual", "slovenia"), { kind: "general" })
+  assert.deepEqual(sale("legal_person", "not_stated", "slovenia"), { withheld: "party_status_not_stated" })
+  // HR 228 names no parties: a natural person is not settled
+  assert.deepEqual(sale("legal_person", "legal_person", "croatia"), { kind: "commercial" })
+  assert.deepEqual(sale("legal_person", "sole_trader", "croatia"), { kind: "commercial" })
+  assert.deepEqual(sale("legal_person", "individual", "croatia"), { withheld: "party_unsettled_hr" })
+  assert.deepEqual(sale("individual", "individual", "croatia"), { withheld: "party_unsettled_hr" })
+  // No jurisdiction: the strictest (BCS) reading
+  assert.deepEqual(sale("legal_person", "sole_trader", null), { withheld: "sole_trader" })
+  // Utility supply to a business goes the same way
+  assert.deepEqual(decideClaimKind({ claim: "utility_supply", claimant: "legal_person", defendant: "sole_trader" }, "serbia"), { withheld: "sole_trader" })
+  assert.deepEqual(decideClaimKind({ claim: "utility_supply", claimant: "legal_person", defendant: "sole_trader" }, "slovenia"), { kind: "commercial" })
+})
+
+test("parseClaimKind passes the jurisdiction to the decision", () => {
+  const raw = ans({ claim: "sale_goods_services", claim_basis: "isporučio građevinski materijal", claimant: "legal_person", claimant_basis: "privredna društva", defendant: "individual", defendant_basis: "fizičko lice" })
+  const facts = "Tužitelj, privredna društva, isporučio građevinski materijal tuženiku, koji je fizičko lice."
+  assert.equal(parseClaimKind(raw, facts, "", "serbia").kind, "general")
+  assert.equal(parseClaimKind(raw, facts, "", "croatia").withheld, "party_unsettled_hr")
 })

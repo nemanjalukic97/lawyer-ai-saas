@@ -1029,6 +1029,8 @@ export const enMessages: Messages = {
           other: "None of these fits",
           withheldOutside: "Your facts describe a claim with its own limitation period that this list does not cover. Choose “None of these fits”, or pick a kind yourself.",
           withheldPartyStatus: "Your facts do not say whether both parties are businesses. Add it to the facts, or choose the kind yourself.",
+          withheldSoleTrader: "Your facts name a sole trader. The commercial article of this act covers legal persons only, so the kind is not filled in. Choose it yourself.",
+          withheldPartyUnsettledHr: "Under the Croatian act it is not settled whether the commercial article (čl. 228) covers a sale where a party is a natural person, so the kind is not filled in. Choose it yourself.",
         },
         keyFacts: {
           label: "Key facts of the case",

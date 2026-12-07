@@ -1,5 +1,5 @@
 /**
- * POST { facts, context } -> { kind, basis, withheld, ms }
+ * POST { facts, context, jurisdiction } -> { kind, basis, withheld, ms }
  *
  * Derives the kind of claim for the prediction form's pre-fill (lib/claimKindDerivation.ts).
  * Same sign-in and paid-plan rule as /api/ai case_prediction. Every model call is logged in
@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
   } = await supabase.auth.getUser()
   if (!user) return Response.json({ error: "Unauthorized" }, { status: 401 })
 
-  let body: { facts?: unknown; context?: unknown }
+  let body: { facts?: unknown; context?: unknown; jurisdiction?: unknown }
   try {
     body = await req.json()
   } catch {
@@ -42,6 +42,8 @@ export async function POST(req: NextRequest) {
   }
   const facts = typeof body.facts === "string" ? body.facts.slice(0, MAX_CHARS) : ""
   const context = typeof body.context === "string" ? body.context.slice(0, MAX_CHARS) : ""
+  // The commercial article's parties differ by act (lib/claimKindDerivation.ts decideSale).
+  const jurisdiction = typeof body.jurisdiction === "string" ? body.jurisdiction.slice(0, 40) : null
 
   const { planId, lawFirmId } = await getSubscriptionContextForUser(supabase, user.id)
   if (planId === "free") {
@@ -62,7 +64,7 @@ export async function POST(req: NextRequest) {
         temperature: 0,
       })
       usage = { tokensUsed, costUsd }
-      result = parseClaimKind(content, facts, context)
+      result = parseClaimKind(content, facts, context, jurisdiction)
     } catch {
       result = { kind: null, basis: null, withheld: "call_failed" }
     }
@@ -81,7 +83,7 @@ export async function POST(req: NextRequest) {
         entity_id: null,
         model_used: MODEL,
         // usage_date is GENERATED ALWAYS ((created_at)::date): do not pass it.
-        metadata: { outcome: result.kind ?? "withheld", withheld: result.withheld, ms, ...(result.report ?? {}) },
+        metadata: { outcome: result.kind ?? "withheld", withheld: result.withheld, ms, jurisdiction, ...(result.report ?? {}) },
       }
       // Same cast as /api/ai: the generated Insert type can resolve to never for this table.
       const { error } = await supabase.from("usage_stats").insert(row as never)

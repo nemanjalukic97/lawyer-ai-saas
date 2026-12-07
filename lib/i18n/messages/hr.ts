@@ -2005,6 +2005,8 @@ export const hrMessages: Messages = {
           other: "Ništa od navedenog",
           withheldOutside: "Vaše činjenice opisuju tražbinu s posebnim rokom zastare koji ovaj popis ne obuhvaća. Odaberite „Ništa od navedenog” ili sami odaberite vrstu.",
           withheldPartyStatus: "Vaše činjenice ne navode jesu li obje stranke poslovni subjekti. Dodajte to u činjenice ili sami odaberite vrstu.",
+          withheldSoleTrader: "Vaše činjenice navode obrtnika ili poduzetnika fizičku osobu. Članak o prometu robe i usluga tog zakona odnosi se samo na pravne osobe, pa vrsta nije popunjena. Odaberite je sami.",
+          withheldPartyUnsettledHr: "Prema Zakonu o obveznim odnosima nije razjašnjeno primjenjuje li se članak 228. kad je stranka fizička osoba, pa vrsta nije popunjena. Odaberite je sami.",
         },
         keyFacts: {
           label: "Ključne činjenice",
