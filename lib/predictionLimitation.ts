@@ -17,6 +17,7 @@ import { normaliseLawName } from "./lawNameDisplay"
 import type { GoverningRule, GoverningSpec, StartRule } from "./limitationClaim"
 import type { LimitationClaimKind } from "./limitationClaim"
 import { LIMITATION_ARTICLES, conditionsOnInvocation, defenceRaised as factsRaiseDefence, establishedBarredText, singleDelivery } from "./limitationTerms"
+import { roleForPeriod, usesRoleDates, type DateRole, type RoleDateSource, type RoleDates } from "./limitationDates"
 
 /** Same body as legalRag.legislationChunkText (the prompt's statute text). Local so this module stays import-free. */
 function legislationChunkText(chunk: Pick<LegalChunk, "text" | "text_local">): string {
@@ -235,7 +236,15 @@ export type Comparison = { from: CaseDate; start?: Ymd; period: Period; ends: Ym
  * facts is month-only (Governing.startKnown). Measured 2026-12-06: an any-date comparison let
  * "barred" through where neither damages period had run.
  */
-export type PeriodStatus = { period: Period; status: "run_all" | "run_some" | "run_none"; runFrom: CaseDate[]; notRunFrom: CaseDate[] }
+export type PeriodStatus = { period: Period; status: "run_all" | "run_some" | "run_none" | "start_missing"; runFrom: CaseDate[]; notRunFrom: CaseDate[] }
+
+/**
+ * A period of the governing article with the date its own rule starts it from (lib/limitationDates.ts):
+ * damages 3 y from knowledge, 5 y from the damage arising; general, rent, court-established and
+ * commercial from maturity. `start` is null when neither the facts (as derived) nor the user gave it:
+ * that period is then "start_missing", never counted from another date.
+ */
+export type RoleStart = { period: Period; role: DateRole | null; start: CaseDate | null; source: RoleDateSource | null }
 
 export type LimitationFacts = {
   dates: CaseDate[]
@@ -288,6 +297,8 @@ export type Governing = {
    * date cannot establish the whole claim as barred. True for every other kind.
    */
   deliveriesKnown: boolean
+  /** Kinds whose periods start from a role date: each period with its own start; null for the other kinds (every-date rule). */
+  roles: RoleStart[] | null
 }
 
 /** A period counts as run for a barred conclusion only when it has run from every possible start date. */
@@ -321,6 +332,7 @@ export function buildLimitationFacts(
   now: Date,
   spec?: GoverningSpec | null,
   jurisdiction?: string | null,
+  roleDates?: RoleDates | null,
 ): LimitationFacts {
   const today = { day: now.getUTCDate(), month: now.getUTCMonth() + 1, year: now.getUTCFullYear() }
   const { dates, imprecise } = parseCaseDates(caseText)
@@ -400,13 +412,55 @@ export function buildLimitationFacts(
     if (heading && spec.headingStem.test(heading)) {
       const fps = spec.floorArticle ? periods.filter((p) => p.article === spec.floorArticle) : []
       const floor = spec.floorArticle && fps.length ? { article: spec.floorArticle, heading: articleRubrika(fps[0]!.heading), periods: fps, comparisons: compare(fps, spec.floorArticle, "date"), status: statusOf(fps, "date") } : null
-      governing = { claim: spec.claim, article: spec.article, heading, periods: [], comparisons: [], rule: "none", start: startRule, starts, startKnown, status: [], floor, deliveriesKnown }
+      governing = { claim: spec.claim, article: spec.article, heading, periods: [], comparisons: [], rule: "none", start: startRule, starts, startKnown, status: [], floor, deliveriesKnown, roles: null }
     } else {
       governingMiss = { claim: spec.claim, article: spec.article }
     }
   } else if (spec) {
     const ps = periods.filter((p) => p.article === spec.article)
-    if (ps.length && spec.headingStem.test(ps[0]!.heading)) {
+    if (ps.length && spec.headingStem.test(ps[0]!.heading) && usesRoleDates(spec.claim)) {
+      // Each period from its own role date only (lib/limitationDates.ts); a missing one is never
+      // replaced by another date of the facts.
+      const asCaseDate = (d: Ymd): CaseDate => dates.find((x) => cmp(x, d) === 0 && !x.filing) ?? { ...d, at: -1, text: fmtDate(d), filing: false }
+      const roles: RoleStart[] = []
+      for (const p of ps) {
+        if (roles.some((r) => r.period.value === p.value && r.period.unit === p.unit)) continue
+        const role = roleForPeriod(spec.claim, p)
+        const rd = role ? roleDates?.[role] : undefined
+        roles.push({ period: { value: p.value, unit: p.unit }, role, start: rd ? asCaseDate(rd.date) : null, source: rd?.source ?? null })
+      }
+      const comparisons: Comparison[] = []
+      if (filing)
+        for (const r of roles) {
+          if (!r.start) continue
+          const ends = addPeriod(r.start, r.period.value, r.period.unit)
+          const c = cmp(filing, ends)
+          comparisons.push({ from: r.start, period: r.period, ends, filing: { day: filing.day, month: filing.month, year: filing.year }, relation: c < 0 ? "before" : c === 0 ? "on" : "after", articles: [`čl. ${spec.article}`] })
+        }
+      const status: PeriodStatus[] = roles.map((r) =>
+        !r.start
+          ? { period: r.period, status: "start_missing", runFrom: [], notRunFrom: [] }
+          : cmp(end, addPeriod(r.start, r.period.value, r.period.unit)) > 0
+            ? { period: r.period, status: "run_all", runFrom: [r.start], notRunFrom: [] }
+            : { period: r.period, status: "run_none", runFrom: [], notRunFrom: [r.start] },
+      )
+      const roleStarts = roles.flatMap((r) => (r.start ? [r.start] : [])).filter((d, i, a) => a.findIndex((x) => cmp(x, d) === 0) === i)
+      governing = {
+        claim: spec.claim,
+        article: spec.article,
+        heading: articleRubrika(ps[0]!.heading),
+        periods: ps,
+        comparisons,
+        rule: spec.rule,
+        start: "date",
+        starts: roleStarts,
+        startKnown: true,
+        status,
+        floor: null,
+        deliveriesKnown,
+        roles,
+      }
+    } else if (ps.length && spec.headingStem.test(ps[0]!.heading)) {
       governing = {
         claim: spec.claim,
         article: spec.article,
@@ -420,6 +474,7 @@ export function buildLimitationFacts(
         status: statusOf(ps, startRule),
         floor: null,
         deliveriesKnown,
+        roles: null,
       }
     } else {
       governingMiss = { claim: spec.claim, article: spec.article }
@@ -478,6 +533,31 @@ function compLine(c: Comparison, tag: string): string {
   const from = c.start ? `${fmtDate(c.start)} (the first day after the calendar year of ${fmtDate(c.from)})` : fmtDate(c.from)
   return `- ${unitWord(c.period)} after ${from} is ${fmtDate(c.ends)}; the filing date ${fmtDate(c.filing)} is ${REL(c.relation)} that date. (${tag})`
 }
+/** What starts each role's period, for the model and for guard messages (English). */
+export const ROLE_LABEL_EN: Record<DateRole, string> = {
+  maturity: "the day the claim fell due (the day the creditor could first demand performance)",
+  knowledge: "the day the injured party learned of the damage and of who caused it",
+  damageArose: "the day the damage arose",
+}
+const roleLabelEn = (r: RoleStart) => (r.role ? ROLE_LABEL_EN[r.role] : "the day its article sets")
+
+/** Role mode: one line per period, from its own start date only. */
+function roleLines(g: Governing, f: LimitationFacts): string[] {
+  const to = f.filing ? "the filing date" : `today (${fmtDate(f.today)})`
+  const out = ["", `START DATES (čl. ${g.article}): each period runs only from its own start date. Never count a period from any other date in the case facts.`]
+  for (const r of g.roles ?? []) {
+    const src = r.source === "user" ? "entered by the user on the form" : "read from the case facts and shown to the user on the form"
+    if (!r.start) {
+      out.push(`- ${unitWord(r.period)}: runs from ${roleLabelEn(r)}. That date is NOT in the case facts and was not given on the form, so whether this period has run cannot be determined.`)
+      continue
+    }
+    const ends = addPeriod(r.start, r.period.value, r.period.unit)
+    const run = cmp(f.filing ?? f.today, ends) > 0
+    out.push(`- ${unitWord(r.period)}: runs from ${roleLabelEn(r)}, ${fmtDate(r.start)} (${src}); it ends on ${fmtDate(ends)}; ${run ? `it HAS RUN by ${to}` : `it has NOT run by ${to}`}.`)
+  }
+  return out
+}
+
 /** One line per period: run from every date, from some only (start not established), or from none. */
 function statusLines(status: PeriodStatus[], article: string, f: LimitationFacts, startKnown: boolean): string[] {
   if (!status.length) return []
@@ -550,9 +630,13 @@ export function formatLimitationFactsBlock(f: LimitationFacts): string {
       )
     if (g.rule === "all")
       lines.push(`The periods of čl. ${g.article} are alternatives: they differ by type of contract and by who claims (for the insured or a third party, life insurance has one period and other insurance another; the insurer's own claims have their own). Conclude that the claim is time-barred only if every period listed for čl. ${g.article} has run; otherwise say which type of contract and claimant decides, and what the facts say about it.`)
-    lines.push(...statusLines(g.status, g.article, f, g.startKnown))
-    if (g.comparisons.length) lines.push(ARITH_HEAD)
-    for (const c of g.comparisons) lines.push(compLine(c, `čl. ${g.article}`))
+    if (g.roles) {
+      lines.push(...roleLines(g, f))
+    } else {
+      lines.push(...statusLines(g.status, g.article, f, g.startKnown))
+      if (g.comparisons.length) lines.push(ARITH_HEAD)
+      for (const c of g.comparisons) lines.push(compLine(c, `čl. ${g.article}`))
+    }
   } else if (f.periods.length) {
     lines.push(
       "",
@@ -582,6 +666,8 @@ export function formatLimitationFactsBlock(f: LimitationFacts): string {
     "2. State a limitation period only if it is listed above, and cite the article it is listed with. Do not state any other period, from memory or from general knowledge.",
     g && g.rule === "none"
       ? `3. The governing article for this claim is čl. ${g.article}, and its period could not be established. Do not conclude that the claim is time-barred.`
+      : g && g.roles
+        ? `3. The governing article for this claim is čl. ${g.article}. Conclude that the claim is time-barred only if START DATES above marks a period of čl. ${g.article} as HAS RUN; then name that period, the date it runs from and what that date is (${(g.roles ?? []).filter((r) => r.role).map((r) => `${unitWord(r.period)}: ${roleLabelEn(r)}`).join("; ")}), and cite čl. ${g.article}. One period that has run is enough: the claim is time-barred even if another period of čl. ${g.article} has not run. Never count a period from another date of the facts (not the event that caused damage for the 3-year damages period, not the date a contract was made, money lent or an invoice issued for a period that runs from the due date). If no period has run and a period's start date is missing, say that the limitation outcome cannot be determined yet and name the missing date. If no period has run and none is missing, the claim is not time-barred, unless the case facts show an interruption or suspension of limitation; then name it and the facts it rests on.${g.claim === "commercial" && !g.deliveriesKnown ? " The claim is commercial and the case facts do not show a single delivery: do not conclude that it is time-barred." : ""}`
       : g
         ? `3. The governing article for this claim is čl. ${g.article}. Conclude that the claim is time-barred only if (a) you state the date the period is counted from — one of the dates in the case facts — and the fact in the case that makes it the start of that period, and (b) WHETHER EACH PERIOD HAS RUN above marks ${g.rule === "all" ? "every period of" : "that period of"} čl. ${g.article} "run counted from every date in the case facts". Cite čl. ${g.article}. If a period is marked run from some dates but not from others, the facts do not establish which date starts it: do not conclude that the claim is time-barred; say that the limitation outcome cannot be determined yet, give the computed elapsed times, and say what is missing (the date from which the period runs). ${g.rule === "all" ? "If the periods differ in whether they have run, the outcome depends on the type of contract and who claims; say so." : "If no period has run from any date, the claim is not time-barred, unless the case facts show an interruption or suspension of limitation; then name it and the facts it rests on."}${g.claim === "commercial" && !g.deliveriesKnown ? " The claim is commercial and the case facts do not show a single delivery: do not conclude that it is time-barred." : ""}`
         : "3. Conclude that the claim is time-barred only if (a) an elapsed time is listed above, (b) you name the listed period that governs this claim and why, (c) you state the date it is counted from — one of the dates in the case facts — and the fact that makes it the start, and (d) the date arithmetic above shows the filing date AFTER that period ends counted from every date in the case facts. If it has run from some dates but not others, the facts do not establish which date starts it: say that the limitation outcome cannot be determined yet and what is missing. If the filing date is BEFORE the end of the governing period, the claim is not time-barred on that period.",
@@ -808,6 +894,7 @@ export type LimitationIssueKind =
   | "barred_per_delivery"
   | "barred_not_invoked"
   | "not_barred_run"
+  | "barred_wrong_start"
 export type LimitationIssue = { kind: LimitationIssueKind; message: string }
 
 /** Messages only (the retry prompt and older callers). */
@@ -819,6 +906,7 @@ export function checkLimitationIssues(content: string, f: LimitationFacts): Limi
   const issues: LimitationIssue[] = []
   const kindOf = (msg: string): LimitationIssueKind =>
     /^You concluded that the claim is not time-barred/.test(msg) ? "not_barred_run"
+    : /that period runs only from/.test(msg) ? "barred_wrong_start"
     : /runs separately for each delivery/.test(msg) ? "barred_per_delivery"
     : /does not take limitation into account unless/.test(msg) ? "barred_not_invoked"
     : /^You wrote that the claim may be time-barred/.test(msg) ? "barred_hedged"
@@ -912,6 +1000,12 @@ export function checkLimitationIssues(content: string, f: LimitationFacts): Limi
     for (const { p, surface, at } of expired) {
       stated.add(`${p.value}${p.unit}`)
       // The governing article's own arithmetic (insurance counts from 1 January of the next year).
+      // Role mode, a period whose start date is missing: it cannot be said to have run.
+      const ownMissing = f.governing?.roles?.find((r) => r.period.value === p.value && r.period.unit === p.unit && !r.start)
+      if (ownMissing) {
+        errors.push(`You wrote that the ${p.value}-${p.unit} period had run out ("${surface}"), but it runs from ${roleLabelEn(ownMissing)}, which the case facts do not give, so whether it has run cannot be determined. Do not say that it has run out; say which date is missing.`)
+        continue
+      }
       const base = f.governing && f.governing.comparisons.length ? f.governing.comparisons : f.comparisons
       const rel = base.filter((c) => c.period.value === p.value && c.period.unit === p.unit)
       const g = f.governing
@@ -921,7 +1015,13 @@ export function checkLimitationIssues(content: string, f: LimitationFacts): Limi
         // trogodišnjeg roka od saznanja za učinioca", true from 20.11.2022, false from 10.11.2025).
         const from = expiryStarts(sents, si, at ?? s.length, f)
         const unit = `${p.value}-${p.unit}`
-        if (from.length) {
+        // Role mode: the period runs from its own start date only (lib/limitationDates.ts).
+        const own = g.roles?.find((r) => r.period.value === p.value && r.period.unit === p.unit)
+        if (own && from.length && (!own.start || !from.some((d) => cmp(d, own.start!) === 0))) {
+          errors.push(
+            `You wrote that the ${unit} period had run out ("${surface}"), counting it from ${datesList(from)}, but under čl. ${g.article} that period runs only from ${roleLabelEn(own)}${own.start ? `, ${fmtDate(own.start)}` : ", which the case facts do not give"}. Count each period only from its own start date in START DATES.`,
+          )
+        } else if (from.length) {
           const notRun = rel.filter((c) => from.some((d) => cmp(d, c.from) === 0) && c.relation !== "after")
           if (notRun.length)
             errors.push(`You wrote that the ${unit} period had run out ("${surface}"), but counted from ${notRun.map((c) => `${fmtDate(c.from)} it ends on ${fmtDate(c.ends)}`).join(" and ")}, after the filing date ${fmtDate(notRun[0]!.filing)}. Do not say that this period has run out.`)
@@ -929,7 +1029,9 @@ export function checkLimitationIssues(content: string, f: LimitationFacts): Limi
           const st = g.status.find((x) => x.period.value === p.value && x.period.unit === p.unit)
           if (st && !isEstablished(g, st)) {
             errors.push(
-              st.status === "run_none"
+              st.status === "start_missing"
+                ? `You wrote that the ${unit} period had run out ("${surface}"), but its start date is not in the case facts, so whether it has run cannot be determined. Do not say that it has run out; say which date is missing.`
+                : st.status === "run_none"
                 ? `You wrote that the ${unit} period had run out ("${surface}"), but the date arithmetic shows the filing date is before that period ends.`
                 : `You wrote that the ${unit} period had run out ("${surface}") without the date it is counted from; ${st.status === "run_some" ? `it has run counted from ${datesList(st.runFrom)} but not from ${datesList(st.notRunFrom)}` : "the facts also give a month-only date"}. Name the date and the fact that starts the period, or do not say that it has run out.`,
             )
@@ -951,10 +1053,32 @@ export function checkLimitationIssues(content: string, f: LimitationFacts): Limi
   const barredSentences = barredAt.map((i) => sents[i]!)
   // The start date the answer counts from: a date of the facts (not the filing date) in a barred
   // sentence or within two sentences of one.
-  const startDates = f.elapsedRows.map((r) => r.from)
+  // Role mode: the start date of a period established as run, not any date of the facts.
+  const startDates = f.governing?.roles
+    ? f.governing.roles.filter((r) => r.start && f.governing!.status.some((s) => s.status === "run_all" && s.period.value === r.period.value && s.period.unit === r.period.unit)).map((r) => r.start!)
+    : f.elapsedRows.map((r) => r.from)
   const namesStart = barredAt.some((i) =>
     sents.slice(Math.max(0, i - 2), i + 3).some((s) => parseCaseDates(s).dates.some((d) => startDates.some((x) => cmp(x, d) === 0))),
   )
+  // Role mode: a barred sentence that counts one period of the governing article from a date that is
+  // not that period's own start ("rok od tri godine protekao računajući od 15.11.2020.", the event).
+  const wrongStart = (() => {
+    const g = f.governing
+    if (!g?.roles) return null
+    for (const i of barredAt) {
+      // The sentence and the next one: a splitter may break at "(čl. 376)".
+      const sent = sents.slice(i, i + 2).join(" ")
+      const ps = extractPeriods(sent).filter((p) => g.roles!.some((r) => r.period.value === p.value && r.period.unit === p.unit))
+      const kinds = new Set(ps.map((p) => `${p.value}${p.unit}`))
+      if (kinds.size !== 1) continue
+      const own = g.roles.find((r) => r.period.value === ps[0]!.value && r.period.unit === ps[0]!.unit)!
+      const named = parseCaseDates(sent).dates.filter((d) => !d.filing && !(f.filing && cmp(d, f.filing) === 0))
+      // A missing start is the undetermined case below, not a wrong one.
+      if (!own.start || !named.length || named.some((d) => cmp(d, own.start!) === 0)) continue
+      return `You concluded that the claim is time-barred counting the ${unitWord(own.period)} period from ${datesList(named)}, but under čl. ${g.article} that period runs only from ${roleLabelEn(own)}, ${fmtDate(own.start)}. Count each period only from its own start date in START DATES.`
+    }
+    return null
+  })()
   const noStartMsg = (label: string) =>
     `You concluded that the claim is time-barred but did not state the date the period is counted from. Name the date in the case facts from which the period of ${label} runs and the fact that makes it the start, or do not conclude that the claim is time-barred.`
   if (barredSentences.length) {
@@ -980,12 +1104,15 @@ export function checkLimitationIssues(content: string, f: LimitationFacts): Limi
           errors.push(
             `You concluded that the claim is time-barred, but under ${label} limitation runs separately for each delivery of goods, work or service (čl. ${g.article} st. 2), and the case facts do not show that there was only one delivery. Do not conclude that the claim is time-barred; say that each delivery's period runs from its own due date, and that those dates are missing.`,
           )
-        } else if (!namesStart) {
+        } else if (wrongStart) {
+          errors.push(wrongStart)
+        } else if (!namesStart && !(g.roles && !barredEstablished(g))) {
           errors.push(noStartMsg(`čl. ${g.article}`))
         } else if (!barredEstablished(g)) {
           const why = g.status
             .map((s) =>
-              s.status === "run_some" ? `${unitWord(s.period)} has run from ${datesList(s.runFrom)} but not from ${datesList(s.notRunFrom)}`
+              s.status === "start_missing" ? `${unitWord(s.period)}: its start date is not in the case facts`
+              : s.status === "run_some" ? `${unitWord(s.period)} has run from ${datesList(s.runFrom)} but not from ${datesList(s.notRunFrom)}`
               : s.status === "run_none" ? `${unitWord(s.period)} has not run from any date`
               : !g.startKnown ? `${unitWord(s.period)} has run from every exact date, but the facts also give a month-only date`
               : `${unitWord(s.period)} has run from every date`,
@@ -1053,7 +1180,7 @@ export function checkLimitationIssues(content: string, f: LimitationFacts): Limi
     const lean = outcomeSentences(text).find((s) => leansBarred(s))
     if (lean && (g.rule === "none" || !barredEstablished(g))) {
       errors.push(
-        `You wrote that the claim may be time-barred ("${lean.slice(0, 140)}"), but under the governing article čl. ${g.article} the facts do not establish that its period has run (${g.status.map((s) => `${unitWord(s.period)}: ${s.status === "run_all" ? "run from every date" : s.status === "run_some" ? `run from ${datesList(s.runFrom)}, not from ${datesList(s.notRunFrom)}` : "not run from any date"}`).join("; ") || "no period of its own"}). Do not lean towards time-barred; say that the limitation outcome cannot be determined yet, give the computed elapsed times, and say what is missing.`,
+        `You wrote that the claim may be time-barred ("${lean.slice(0, 140)}"), but under the governing article čl. ${g.article} the facts do not establish that its period has run (${g.status.map((s) => `${unitWord(s.period)}: ${s.status === "run_all" ? "run from every date" : s.status === "start_missing" ? "start date not in the facts" : s.status === "run_some" ? `run from ${datesList(s.runFrom)}, not from ${datesList(s.notRunFrom)}` : "not run from any date"}`).join("; ") || "no period of its own"}). Do not lean towards time-barred; say that the limitation outcome cannot be determined yet, give the computed elapsed times, and say what is missing.`,
       )
     }
   }
@@ -1350,7 +1477,101 @@ export function articleRubrika(heading: string): string {
 }
 
 /** The program-written limitation statement that replaces a conclusion the guard could not fix. */
+/** What starts each role's period, and the line for a period whose start date is not known. */
+const ROLE_TEXT: Record<Lang, Record<DateRole, string> & { unknown: (label: string) => string }> = {
+  sr: {
+    maturity: "dan dospelosti potraživanja",
+    knowledge: "dan kada je oštećeni saznao za štetu i za učinioca",
+    damageArose: "dan nastanka štete",
+    unknown: (l) => `početak roka: ${l}; taj datum nije naveden u činjenicama predmeta`,
+  },
+  bs: {
+    maturity: "dan dospijeća potraživanja",
+    knowledge: "dan kada je oštećeni saznao za štetu i za učinioca",
+    damageArose: "dan nastanka štete",
+    unknown: (l) => `početak roka: ${l}; taj datum nije naveden u činjenicama predmeta`,
+  },
+  me: {
+    maturity: "dan dospjelosti potraživanja",
+    knowledge: "dan kada je oštećeni saznao za štetu i za učinioca",
+    damageArose: "dan nastanka štete",
+    unknown: (l) => `početak roka: ${l}; taj datum nije naveden u činjenicama predmeta`,
+  },
+  hr: {
+    maturity: "dan dospijeća tražbine",
+    knowledge: "dan kada je oštećenik saznao za štetu i za štetnika",
+    damageArose: "dan nastanka štete",
+    unknown: (l) => `početak roka: ${l}; taj datum nije naveden u činjenicama predmeta`,
+  },
+  sl: {
+    maturity: "dan zapadlosti terjatve",
+    knowledge: "dan, ko je oškodovanec izvedel za škodo in za povzročitelja",
+    damageArose: "dan nastanka škode",
+    unknown: (l) => `začetek roka: ${l}; ta datum v dejstvih zadeve ni naveden`,
+  },
+  en: {
+    maturity: "the day the claim fell due",
+    knowledge: "the day the injured party learned of the damage and of who caused it",
+    damageArose: "the day the damage arose",
+    unknown: (l) => `runs from ${l}; that date is not in the case facts`,
+  },
+}
+
+/**
+ * Role mode (lib/limitationDates.ts): each period shown only from the date its own rule starts it
+ * from, naming that date's role; a period without one is named with its missing date. A correct
+ * conclusion over a wrong computation still teaches the wrong rule (2026-12-07).
+ */
+function roleFallbackStatement(f: LimitationFacts, gov: Governing, outputLanguage: string | null | undefined): string {
+  const lang = langOf(outputLanguage)
+  const t = TEXT[lang]
+  const gt = GOV_TEXT[lang]
+  const rt = ROLE_TEXT[lang]
+  const roles = gov.roles ?? []
+  const label = (r: RoleStart) => (r.role ? rt[r.role] : "")
+  const ran = (r: RoleStart) => !!r.start && gov.status.some((s) => s.status === "run_all" && s.period.value === r.period.value && s.period.unit === r.period.unit)
+  const established = roles.filter(ran)
+  const missing = roles.filter((r) => !r.start)
+  const perDelivery = gov.claim === "commercial" && !gov.deliveriesKnown
+  const barred = barredEstablished(gov)
+  const head = barred
+    ? establishedBarredText(lang, f.jurisdiction, gov.article, [`${fmtDate(established[0]!.start!)} (${label(established[0]!)})`], f.defenceRaised)
+    : missing.length || perDelivery
+      ? START_TEXT[lang].intro(gov.article)
+      : gt.intro(gov.article)
+  const lines: string[] = [head, "", t.established]
+  const to = f.filing ?? f.today
+  // A barred statement shows only the period(s) that establish it (as since 2026-12-06).
+  const shown = barred ? established : roles
+  const shownFrom: CaseDate[] = []
+  for (const r of shown) {
+    if (!r.start || shownFrom.some((d) => cmp(d, r.start!) === 0)) continue
+    shownFrom.push(r.start)
+    lines.push(`- ${t.elapsed(fmtDate(r.start), fmtDate(to), !!f.filing, elapsed(r.start, to))}`)
+  }
+  for (const r of shown) {
+    // Several deliveries: the one maturity date is not every delivery's start, so no BEFORE/AFTER line.
+    if (perDelivery && r.start) continue
+    if (r.start && f.filing) {
+      const ends = addPeriod(r.start, r.period.value, r.period.unit)
+      const c = cmp(f.filing, ends)
+      lines.push(`- ${gt.line(gov.article, gov.heading, t.period(r.period), `${fmtDate(r.start)} (${label(r)})`, fmtDate(ends), fmtDate(f.filing), c < 0 ? "before" : c === 0 ? "on" : "after")}`)
+    } else if (!r.start) {
+      lines.push(`- čl. ${gov.article}${gov.heading ? ` (${gov.heading})` : ""}: ${t.period(r.period)} — ${rt.unknown(label(r) || START_TEXT[lang].missing(gov.article))}`)
+    }
+  }
+  const gaps = f.gapCodes.filter((g) => g.code !== "imprecise")
+  if (!barred && (missing.length || perDelivery || gaps.length)) {
+    lines.push("", t.missing)
+    if (perDelivery) lines.push(`- ${MISSING_START[lang].commercial(gov.article)}`)
+    for (const r of missing) lines.push(`- ${label(r) || START_TEXT[lang].missing(gov.article)} (${t.period(r.period)}, čl. ${gov.article})`)
+    for (const g of gaps) lines.push(`- ${t.gap(g)}`)
+  }
+  return lines.join("\n")
+}
+
 export function limitationFallbackStatement(f: LimitationFacts, outputLanguage: string | null | undefined): string {
+  if (f.governing?.roles) return roleFallbackStatement(f, f.governing, outputLanguage)
   const t = TEXT[langOf(outputLanguage)]
   const gov = f.governing
   const gt = GOV_TEXT[langOf(outputLanguage)]
@@ -1616,6 +1837,7 @@ const FALLBACK_KINDS: LimitationIssueKind[] = [
   "barred_per_delivery",
   "barred_not_invoked",
   "not_barred_run",
+  "barred_wrong_start",
 ]
 
 function retryPrompt(original: string, previous: string, errors: string[]): string {
@@ -1690,6 +1912,8 @@ export function summarizeLimitationFacts(
     governingStart: f.governing ? { rule: f.governing.start, startKnown: f.governing.startKnown, starts: f.governing.starts.map((d) => fmtDate(d)) } : null,
     governingStatus: f.governing ? (f.governing.floor?.status ?? f.governing.status).map((s) => ({ period: `${s.period.value} ${s.period.unit}`, status: s.status })) : null,
     deliveriesKnown: f.governing ? f.governing.deliveriesKnown : null,
+    /** Role mode: each period's start date and who gave it (no quotes: they are the facts). */
+    roleStarts: f.governing?.roles ? f.governing.roles.map((r) => ({ period: `${r.period.value} ${r.period.unit}`, role: r.role, start: r.start ? fmtDate(r.start) : null, source: r.source })) : null,
     defenceRaised: f.defenceRaised,
     gaps: f.gaps,
     attempts,

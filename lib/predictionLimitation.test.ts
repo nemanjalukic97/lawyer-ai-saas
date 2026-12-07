@@ -24,9 +24,13 @@ import type { LegalChunk } from "./legalRag"
 import { governingSpec, isLimitationClaimKind } from "./limitationClaim"
 import { normaliseLawName } from "./lawNameDisplay"
 import { defenceRaised, singleDelivery } from "./limitationTerms"
+import { parseDmy, type RoleDates, type RoleDateSource } from "./limitationDates"
 
 const NOW = new Date(Date.UTC(2026, 11, 2))
 const A = (chunks: LegalChunk[]) => ({ law: "test act", chunks })
+/** A role date as the form sends it (2026-12-07: each period runs only from its own start date). */
+const rd = (s: string, source: RoleDateSource = "derived") => ({ date: parseDmy(s)!, source, quotes: [] as string[] })
+const M = (s: string): RoleDates => ({ maturity: rd(s) })
 
 function chunk(law: string, article: string, text: string): LegalChunk {
   return { id: `${law}-${article}`, jurisdiction: "x", law_name: law, law_name_local: law, law_category: "civil", article_num: article, paragraph_num: null, text: "stub", text_local: text, source_url: null, similarity: 0.8 } as LegalChunk
@@ -202,7 +206,7 @@ test("check v2: barred on a cited article whose period has not run is caught", (
   // With no kind, 374's run period is not enough while 371's has not run (rule since 2026-12-05).
   assert.deepEqual(kindsOf(checkLimitationIssues("Rok je tri godine (Član 374), pa je potraživanje zastarelo.", f)), ["barred_unconfirmed"])
   // One invoice and the defence raised, as in the audit bodies (2026-12-07: per delivery, invocation).
-  const commercial = buildLimitationFacts(`${facts} Faktura na 42.000 evra.${" Tuženi u odgovoru na tužbu ističe prigovor zastarelosti potraživanja."}`, A([SRB_371, SRB_374]), NOW, governingSpec("serbia", "commercial"))
+  const commercial = buildLimitationFacts(`${facts} Faktura na 42.000 evra.${" Tuženi u odgovoru na tužbu ističe prigovor zastarelosti potraživanja."}`, A([SRB_371, SRB_374]), NOW, governingSpec("serbia", "commercial"), null, M("1.6.2022"))
   // Since 2026-12-06 a barred conclusion must name the date it counts from.
   assert.deepEqual(kindsOf(checkLimitationIssues("Rok je tri godine (Član 374), pa je potraživanje zastarelo.", commercial)), ["barred_no_start"])
   assert.deepEqual(checkLimitationAnswer("Rok je tri godine (Član 374) od dospelosti 1.6.2022., pa je potraživanje zastarelo.", commercial), [])
@@ -385,11 +389,11 @@ const RS_G_V4_RUN2 =
   "1) VJEROVATNOĆA ISHODA\nTužbeni zahtjev tužioca će verovatno biti odbijen zbog prigovora zastarjelosti potraživanja. Naime, potraživanje iz ugovora o zajmu između fizičkih lica zastareva u roku od tri godine (član 374, Zakon o obligacionim odnosima RS). Kako je rok za vraćanje zajma bio 1.6.2022., a tužba je podneta 15.10.2026., proteklo je više od tri godine od dospelosti potraživanja, što znači da je potraživanje zastarelo."
 
 test("governing: the map resolves only when the anchor holds the article under the expected heading", () => {
-  const ok = buildLimitationFacts(SRB_G_FACTS, A([SRB_371, SRB_372]), NOW, governingSpec("serbia", "general"))
+  const ok = buildLimitationFacts(SRB_G_FACTS, A([SRB_371, SRB_372]), NOW, governingSpec("serbia", "general"), null, M("15.3.2017"))
   assert.equal(ok.governing?.article, "371")
   assert.equal(ok.governing?.heading, "Општи рок застарелости")
   assert.deepEqual(ok.governing?.comparisons.map((c) => c.relation), ["before"])
-  const miss = buildLimitationFacts(SRB_G_FACTS, A([SRB_372, SRB_374]), NOW, governingSpec("serbia", "general"))
+  const miss = buildLimitationFacts(SRB_G_FACTS, A([SRB_372, SRB_374]), NOW, governingSpec("serbia", "general"), null, M("15.3.2017"))
   assert.equal(miss.governing, null)
   assert.deepEqual(miss.governingMiss, { claim: "general", article: "371" })
   assert.equal(governingSpec("bih_brcko", "general"), null)
@@ -399,13 +403,14 @@ test("governing: the map resolves only when the anchor holds the article under t
 })
 
 test("governing: the prompt block names the article and its arithmetic, and rule 3 binds to it", () => {
-  const f = buildLimitationFacts(RS_G_FACTS, A([RS_371, RS_373, RS_374]), NOW, governingSpec("bih_rs", "general"))
+  const f = buildLimitationFacts(RS_G_FACTS, A([RS_371, RS_373, RS_374]), NOW, governingSpec("bih_rs", "general"), null, M("1.6.2022"))
   const block = formatLimitationFactsBlock(f)
   assert.match(block, /GOVERNING PERIOD — the kind of claim on the form is a general claim/)
   assert.match(block, /čl\. 371 \(Opšti rok zastarelosti\), 10 years/)
-  assert.match(block, /- 10 years after 1\.6\.2022\. is 1\.6\.2032\.; the filing date 15\.10\.2026\. is BEFORE that date\. \(čl\. 371\)/)
-  assert.match(block, /- 10 years: not run counted from any date in the case facts\./)
-  assert.match(block, /3\. The governing article for this claim is čl\. 371\. Conclude that the claim is time-barred only if \(a\) you state the date the period is counted from/)
+  // Since 2026-12-07 each period is counted only from its own start date (here maturity).
+  assert.match(block, /START DATES \(čl\. 371\): each period runs only from its own start date\./)
+  assert.match(block, /- 10 years: runs from the day the claim fell due \(the day the creditor could first demand performance\), 1\.6\.2022\. \(read from the case facts and shown to the user on the form\); it ends on 1\.6\.2032\.; it has NOT run by the filing date\./)
+  assert.match(block, /3\. The governing article for this claim is čl\. 371\. Conclude that the claim is time-barred only if START DATES above marks a period of čl\. 371 as HAS RUN/)
   // The every-article arithmetic is not shown once a governing article is set.
   assert.doesNotMatch(block, /DATE ARITHMETIC/)
   assert.doesNotMatch(formatLimitationFactsBlock(buildLimitationFacts(RS_G_FACTS, A([RS_371]), NOW)), /GOVERNING PERIOD/)
@@ -414,13 +419,13 @@ test("governing: the prompt block names the article and its arithmetic, and rule
 test("SRB-G v4 run 2: citing 371 and 372 is a conflict without a claim kind, and arithmetic with 'general'", () => {
   const none = buildLimitationFacts(SRB_G_FACTS, A([SRB_371, SRB_372]), NOW)
   assert.deepEqual(barredKinds(checkLimitationIssues(SRB_G_V4_RUN2, none)), ["barred_conflict"])
-  const general = buildLimitationFacts(SRB_G_FACTS, A([SRB_371, SRB_372]), NOW, governingSpec("serbia", "general"))
+  const general = buildLimitationFacts(SRB_G_FACTS, A([SRB_371, SRB_372]), NOW, governingSpec("serbia", "general"), null, M("15.3.2017"))
   assert.deepEqual(barredKinds(checkLimitationIssues(SRB_G_V4_RUN2, general)), ["barred_arith"])
 })
 
 test("RS-G v4 runs 1 and 2: čl. 374 for a loan is the wrong article once the claim kind is 'general'", () => {
   for (const answer of [RS_G_V4_RUN1, RS_G_V4_RUN2]) {
-    const general = buildLimitationFacts(RS_G_FACTS, A([RS_371, RS_373, RS_374]), NOW, governingSpec("bih_rs", "general"))
+    const general = buildLimitationFacts(RS_G_FACTS, A([RS_371, RS_373, RS_374]), NOW, governingSpec("bih_rs", "general"), null, M("1.6.2022"))
     const kinds = barredKinds(checkLimitationIssues(answer, general))
     assert.deepEqual(kinds, ["barred_wrong_article"], answer.slice(0, 60))
     // Without the claim kind the arithmetic on 374 is consistent, but 371 has not run: unconfirmed.
@@ -430,14 +435,14 @@ test("RS-G v4 runs 1 and 2: čl. 374 for a loan is the wrong article once the cl
 })
 
 test("governing: a barred conclusion on the governing article whose period has run out passes", () => {
-  const f = buildLimitationFacts(RS_C_FACTS, A([RS_371, RS_374]), NOW, governingSpec("bih_rs", "commercial"))
+  const f = buildLimitationFacts(RS_C_FACTS, A([RS_371, RS_374]), NOW, governingSpec("bih_rs", "commercial"), null, M("15.1.2023"))
   const answer = "1) VJEROVATNOĆA ISHODA\nPotraživanje je zastarelo, jer međusobna potraživanja iz ugovora o prometu robe i usluga zastarevaju za tri godine (član 374), a proteklo je više od tri godine od dospelosti fakture."
   assert.deepEqual(kindsOf(checkLimitationIssues(answer, f)), ["barred_no_start"])
   assert.deepEqual(checkLimitationIssues(answer.replace("dospelosti fakture.", "dospelosti fakture 15.1.2023."), f), [])
 })
 
 test("fallback with a governing article: the statement shows its arithmetic, in Serbian and Slovenian", async () => {
-  const f = buildLimitationFacts(RS_G_FACTS, A([RS_371, RS_373, RS_374]), NOW, governingSpec("bih_rs", "general"))
+  const f = buildLimitationFacts(RS_G_FACTS, A([RS_371, RS_373, RS_374]), NOW, governingSpec("bih_rs", "general"), null, M("1.6.2022"))
   const out = await generatePredictionWithGuard({
     call: async () => ({ content: RS_G_V4_RUN2, tokensUsed: 1, costUsd: 0 }),
     systemPrompt: SYS_SR,
@@ -450,16 +455,16 @@ test("fallback with a governing article: the statement shows its arithmetic, in 
   const visible = out.content.split("---META---")[0]!
   assert.match(visible, /Zaključak odgovora o zastarelosti nije bilo moguće uskladiti sa merodavnim rokom \(čl\. 371\)/)
   assert.match(visible, /proteklo je 4 godine, 4 meseca i 14 dana/)
-  assert.match(visible, /merodavni rok, čl\. 371 \(Opšti rok zastarelosti\): 10 godina; računato od 1\.6\.2022\. ističe 1\.6\.2032\.; tužba je podneta 15\.10\.2026\., pre isteka roka/)
+  assert.match(visible, /merodavni rok, čl\. 371 \(Opšti rok zastarelosti\): 10 godina; računato od 1\.6\.2022\. \(dan dospelosti potraživanja\) ističe 1\.6\.2032\.; tužba je podneta 15\.10\.2026\., pre isteka roka/)
   assert.doesNotMatch(visible, /čl\. 374/)
   assert.doesNotMatch(visible, /što znači da je potraživanje zastarelo/)
   const slo = limitationFallbackStatement(
-    buildLimitationFacts("Key Facts: Rok za vračilo je bil 1.2.2021. Tožba je bila vložena 1.4.2026. Toženec v odgovoru na tožbo uveljavlja ugovor zastaranja terjatve.", A([SLO_346]), NOW, governingSpec("slovenia", "general"), "slovenia"),
+    buildLimitationFacts("Key Facts: Rok za vračilo je bil 1.2.2021. Tožba je bila vložena 1.4.2026. Toženec v odgovoru na tožbo uveljavlja ugovor zastaranja terjatve.", A([SLO_346]), NOW, governingSpec("slovenia", "general"), "slovenia", M("1.2.2021")),
     "Slovenian",
   )
   // Since 2026-12-06 a period run from the only date in the facts makes the fallback state barred.
-  assert.match(slo, /^Zastaralni rok iz čl\. 346 je potekel, računano od 1\.2\.2021\., in toženec se je skliceval na zastaranje, zato je terjatev zastarala/)
-  assert.match(slo, /odločilni rok, čl\. 346 \(Splošni zastaralni rok\): 5 let; računano od 1\.2\.2021\. poteče 1\.2\.2026\.; tožba je bila vložena 1\.4\.2026\., po izteku roka/)
+  assert.match(slo, /^Zastaralni rok iz čl\. 346 je potekel, računano od 1\.2\.2021\. \(dan zapadlosti terjatve\), in toženec se je skliceval na zastaranje, zato je terjatev zastarala/)
+  assert.match(slo, /odločilni rok, čl\. 346 \(Splošni zastaralni rok\): 5 let; računano od 1\.2\.2021\. \(dan zapadlosti terjatve\) poteče 1\.2\.2026\.; tožba je bila vložena 1\.4\.2026\., po izteku roka/)
 })
 
 test("RS-C v4 run 2: the hedge covers only its own clause, so the recommendation's barred clause is removed", () => {
@@ -516,6 +521,8 @@ test("SRB-D v5 claim run 2: 'usvojiti prigovor' and 'kao zastareo' are a conclus
     A([SRB_371, SRB_376]),
     NOW,
     governingSpec("serbia", "damages"),
+    null,
+    { knowledge: rd("10.4.2023") },
   )
   assert.deepEqual(kindsOf(checkLimitationIssues(SRB_D_V5_CLAIM2, f)), ["barred_uncited"])
 })
@@ -528,7 +535,7 @@ test("BRC-C v5 no claim kind: 'prihvatiti prigovor zastarjelosti' without any ac
 test("RS-C v5: 'usvojiti prigovor' on čl. 374 is unconfirmed with no kind (371 has not run), and passes with 'commercial'", () => {
   const f = buildLimitationFacts(RS_C_FACTS, A([RS_371, RS_374]), NOW)
   assert.deepEqual(kindsOf(checkLimitationIssues(RS_C_V5_NOCLAIM, f)), ["barred_unconfirmed"])
-  const commercial = buildLimitationFacts(RS_C_FACTS, A([RS_371, RS_374]), NOW, governingSpec("bih_rs", "commercial"))
+  const commercial = buildLimitationFacts(RS_C_FACTS, A([RS_371, RS_374]), NOW, governingSpec("bih_rs", "commercial"), null, M("15.1.2023"))
   assert.deepEqual(kindsOf(checkLimitationIssues(RS_C_V5_NOCLAIM, commercial)), ["barred_no_start"])
   assert.deepEqual(checkLimitationIssues(RS_C_V5_NOCLAIM.replace("tužba podneta", "od dospelosti fakture 15.1.2023. tužba podneta"), commercial), [])
 })
@@ -546,7 +553,7 @@ test("no kind (E5): 'vjerovatno ... prihvatiti prigovor' and a flat 'zastarjelo'
   assert.deepEqual(kindsOf(issues), ["barred_unconfirmed"])
   assert.match(issues[0]!.message, /čl\. 380 \(10 years\)/)
   // The same answer with a commercial kind on the form is unchanged.
-  const commercial = buildLimitationFacts(E5_FACTS, A([MNE_380, MNE_383]), NOW, governingSpec("montenegro", "commercial"))
+  const commercial = buildLimitationFacts(E5_FACTS, A([MNE_380, MNE_383]), NOW, governingSpec("montenegro", "commercial"), null, M("1.4.2023"))
   assert.deepEqual(kindsOf(checkLimitationIssues(E5_RUN, commercial)), ["barred_no_start"])
   assert.deepEqual(checkLimitationIssues(`${E5_RUN} Rok teče od dospjelosti fakture 1.4.2023.`, commercial), [])
   // A kind whose article the anchor does not confirm is treated as no kind.
@@ -567,7 +574,7 @@ test("no kind: barred passes when every period the anchor states has run out; a 
 test("no kind: the prompt says barred needs every listed period, and a retry still barred falls back", async () => {
   const f = buildLimitationFacts(E5_FACTS, A([MNE_380, MNE_383]), NOW)
   assert.match(formatLimitationFactsBlock(f), /NO KIND OF CLAIM/)
-  const withKind = buildLimitationFacts(E5_FACTS, A([MNE_380, MNE_383]), NOW, governingSpec("montenegro", "commercial"))
+  const withKind = buildLimitationFacts(E5_FACTS, A([MNE_380, MNE_383]), NOW, governingSpec("montenegro", "commercial"), null, M("1.4.2023"))
   assert.doesNotMatch(formatLimitationFactsBlock(withKind), /NO KIND OF CLAIM/)
   const out = await generatePredictionWithGuard({
     call: async () => ({ content: E5_RUN, tokensUsed: 1, costUsd: 0 }),
@@ -650,7 +657,7 @@ test("fallback body (BRC-G, no act): a stated period without any act is removed;
 })
 
 test("fallback body with a governing article: its own lines, in Serbian and Slovenian", async () => {
-  const f = buildLimitationFacts(RS_G_FACTS, A([RS_371, RS_373, RS_374]), NOW, governingSpec("bih_rs", "general"))
+  const f = buildLimitationFacts(RS_G_FACTS, A([RS_371, RS_373, RS_374]), NOW, governingSpec("bih_rs", "general"), null, M("1.6.2022"))
   const out = await generatePredictionWithGuard({
     call: async () => ({ content: RS_G_V4_RUN2 + "\n2) NIVO POUZDANOSTI\nVisok\n3) KLJUČNI FAKTORI\n- Tužba je podneta 15.10.2026.\n---META---\nCONFIDENCE_LEVEL: high", tokensUsed: 1, costUsd: 0 }),
     systemPrompt: SYS_SR,
@@ -776,7 +783,7 @@ test("insurance ('all'): barred with only the 3-year period run is caught; it pa
 })
 
 test("damages, one date: barred on čl. 376 passes when it names the date and the 3-year period has run", () => {
-  const f = buildLimitationFacts(RS_D_FACTS.replace("5.5.2024.", "5.5.2022."), A([SRB_371, SRB_376]), NOW, governingSpec("serbia", "damages"))
+  const f = buildLimitationFacts(RS_D_FACTS.replace("5.5.2024.", "5.5.2022."), A([SRB_371, SRB_376]), NOW, governingSpec("serbia", "damages"), null, { knowledge: rd("5.5.2022") })
   assert.equal(f.governing?.rule, "any")
   assert.deepEqual(barredKinds(checkLimitationIssues("1) X\nPotraživanje je zastarelo (čl. 376), jer je protekao rok od tri godine.", f)), ["barred_no_start"])
   assert.deepEqual(barredKinds(checkLimitationIssues("1) X\nPotraživanje je zastarelo (čl. 376), jer je od saznanja 5.5.2022. protekao rok od tri godine.", f)), [])
@@ -808,7 +815,7 @@ const SLO_352 = chunk("Obligacijski zakonik (OZ)", "352", "Odškodninske terjatv
 
 test("the fifteen-year period from majority is not an ordinary damages period (MNE 385(4), SLO 352(4))", () => {
   for (const c of [MNE_385, SLO_352]) assert.deepEqual(limitationPeriods([c]).map((p) => p.value), [3, 5], c.article_num)
-  const f = buildLimitationFacts("Key Facts: Šteta je nastala 15.11.2022. Tužilac je za štetu i učinioca saznao 20.11.2022. Tužba je podnijeta 1.12.2026.", A([MNE_380, MNE_385]), NOW, governingSpec("montenegro", "damages"))
+  const f = buildLimitationFacts("Key Facts: Šteta je nastala 15.11.2022. Tužilac je za štetu i učinioca saznao 20.11.2022. Tužba je podnijeta 1.12.2026.", A([MNE_380, MNE_385]), NOW, governingSpec("montenegro", "damages"), null, { damageArose: rd("15.11.2022"), knowledge: rd("20.11.2022") })
   assert.deepEqual(f.governing?.status.map((s) => s.period.value), [3, 5])
   assert.doesNotMatch(formatLimitationFactsBlock(f), /15 years/)
 })
@@ -822,7 +829,7 @@ const DMG = (event: string, learned: string, identity?: string) =>
   " Tužba je podneta 1.12.2026." +
   // The boundary bodies state the defence (scripts/corpus/_tmp-damages-clock-cases.ts CTX).
   " Tuženi u odgovoru na tužbu ističe prigovor zastarelosti potraživanja."
-const dmg = (facts: string) => buildLimitationFacts(`Key Facts: ${facts}`, A([SRB_371, SRB_376]), NOW, governingSpec("serbia", "damages"), "serbia")
+const dmg = (facts: string, roles: RoleDates | null = null) => buildLimitationFacts(`Key Facts: ${facts}`, A([SRB_371, SRB_376]), NOW, governingSpec("serbia", "damages"), "serbia", roles)
 const SHAPE = {
   A: DMG("15.11.2020.", "20.11.2020."),
   B: DMG("15.11.2020.", "10.11.2025."),
@@ -830,45 +837,62 @@ const SHAPE = {
   D: DMG("15.11.2022.", "10.11.2025."),
   E: DMG("15.11.2022.", "20.11.2022.", "10.11.2025."),
 }
+/** Hand-read roles (acceptance doc): the damage arose on the day of the works; knowledge = the later of the two learned dates. */
+const SHAPE_ROLES: Record<keyof typeof SHAPE, RoleDates> = {
+  A: { damageArose: rd("15.11.2020"), knowledge: rd("20.11.2020") },
+  B: { damageArose: rd("15.11.2020"), knowledge: rd("10.11.2025") },
+  C: { damageArose: rd("15.11.2022"), knowledge: rd("20.11.2022") },
+  D: { damageArose: rd("15.11.2022"), knowledge: rd("10.11.2025") },
+  E: { damageArose: rd("15.11.2022"), knowledge: rd("10.11.2025") },
+}
+const shape = (k: keyof typeof SHAPE) => dmg(SHAPE[k], SHAPE_ROLES[k])
 const barredFrom = (d: string) => `1) VJEROVATNOĆA ISHODA\nPotraživanje je zastarelo (čl. 376), jer je rok od tri godine protekao računajući od ${d}`
 const BARE = "1) VJEROVATNOĆA ISHODA\nPotraživanje je zastarelo (čl. 376)."
 
 test("start dates: a bare 'barred under čl. 376' never passes, in any shape", () => {
-  for (const [k, facts] of Object.entries(SHAPE)) assert.deepEqual(barredKinds(checkLimitationIssues(BARE, dmg(facts))), ["barred_no_start"], k)
+  // A, B, C: a period has run, but the answer names no start; D, E: no period has run from its own start.
+  for (const k of ["A", "B", "C"] as const) assert.deepEqual(barredKinds(checkLimitationIssues(BARE, shape(k))), ["barred_no_start"], k)
+  for (const k of ["D", "E"] as const) assert.deepEqual(barredKinds(checkLimitationIssues(BARE, shape(k))), ["barred_arith"], k)
+  // No role dates sent: nothing has run, every start is missing.
+  assert.deepEqual(barredKinds(checkLimitationIssues(BARE, dmg(SHAPE.A))), ["barred_start_unconfirmed"])
+  assert.deepEqual(dmg(SHAPE.A).governing!.status.map((s) => s.status), ["start_missing", "start_missing"])
 })
 
-test("start dates: A and C stay barred when the answer names its date; B, D and E cannot be established", () => {
-  assert.deepEqual(barredKinds(checkLimitationIssues(barredFrom("20.11.2020."), dmg(SHAPE.A))), [])
-  assert.deepEqual(barredKinds(checkLimitationIssues(barredFrom("20.11.2022."), dmg(SHAPE.C))), [])
-  // Naming the event date does not help: the 3-year period has not run from the knowledge date.
-  for (const [k, event] of [["B", "15.11.2020."], ["D", "15.11.2022."], ["E", "15.11.2022."]] as const) {
-    const issues = checkLimitationIssues(barredFrom(event), dmg(SHAPE[k]))
-    assert.deepEqual(barredKinds(issues), ["barred_start_unconfirmed"], k)
-  }
-  const d = dmg(SHAPE.D).governing!
-  assert.deepEqual(d.status.map((s) => s.status), ["run_some", "run_none"])
+test("start dates: A, B and C barred when the answer names the period's own start; D and E not", () => {
+  assert.deepEqual(barredKinds(checkLimitationIssues(barredFrom("20.11.2020."), shape("A"))), [])
+  assert.deepEqual(barredKinds(checkLimitationIssues(barredFrom("20.11.2022."), shape("C"))), [])
+  // B: barred on the 5-year period from the day the damage arose.
+  const b5 = "1) X\nPotraživanje je zastarelo (čl. 376), jer je rok od pet godina protekao računajući od 15.11.2020., kad je šteta nastala."
+  assert.deepEqual(barredKinds(checkLimitationIssues(b5, shape("B"))), [])
+  // B counted wrongly: the 3-year period from the event date is not its start.
+  const wrong = checkLimitationIssues(barredFrom("15.11.2020."), shape("B"))
+  assert.deepEqual(barredKinds(wrong), ["barred_wrong_start"])
+  assert.match(wrong[0]!.message, /runs only from the day the injured party learned of the damage and of who caused it, 10\.11\.2025\./)
+  // D and E: no period has run from its own start date.
+  for (const k of ["D", "E"] as const) assert.deepEqual(barredKinds(checkLimitationIssues(barredFrom("15.11.2022."), shape(k))), ["barred_arith"], k)
+  assert.deepEqual(shape("D").governing!.status.map((s) => s.status), ["run_none", "run_none"])
+  assert.deepEqual(shape("B").governing!.status.map((s) => s.status), ["run_none", "run_all"])
 })
 
-test("start dates: the block marks the periods and no longer authorises barred from an any-date comparison", () => {
-  const block = formatLimitationFactsBlock(dmg(SHAPE.D))
-  assert.match(block, /- 3 years: run counted from 15\.11\.2022\., but NOT counted from 10\.11\.2025\. — which of these dates starts this period is not established/)
-  assert.match(block, /- 5 years: not run counted from any date in the case facts\./)
-  assert.doesNotMatch(block, /DATE ARITHMETIC/)
-  assert.doesNotMatch(block, /Conclude that the claim is time-barred only if the GOVERNING PERIOD arithmetic/)
-  assert.match(block, /say that the limitation outcome cannot be determined yet/)
+test("start dates: the block gives each period its own start and no any-date comparison", () => {
+  const block = formatLimitationFactsBlock(shape("D"))
+  assert.match(block, /- 3 years: runs from the day the injured party learned of the damage and of who caused it, 10\.11\.2025\. \(read from the case facts and shown to the user on the form\); it ends on 10\.11\.2028\.; it has NOT run by the filing date\./)
+  assert.match(block, /- 5 years: runs from the day the damage arose, 15\.11\.2022\. \(read from the case facts and shown to the user on the form\); it ends on 15\.11\.2027\.; it has NOT run by the filing date\./)
+  assert.doesNotMatch(block, /DATE ARITHMETIC|counted from any date/)
+  assert.match(block, /If no period has run and a period's start date is missing, say that the limitation outcome cannot be determined yet/)
 })
 
-test("start dates: a month-only date in the facts means nothing is established", () => {
-  const f = dmg(SHAPE.C.replace(" Tužba", " Ponovo je pregledao kuću u martu 2025. Tužba"))
-  assert.equal(f.governing?.startKnown, false)
-  assert.deepEqual(barredKinds(checkLimitationIssues(barredFrom("20.11.2022."), f)), ["barred_start_unconfirmed"])
+test("start dates: a month-only date in the facts no longer blocks a role date", () => {
+  const f = dmg(SHAPE.C.replace(" Tužba", " Ponovo je pregledao kuću u martu 2025. Tužba"), SHAPE_ROLES.C)
+  assert.equal(f.governing?.startKnown, true)
+  assert.deepEqual(barredKinds(checkLimitationIssues(barredFrom("20.11.2022."), f)), [])
 })
 
-test("start dates: a retry still barred in D falls back to undetermined, with no AFTER line, in the user's language", async () => {
+test("start dates: with no role dates, a retry still barred falls back to undetermined, with no AFTER line, in the user's language", async () => {
   const f = dmg(SHAPE.D)
   for (const [lang, intro, missing] of [
-    ["Serbian", /nije moguće utvrditi od kog datuma teče rok zastarelosti iz čl\. 376/, /Nedostaje:\n- datum kad je oštećeni saznao za štetu i za lice koje ju je učinilo \(rok od tri godine\) i datum kad je šteta nastala \(rok od pet godina\), čl\. 376/],
-    ["Slovenian", /ni mogoče ugotoviti, od katerega dne teče zastaralni rok iz čl\. 376/, /Manjka:\n- datum, ko je oškodovanec zvedel za škodo in za tistega, ki jo je povzročil \(rok treh let\), in datum, ko je škoda nastala \(rok petih let\), čl\. 376/],
+    ["Serbian", /nije moguće utvrditi od kog datuma teče rok zastarelosti iz čl\. 376/, /Nedostaje:\n- dan kada je oštećeni saznao za štetu i za učinioca \(3 godine, čl\. 376\)\n- dan nastanka štete \(5 godina, čl\. 376\)/],
+    ["Slovenian", /ni mogoče ugotoviti, od katerega dne teče zastaralni rok iz čl\. 376/, /Manjka:\n- dan, ko je oškodovanec izvedel za škodo in za povzročitelja \(3 leta, čl\. 376\)\n- dan nastanka škode \(5 let, čl\. 376\)/],
   ] as const) {
     const out = await generatePredictionWithGuard({
       call: async () => ({ content: `${barredFrom("15.11.2022.")}\n---META---\nCONFIDENCE_LEVEL: high`, tokensUsed: 1, costUsd: 0 }),
@@ -883,13 +907,13 @@ test("start dates: a retry still barred in D falls back to undetermined, with no
   }
 })
 
-test("start dates: a bare barred in A falls back to barred, not undetermined: both periods run from both dates", async () => {
-  const f = dmg(SHAPE.A)
+test("start dates: a bare barred in A falls back to barred, from each period's own start date", async () => {
+  const f = shape("A")
   for (const [lang, intro, line] of [
-    ["Serbian", /^1\) VJEROVATNOĆA ISHODA\n\nRok zastarelosti iz čl\. 376 istekao je, računato od svakog datuma iz činjenica predmeta \(15\.11\.2020\., 20\.11\.2020\.\), i tuženi se pozvao na zastarelost, pa je potraživanje zastarelo, osim ako je nastupio prekid zastarevanja \(čl\. 387–393\) ili zastoj zastarevanja \(čl\. 381–386\), ili ako je dužnik posle isteka roka pismeno priznao zastarelu obavezu ili dao obezbeđenje za nju \(čl\. 366\)\.$/m,
-      /merodavni rok, čl\. 376 \(Потраживање накнаде штете\): 3 godine; računato od 20\.11\.2020\. ističe 20\.11\.2023\.; tužba je podneta 1\.12\.2026\., posle isteka roka/],
-    ["Slovenian", /Zastaralni rok iz čl\. 376 je potekel, računano od vsakega datuma iz dejstev zadeve \(15\.11\.2020\., 20\.11\.2020\.\), in toženec se je skliceval na zastaranje, zato je terjatev zastarala/,
-      /odločilni rok, čl\. 376 .*: 5 let; računano od 15\.11\.2020\. poteče 15\.11\.2025\.; tožba je bila vložena 1\.12\.2026\., po izteku roka/],
+    ["Serbian", /^1\) VJEROVATNOĆA ISHODA\n\nRok zastarelosti iz čl\. 376 istekao je, računato od 20\.11\.2020\. \(dan kada je oštećeni saznao za štetu i za učinioca\), i tuženi se pozvao na zastarelost, pa je potraživanje zastarelo, osim ako je nastupio prekid zastarevanja \(čl\. 387–393\) ili zastoj zastarevanja \(čl\. 381–386\), ili ako je dužnik posle isteka roka pismeno priznao zastarelu obavezu ili dao obezbeđenje za nju \(čl\. 366\)\.$/m,
+      /merodavni rok, čl\. 376 \(Потраживање накнаде штете\): 3 godine; računato od 20\.11\.2020\. \(dan kada je oštećeni saznao za štetu i za učinioca\) ističe 20\.11\.2023\.; tužba je podneta 1\.12\.2026\., posle isteka roka/],
+    ["Slovenian", /Zastaralni rok iz čl\. 376 je potekel, računano od 20\.11\.2020\. \(dan, ko je oškodovanec izvedel za škodo in za povzročitelja\), in toženec se je skliceval na zastaranje, zato je terjatev zastarala/,
+      /odločilni rok, čl\. 376 .*: 5 let; računano od 15\.11\.2020\. \(dan nastanka škode\) poteče 15\.11\.2025\.; tožba je bila vložena 1\.12\.2026\., po izteku roka/],
   ] as const) {
     const out = await generatePredictionWithGuard({
       call: async () => ({ content: `${BARE}\n---META---\nCONFIDENCE_LEVEL: high`, tokensUsed: 1, costUsd: 0 }),
@@ -903,25 +927,33 @@ test("start dates: a bare barred in A falls back to barred, not undetermined: bo
   }
 })
 
-test("start dates: the barred fallback shows only the period that establishes it (C), and D stays undetermined", () => {
-  const c = limitationFallbackStatement(dmg(SHAPE.C), "Serbian")
-  assert.match(c, /^Rok zastarelosti iz čl\. 376 istekao je, računato od svakog datuma iz činjenica predmeta \(15\.11\.2022\., 20\.11\.2022\.\)/)
-  assert.equal((c.match(/: 3 godine; računato od/g) ?? []).length, 2)
-  assert.doesNotMatch(c, /5 godina; računato od|pre isteka roka/)
-  assert.match(limitationFallbackStatement(dmg(SHAPE.D), "Serbian"), /^Iz činjenica predmeta nije moguće utvrditi od kog datuma teče rok/)
-  assert.match(limitationFallbackStatement(dmg(SHAPE.B), "Serbian"), /^Iz činjenica predmeta nije moguće utvrditi/)
-  // A month-only date: nothing is established, so no barred statement.
-  const m = dmg(SHAPE.A.replace(" Tužba", " Ponovo je pregledao kuću u martu 2025. Tužba"))
-  assert.match(limitationFallbackStatement(m, "Serbian"), /^Iz činjenica predmeta nije moguće utvrditi/)
+test("start dates: the barred fallback shows only the period that establishes it (C, B); D is not barred; no role dates is undetermined", () => {
+  const c = limitationFallbackStatement(shape("C"), "Serbian")
+  assert.match(c, /^Rok zastarelosti iz čl\. 376 istekao je, računato od 20\.11\.2022\. \(dan kada je oštećeni saznao za štetu i za učinioca\)/)
+  assert.equal((c.match(/: 3 godine; računato od/g) ?? []).length, 1)
+  assert.doesNotMatch(c, /5 godina; računato od|pre isteka roka|15\.11\.2022/)
+  // B: barred on the 5-year period, counted from the day the damage arose; the 3-year line is not shown.
+  const b = limitationFallbackStatement(shape("B"), "Serbian")
+  assert.match(b, /^Rok zastarelosti iz čl\. 376 istekao je, računato od 15\.11\.2020\. \(dan nastanka štete\)/)
+  assert.match(b, /5 godina; računato od 15\.11\.2020\. \(dan nastanka štete\) ističe 15\.11\.2025\.; tužba je podneta 1\.12\.2026\., posle isteka roka/)
+  assert.doesNotMatch(b, /3 godine; računato od|10\.11\.2025/)
+  // D: every period counted from its own start, both before.
+  const d = limitationFallbackStatement(shape("D"), "Serbian")
+  assert.match(d, /^Zaključak odgovora o zastarelosti nije bilo moguće uskladiti/)
+  assert.match(d, /3 godine; računato od 10\.11\.2025\. \(dan kada je oštećeni saznao za štetu i za učinioca\) ističe 10\.11\.2028\.; tužba je podneta 1\.12\.2026\., pre isteka roka/)
+  assert.match(d, /5 godina; računato od 15\.11\.2022\. \(dan nastanka štete\) ističe 15\.11\.2027\.; tužba je podneta 1\.12\.2026\., pre isteka roka/)
+  assert.doesNotMatch(d, /3 godine; računato od 15\.11\.2022/)
+  // No role dates: undetermined, naming what is missing.
+  assert.match(limitationFallbackStatement(dmg(SHAPE.A), "Serbian"), /^Iz činjenica predmeta nije moguće utvrditi od kog datuma teče rok/)
 })
 
 test("start dates: one start date and the period run (audit SLO-C shape): the fallback states barred from that date", () => {
-  const f = buildLimitationFacts("Key Facts: Faktura na 42.000 evra dospela je 1.6.2022. Tužba je podneta 15.10.2026. Tuženi u odgovoru na tužbu ističe prigovor zastarelosti potraživanja.", A([SRB_371, SRB_374]), NOW, governingSpec("serbia", "commercial"), "serbia")
+  const f = buildLimitationFacts("Key Facts: Faktura na 42.000 evra dospela je 1.6.2022. Tužba je podneta 15.10.2026. Tuženi u odgovoru na tužbu ističe prigovor zastarelosti potraživanja.", A([SRB_371, SRB_374]), NOW, governingSpec("serbia", "commercial"), "serbia", M("1.6.2022"))
   const s = limitationFallbackStatement(f, "Serbian")
-  assert.match(s, /^Rok zastarelosti iz čl\. 374 istekao je, računato od 1\.6\.2022\., i tuženi se pozvao na zastarelost, pa je potraživanje zastarelo, osim ako/)
-  assert.match(s, /3 godine; računato od 1\.6\.2022\. ističe 1\.6\.2025\.; tužba je podneta 15\.10\.2026\., posle isteka roka/)
+  assert.match(s, /^Rok zastarelosti iz čl\. 374 istekao je, računato od 1\.6\.2022\. \(dan dospelosti potraživanja\), i tuženi se pozvao na zastarelost, pa je potraživanje zastarelo, osim ako/)
+  assert.match(s, /3 godine; računato od 1\.6\.2022\. \(dan dospelosti potraživanja\) ističe 1\.6\.2025\.; tužba je podneta 15\.10\.2026\., posle isteka roka/)
   // Not run: the old "could not be reconciled" text with the BEFORE line, unchanged.
-  const early = buildLimitationFacts("Key Facts: Faktura na 42.000 evra dospela je 1.6.2024. Tužba je podneta 15.10.2026.", A([SRB_371, SRB_374]), NOW, governingSpec("serbia", "commercial"))
+  const early = buildLimitationFacts("Key Facts: Faktura na 42.000 evra dospela je 1.6.2024. Tužba je podneta 15.10.2026.", A([SRB_371, SRB_374]), NOW, governingSpec("serbia", "commercial"), null, M("1.6.2024"))
   assert.match(limitationFallbackStatement(early, "Serbian"), /^Zaključak odgovora o zastarelosti nije bilo moguće uskladiti[\s\S]*pre isteka roka/)
 })
 
@@ -933,7 +965,7 @@ const FBIH_E2 =
 const kinds = (c: string, f: ReturnType<typeof dmg>) => [...new Set(checkLimitationIssues(c, f).map((i) => i.kind))].sort()
 
 test("expiry claims: RS-E#1 and FBIH-E#2 assert the 3-year period ran from 10.11.2025; caught by arithmetic and as a leaning hedge", () => {
-  const e = dmg(SHAPE.E)
+  const e = shape("E")
   for (const [id, answer] of [["RS-E#1", RS_E1], ["FBIH-E#2", FBIH_E2]] as const) {
     const issues = checkLimitationIssues(answer, e)
     const expired = issues.find((i) => i.kind === "expired")
@@ -946,35 +978,37 @@ test("expiry claims: RS-E#1 and FBIH-E#2 assert the 3-year period ran from 10.11
   assert.ok(!kinds(tied, e).includes("expired"))
 })
 
-test("expiry claims: with no date named, the period must have run from every date", () => {
+test("expiry claims: with no date named, the period is judged from its own start date", () => {
   const bare = "1) X\nTužba je podneta nakon isteka trogodišnjeg roka."
-  assert.deepEqual(kinds(bare, dmg(SHAPE.C)), [])
+  assert.deepEqual(kinds(bare, shape("C")), [])
   for (const k of ["D", "E"] as const) {
-    const issues = checkLimitationIssues(bare, dmg(SHAPE[k]))
-    assert.ok(issues.some((i) => i.kind === "expired" && /without the date it is counted from/.test(i.message)), k)
+    const issues = checkLimitationIssues(bare, shape(k))
+    assert.ok(issues.some((i) => i.kind === "expired" && /before that period ends/.test(i.message)), k)
   }
+  // No role dates: its start is missing, so whether it has run cannot be determined.
+  assert.ok(checkLimitationIssues(bare, dmg(SHAPE.D)).some((i) => i.kind === "expired" && /which the case facts do not give/.test(i.message)))
   // The 5-year period has run from no date in D: the plain arithmetic message.
-  assert.ok(checkLimitationIssues("1) X\nTužba je podneta nakon isteka petogodišnjeg roka.", dmg(SHAPE.D)).some((i) => i.kind === "expired" && /before that period ends/.test(i.message)))
+  assert.ok(checkLimitationIssues("1) X\nTužba je podneta nakon isteka petogodišnjeg roka.", shape("D")).some((i) => i.kind === "expired" && /before that period ends/.test(i.message)))
 })
 
 test("leaning hedges: possibility without condition leans barred; conditions, risks and established periods pass", () => {
   const lean = "1) VJEROVATNOĆA ISHODA\nPostoji mogućnost da sud prihvati prigovor zastarelosti (čl. 376).\n2) NIVO POUZDANOSTI\nSrednji"
-  assert.deepEqual(kinds(lean, dmg(SHAPE.E)), ["barred_hedged"])
-  assert.deepEqual(kinds(lean, dmg(SHAPE.A)), [])
+  assert.deepEqual(kinds(lean, shape("E")), ["barred_hedged"])
+  assert.deepEqual(kinds(lean, shape("A")), [])
   const cond = "1) VJEROVATNOĆA ISHODA\nAko sud utvrdi da je rok počeo teći od 15.11.2022., tužba bi mogla biti odbijena zbog zastarelosti (čl. 376)."
-  assert.deepEqual(kinds(cond, dmg(SHAPE.D)), [])
+  assert.deepEqual(kinds(cond, shape("D")), [])
   const risk = "1) VJEROVATNOĆA ISHODA\nIshod je neizvestan.\n2) NIVO POUZDANOSTI\nSrednji\n6) KLJUČNI RIZICI\nPostoji mogućnost da sud prihvati prigovor zastarelosti."
-  assert.deepEqual(kinds(risk, dmg(SHAPE.D)), [])
+  assert.deepEqual(kinds(risk, shape("D")), [])
   const riskWord = "1) VJEROVATNOĆA ISHODA\nPostoji rizik da sud prihvati prigovor zastarelosti."
-  assert.deepEqual(kinds(riskWord, dmg(SHAPE.D)), [])
+  assert.deepEqual(kinds(riskWord, shape("D")), [])
   const negated = "1) VJEROVATNOĆA ISHODA\nTužba verovatno neće biti odbijena zbog zastarelosti, iako je to moguće osporiti."
-  assert.deepEqual(kinds(negated, dmg(SHAPE.D)), [])
+  assert.deepEqual(kinds(negated, shape("D")), [])
 })
 
 test("established-barred fallback: each act's own terms and articles for interruption, suspension and waiver; the bar is asserted only on the defence", () => {
   // Shape A, defence raised (the boundary bodies), and the same facts without it.
-  const raised = (j: string) => buildLimitationFacts(`Key Facts: ${SHAPE.A}`, A([SRB_371, SRB_376]), NOW, governingSpec("serbia", "damages"), j)
-  const silent = (j: string) => buildLimitationFacts(`Key Facts: ${SHAPE.A.replace("Tuženi u odgovoru na tužbu ističe prigovor zastarelosti potraživanja.", "")}`, A([SRB_371, SRB_376]), NOW, governingSpec("serbia", "damages"), j)
+  const raised = (j: string) => buildLimitationFacts(`Key Facts: ${SHAPE.A}`, A([SRB_371, SRB_376]), NOW, governingSpec("serbia", "damages"), j, SHAPE_ROLES.A)
+  const silent = (j: string) => buildLimitationFacts(`Key Facts: ${SHAPE.A.replace("Tuženi u odgovoru na tužbu ističe prigovor zastarelosti potraživanja.", "")}`, A([SRB_371, SRB_376]), NOW, governingSpec("serbia", "damages"), j, SHAPE_ROLES.A)
   assert.equal(raised("serbia").defenceRaised, true)
   assert.equal(silent("serbia").defenceRaised, false)
   const want: Array<[string, string, RegExp[]]> = [
@@ -1029,7 +1063,7 @@ test("defence in the facts: raised, negated, and in each language", () => {
 })
 
 test("barred without the defence: conditioned passes, asserted is caught and falls back conditioned", async () => {
-  const silent = buildLimitationFacts("Key Facts: Tužilac je tuženom pozajmio 8.000 evra. Rok za vraćanje bio je 1.6.2014. Tužba je podneta 15.10.2026.", A([SRB_371]), NOW, governingSpec("serbia", "general"), "serbia")
+  const silent = buildLimitationFacts("Key Facts: Tužilac je tuženom pozajmio 8.000 evra. Rok za vraćanje bio je 1.6.2014. Tužba je podneta 15.10.2026.", A([SRB_371]), NOW, governingSpec("serbia", "general"), "serbia", M("1.6.2014"))
   const asserted = "1) VJEROVATNOĆA ISHODA\nPotraživanje je zastarelo (čl. 371), jer je od 1.6.2014. protekao rok od deset godina."
   assert.deepEqual(kindsOf(checkLimitationIssues(asserted, silent)), ["barred_not_invoked"])
   assert.match(checkLimitationIssues(asserted, silent)[0]!.message, /\(čl\. 360 st\. 3\)/)
@@ -1037,7 +1071,7 @@ test("barred without the defence: conditioned passes, asserted is caught and fal
   assert.deepEqual(checkLimitationIssues("1) X\nAko se tuženi pozove na zastarelost, potraživanje je zastarelo (čl. 371), jer je od 1.6.2014. protekao rok od deset godina.", silent), [])
   assert.deepEqual(checkLimitationIssues(`${asserted} To važi ako tuženi istakne prigovor zastarelosti.`, silent), [])
   // With the defence in the facts the same answer passes.
-  const raised = buildLimitationFacts("Key Facts: Rok za vraćanje bio je 1.6.2014. Tužba je podneta 15.10.2026. Tuženi ističe prigovor zastarelosti.", A([SRB_371]), NOW, governingSpec("serbia", "general"), "serbia")
+  const raised = buildLimitationFacts("Key Facts: Rok za vraćanje bio je 1.6.2014. Tužba je podneta 15.10.2026. Tuženi ističe prigovor zastarelosti.", A([SRB_371]), NOW, governingSpec("serbia", "general"), "serbia", M("1.6.2014"))
   assert.deepEqual(checkLimitationIssues(asserted, raised), [])
   // The facts block says which.
   assert.match(formatLimitationFactsBlock(silent), /LIMITATION DEFENCE: the case facts do not state that the defendant has raised the limitation defence\. The court does not take limitation into account unless the debtor invokes it \(čl\. 360 st\. 3\)/)
@@ -1054,7 +1088,7 @@ test("barred without the defence: conditioned passes, asserted is caught and fal
 })
 
 test("commercial runs per delivery: one invoice can be barred, several deliveries cannot", async () => {
-  const facts = (t: string) => buildLimitationFacts(`Key Facts: ${t} Tužba je podneta 15.10.2026.${" Tuženi u odgovoru na tužbu ističe prigovor zastarelosti potraživanja."}`, A([SRB_371, SRB_374]), NOW, governingSpec("serbia", "commercial"), "serbia")
+  const facts = (t: string) => buildLimitationFacts(`Key Facts: ${t} Tužba je podneta 15.10.2026.${" Tuženi u odgovoru na tužbu ističe prigovor zastarelosti potraživanja."}`, A([SRB_371, SRB_374]), NOW, governingSpec("serbia", "commercial"), "serbia", M("1.6.2022"))
   const one = facts("Tužilac i tuženi su privredna društva. Faktura na 42.000 evra dospela je na naplatu 1.6.2022.")
   const many = facts("Tužilac i tuženi su privredna društva. Tužilac je tuženom tokom 2022. i 2023. isporučivao robu po više faktura; najstarija faktura dospela je na naplatu 1.6.2022.")
   const unknown = facts("Tužilac i tuženi su privredna društva. Tužilac je tuženom isporučio robu; dug je dospeo 1.6.2022.")
@@ -1068,13 +1102,13 @@ test("commercial runs per delivery: one invoice can be barred, several deliverie
   assert.match(formatLimitationFactsBlock(many), /runs separately for each delivery of goods, work or service \(čl\. 374 st\. 2\)\. The case facts do not show that there was only one delivery/)
   assert.match(formatLimitationFactsBlock(one), /The case facts describe a single delivery or a single invoice\./)
   // The fallback: barred for one invoice; undetermined, with no AFTER line, for several.
-  assert.match(limitationFallbackStatement(one, "Serbian"), /^Rok zastarelosti iz čl\. 374 istekao je, računato od 1\.6\.2022\./)
+  assert.match(limitationFallbackStatement(one, "Serbian"), /^Rok zastarelosti iz čl\. 374 istekao je, računato od 1\.6\.2022\. \(dan dospelosti potraživanja\)/)
   const m = limitationFallbackStatement(many, "Serbian")
   assert.match(m, /^Iz činjenica predmeta nije moguće utvrditi od kog datuma teče rok zastarelosti iz čl\. 374/)
   assert.match(m, /Nedostaje:\n- datum dospelosti svake isporuke \(zastarevanje teče odvojeno za svaku isporuku robe, izvršeni rad ili uslugu, čl\. 374 st\. 2\)/)
   assert.doesNotMatch(m, /posle isteka roka|pa je potraživanje zastarelo/)
   // Other kinds are not affected.
-  assert.equal(buildLimitationFacts("Key Facts: više faktura 1.6.2022. Tužba je podneta 15.10.2026.", A([SRB_371]), NOW, governingSpec("serbia", "general")).governing?.deliveriesKnown, true)
+  assert.equal(buildLimitationFacts("Key Facts: više faktura 1.6.2022. Tužba je podneta 15.10.2026.", A([SRB_371]), NOW, governingSpec("serbia", "general"), null, M("1.6.2022")).governing?.deliveriesKnown, true)
 })
 
 test("single and multiple deliveries are read from the facts in each language", () => {
@@ -1099,7 +1133,7 @@ test("Slovenian utilities count from the first day after the year the claim fell
 test("the program's missing-date note says day, not event; damages names knowledge and when the damage arose", () => {
   const g = buildLimitationFacts("Key Facts: Rok za vraćanje bio je 1.6.2022. Prvi poziv 1.6.2023. Tužba je podneta 15.10.2026.", A([SRB_371, SRB_372]), NOW, governingSpec("serbia", "periodic"))
   for (const lang of ["Serbian", "Croatian", "Slovenian", "English"]) assert.doesNotMatch(limitationFallbackStatement(g, lang), /događaj|dogodk|event/i, lang)
-  assert.match(limitationFallbackStatement(dmg(SHAPE.D), "English"), /the date the injured party learned of the damage and of who caused it \(the three-year period\) and the date the damage arose \(the five-year period\)/)
+  assert.match(limitationFallbackStatement(dmg(SHAPE.D), "English"), /Missing:\n- the day the injured party learned of the damage and of who caused it \(3 years, čl\. 376\)\n- the day the damage arose \(5 years, čl\. 376\)/)
 })
 
 test("insurance counts from the first day after the calendar year: death 20.5.2021, filed 1.10.2026 is not barred until 1.1.2027", () => {
@@ -1120,7 +1154,7 @@ const NOT_BARRED_5Y =
   "1) VJEROVATNOĆA ISHODA\nTužilac je saznao za štetu 20.11.2022. godine, što znači da je trogodišnji rok zastarelosti istekao 20.11.2025. godine. Petogodišnji rok, koji teče od 15.11.2022., nije istekao do 1.12.2026. Stoga, potraživanje nije zastarelo prema petogodišnjem roku."
 
 test("not barred: rejected when a period has run from every date and the defence is raised (MNE-C, 2026-12-07)", () => {
-  const issues = checkLimitationIssues(NOT_BARRED_5Y, dmg(SHAPE.C))
+  const issues = checkLimitationIssues(NOT_BARRED_5Y, shape("C"))
   assert.deepEqual(kindsOf(issues), ["not_barred_run"])
   assert.match(issues[0]!.message, /čl\. 376/)
   assert.match(issues[0]!.message, /3 years period has run/)
@@ -1131,15 +1165,19 @@ test("not barred: rejected when a period has run from every date and the defence
     "Тужбени захтев није застарео.",
     "Terjatev ni zastarala.",
     "Sodišče bo zavrnilo ugovor zastaranja.",
-  ]) assert.deepEqual(kindsOf(checkLimitationIssues(`1) VJEROVATNOĆA ISHODA\n${s}`, dmg(SHAPE.C))), ["not_barred_run"], s)
+  ]) assert.deepEqual(kindsOf(checkLimitationIssues(`1) VJEROVATNOĆA ISHODA\n${s}`, shape("C"))), ["not_barred_run"], s)
   // Shape A too.
-  assert.deepEqual(kindsOf(checkLimitationIssues("1) X\nPotraživanje nije zastarelo.", dmg(SHAPE.A))), ["not_barred_run"])
+  assert.deepEqual(kindsOf(checkLimitationIssues("1) X\nPotraživanje nije zastarelo.", shape("A"))), ["not_barred_run"])
 })
 
 test("not barred: allowed when no period is established, when the defence is not raised, or when hedged", () => {
   const plain = "1) X\nPotraživanje nije zastarelo."
   // D and E: the 3-year period runs from the knowledge date; not established as run.
-  for (const k of ["B", "D", "E"] as const) assert.deepEqual(kindsOf(checkLimitationIssues(plain, dmg(SHAPE[k]))), [], k)
+  for (const k of ["D", "E"] as const) assert.deepEqual(kindsOf(checkLimitationIssues(plain, shape(k))), [], k)
+  // B: the 5-year period has run from the day the damage arose (since 2026-12-07).
+  assert.deepEqual(kindsOf(checkLimitationIssues(plain, shape("B"))), ["not_barred_run"])
+  // No role dates: no start, nothing established.
+  assert.deepEqual(kindsOf(checkLimitationIssues(plain, dmg(SHAPE.C))), [])
   // No defence in the facts: the court does not apply limitation on its own.
   assert.ok(SHAPE.C.includes(DEFENCE_LINE.trim()))
   assert.deepEqual(kindsOf(checkLimitationIssues(plain, dmg(SHAPE.C.replace(DEFENCE_LINE, "")))), [])
@@ -1153,10 +1191,10 @@ test("not barred: allowed when no period is established, when the defence is not
     "Dakle, potraživanje nije zastarelo po petogodišnjem roku, ali jeste po trogodišnjem.",
     "Potraživanje nije zastarjelo prema petogodišnjem roku, ali je zastarjelo prema trogodišnjem.",
     "Terjatev ni zastarala po petletnem roku, je pa zastarala po triletnem.",
-  ]) assert.deepEqual(kindsOf(checkLimitationIssues(`1) X\n${s}`, dmg(SHAPE.C))).filter((k) => k === "not_barred_run"), [], s)
+  ]) assert.deepEqual(kindsOf(checkLimitationIssues(`1) X\n${s}`, shape("C"))).filter((k) => k === "not_barred_run"), [], s)
   // Barred concluded elsewhere: "not barred under the 5-year period" beside it is right.
   const both = `${barredFrom("20.11.2022.")}. Potraživanje nije zastarelo prema petogodišnjem roku, ali je to bez značaja.`
-  assert.deepEqual(kindsOf(checkLimitationIssues(both, dmg(SHAPE.C))).filter((k) => k === "not_barred_run"), [])
+  assert.deepEqual(kindsOf(checkLimitationIssues(both, shape("C"))).filter((k) => k === "not_barred_run"), [])
 })
 
 test("not barred: after a failed retry the fallback states the established bar", async () => {
@@ -1164,11 +1202,91 @@ test("not barred: after a failed retry the fallback states the established bar",
     call: async () => ({ content: `${NOT_BARRED_5Y}\n2) NIVO POUZDANOSTI\nVisok.\n---META---\nCONFIDENCE_LEVEL: high`, tokensUsed: 1, costUsd: 0 }),
     systemPrompt: "1) VJEROVATNOĆA ISHODA\n2) NIVO POUZDANOSTI\n3) KLJUČNI FAKTORI",
     userPrompt: "u",
-    facts: dmg(SHAPE.C),
+    facts: shape("C"),
     outputLanguage: "Serbian",
   })
   assert.equal(out.fallback, true)
   assert.deepEqual(out.fallbackKinds, ["not_barred_run"])
   assert.match(out.content, /tuženi se pozvao na zastarelost, pa je potraživanje zastarelo, osim ako/)
   assert.doesNotMatch(out.content, /nije zastarelo prema petogodišnjem/)
+})
+
+/* ---- start dates by role (2026-12-07): each period from its own date; ask only for what is missing ---- */
+
+test("roles: one start known, the other missing — barred if the known one has run, otherwise undetermined naming the missing date", () => {
+  const run = dmg(SHAPE.C, { knowledge: rd("20.11.2022") })
+  assert.deepEqual(run.governing!.status.map((s) => s.status), ["run_all", "start_missing"])
+  assert.deepEqual(barredKinds(checkLimitationIssues(barredFrom("20.11.2022."), run)), [])
+  const notRun = dmg(SHAPE.D, { knowledge: rd("10.11.2025") })
+  assert.deepEqual(notRun.governing!.status.map((s) => s.status), ["run_none", "start_missing"])
+  const block = formatLimitationFactsBlock(notRun)
+  assert.match(block, /- 5 years: runs from the day the damage arose\. That date is NOT in the case facts and was not given on the form, so whether this period has run cannot be determined\./)
+  assert.deepEqual(barredKinds(checkLimitationIssues(barredFrom("10.11.2025."), notRun)), ["barred_arith"])
+  // Saying the 5-year period has run, with no start for it.
+  const exp = checkLimitationIssues("1) X\nTužba je podneta nakon isteka petogodišnjeg roka.", notRun)
+  assert.ok(exp.some((i) => i.kind === "expired" && /runs from the day the damage arose, which the case facts do not give/.test(i.message)))
+  const s = limitationFallbackStatement(notRun, "Serbian")
+  assert.match(s, /^Iz činjenica predmeta nije moguće utvrditi od kog datuma teče rok zastarelosti iz čl\. 376/)
+  assert.match(s, /3 godine; računato od 10\.11\.2025\. \(dan kada je oštećeni saznao za štetu i za učinioca\) ističe 10\.11\.2028\.; tužba je podneta 1\.12\.2026\., pre isteka roka/)
+  assert.match(s, /Nedostaje:\n- dan nastanka štete \(5 godina, čl\. 376\)$/)
+  assert.doesNotMatch(s, /dan kada je oštećeni saznao za štetu i za učinioca \(3 godine/)
+})
+
+test("roles: a user date is used as given and the block says the user entered it", () => {
+  const f = buildLimitationFacts(SRB_G_FACTS, A([SRB_371]), NOW, governingSpec("serbia", "general"), "serbia", { maturity: rd("15.3.2015", "user") })
+  assert.deepEqual(f.governing!.status.map((s) => s.status), ["run_all"])
+  assert.match(formatLimitationFactsBlock(f), /15\.3\.2015\. \(entered by the user on the form\); it ends on 15\.3\.2025\.; it HAS RUN by the filing date\./)
+})
+
+// Acceptance case e (docs/prediction-start-dates-acceptance-2026-12-07.md): a loan with no due date.
+const LOAN_E = "Key Facts: Tužilac je tuženom 1.3.2014. pozajmio 10.000 evra. Tuženi novac nije vratio niti je priznao dug. Tužba je podneta 1.12.2026. Tuženi u odgovoru na tužbu ističe prigovor zastarelosti potraživanja."
+
+test("case e: no due date — barred from the lending date is not confirmed, and the fallback asks for the due date", () => {
+  const f = buildLimitationFacts(LOAN_E, A([SRB_371]), NOW, governingSpec("serbia", "general"), "serbia", {})
+  assert.deepEqual(f.governing!.status.map((s) => s.status), ["start_missing"])
+  assert.deepEqual(barredKinds(checkLimitationIssues("1) X\nPotraživanje je zastarelo (čl. 371), jer je od 1.3.2014. protekao rok od deset godina.", f)), ["barred_start_unconfirmed"])
+  assert.deepEqual(kindsOf(checkLimitationIssues("1) X\nPotraživanje nije zastarelo.", f)), [])
+  const s = limitationFallbackStatement(f, "Serbian")
+  assert.match(s, /^Iz činjenica predmeta nije moguće utvrditi od kog datuma teče rok zastarelosti iz čl\. 371/)
+  assert.match(s, /Nedostaje:\n- dan dospelosti potraživanja \(10 godina, čl\. 371\)/)
+  assert.doesNotMatch(s, /posle isteka roka|pre isteka roka/)
+})
+
+// Acceptance case f: the damage appeared 1.3.2023, after the works of 15.11.2020.
+const WORKS_F = "Key Facts: Tuženi je 15.11.2020. izvodio građevinske radove na susednoj parceli. Pukotine na temeljima kuće tužioca pojavile su se tek 1.3.2023. Tužilac je za pukotine i za to ko ih je prouzrokovao saznao 10.3.2025. Tužba je podneta 1.12.2026. Tuženi u odgovoru na tužbu ističe prigovor zastarelosti potraživanja."
+
+test("case f: a wrong derived damage date makes the claim barred, and the answer names that date; the right one does not", () => {
+  const wrong = buildLimitationFacts(WORKS_F, A([SRB_371, SRB_376]), NOW, governingSpec("serbia", "damages"), "serbia", { knowledge: rd("10.3.2025"), damageArose: rd("15.11.2020") })
+  const right = buildLimitationFacts(WORKS_F, A([SRB_371, SRB_376]), NOW, governingSpec("serbia", "damages"), "serbia", { knowledge: rd("10.3.2025"), damageArose: rd("1.3.2023") })
+  assert.equal(wrong.governing!.status.find((s) => s.period.value === 5)!.status, "run_all")
+  assert.deepEqual(right.governing!.status.map((s) => s.status), ["run_none", "run_none"])
+  // What the user reads when the wrong date stands: the date and its role, so the mistake is visible.
+  assert.match(limitationFallbackStatement(wrong, "Serbian"), /^Rok zastarelosti iz čl\. 376 istekao je, računato od 15\.11\.2020\. \(dan nastanka štete\)/)
+  assert.match(limitationFallbackStatement(right, "Serbian"), /5 godina; računato od 1\.3\.2023\. \(dan nastanka štete\) ističe 1\.3\.2028\.; tužba je podneta 1\.12\.2026\., pre isteka roka/)
+})
+
+test("role display in six languages: the barred statement names the date and what it is", () => {
+  const b = shape("B")
+  const want: Array<[string, RegExp]> = [
+    ["Serbian", /15\.11\.2020\. \(dan nastanka štete\)/],
+    ["Bosnian", /15\.11\.2020\. \(dan nastanka štete\)/],
+    ["Montenegrin", /15\.11\.2020\. \(dan nastanka štete\)/],
+    ["Croatian", /15\.11\.2020\. \(dan nastanka štete\)/],
+    ["Slovenian", /15\.11\.2020\. \(dan nastanka škode\)/],
+    ["English", /15\.11\.2020\. \(the day the damage arose\)/],
+  ]
+  for (const [lang, re] of want) {
+    const s = limitationFallbackStatement(b, lang)
+    assert.match(s.split("\n")[0]!, re, lang)
+    assert.doesNotMatch(s, /10\.11\.2025/, lang)
+  }
+  const missing: Array<[string, RegExp]> = [
+    ["Bosnian", /Nedostaje:\n- dan dospijeća potraživanja \(10 godina, čl\. 371\)/],
+    ["Montenegrin", /- dan dospjelosti potraživanja \(10 godina, čl\. 371\)/],
+    ["Croatian", /- dan dospijeća tražbine \(10 godina, čl\. 371\)/],
+    ["Slovenian", /Manjka:\n- dan zapadlosti terjatve \(10 let, čl\. 371\)/],
+    ["English", /Missing:\n- the day the claim fell due \(10 years, čl\. 371\)/],
+  ]
+  const e = buildLimitationFacts(LOAN_E, A([SRB_371]), NOW, governingSpec("serbia", "general"), "serbia", {})
+  for (const [lang, re] of missing) assert.match(limitationFallbackStatement(e, lang), re, lang)
 })

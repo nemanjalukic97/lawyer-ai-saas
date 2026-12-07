@@ -34,6 +34,20 @@ import {
 import type { RagMetadata } from "@/types/rag"
 import { LIMITATION_CLAIM_KINDS, isLimitationClaimKind, mentionsLimitation, type LimitationClaimKind } from "@/lib/limitationClaim"
 import { CLAIM_KIND_MIN_FACTS } from "@/lib/claimKindDerivation"
+import { ROLES_BY_KIND, isoToYmd, parseDmy, ymdToIso, type DateRole, type WireRoleDates } from "@/lib/limitationDates"
+
+/** The derivation's `dates` (app/api/ai/claim-kind): { role: { date: "d.m.yyyy", quotes } }, anything else dropped. */
+function readDerivedDates(raw: unknown): Partial<Record<DateRole, { date: string; quotes: string[] }>> {
+  const out: Partial<Record<DateRole, { date: string; quotes: string[] }>> = {}
+  if (!raw || typeof raw !== "object") return out
+  for (const role of ["maturity", "knowledge", "damageArose"] as const) {
+    const v = (raw as Record<string, unknown>)[role] as { date?: unknown; quotes?: unknown } | undefined
+    if (!v || typeof v.date !== "string" || !parseDmy(v.date)) continue
+    const quotes = Array.isArray(v.quotes) ? v.quotes.filter((q): q is string => typeof q === "string") : []
+    out[role] = { date: v.date, quotes }
+  }
+  return out
+}
 
 /** Withheld derivations the form explains to the user (lib/claimKindDerivation.ts). */
 const WITHHELD_MESSAGE = {
@@ -195,6 +209,13 @@ export default function PredictionsPageClient({ selectedId, prefillMatterId }: C
   const [derivedWithheld, setDerivedWithheld] = useState<DerivedWithheld | null>(null)
   /** The derivation in flight, so a submit can wait for it. Resolves to the derived kind or null. */
   const derivationRef = useRef<{ promise: Promise<LimitationClaimKind | null>; abort: AbortController } | null>(null)
+  /**
+   * The dates that start the periods, by role (lib/limitationDates.ts). `derivedDates` come from the
+   * same derivation call, each with the phrase of the facts it rests on; `userDates` are what the user
+   * typed or cleared (yyyy-mm-dd, "" = cleared) and always win over a derived date.
+   */
+  const [derivedDates, setDerivedDates] = useState<Partial<Record<DateRole, { date: string; quotes: string[] }>>>({})
+  const [userDates, setUserDates] = useState<Partial<Record<DateRole, string>>>({})
   const claimSourceRef = useRef(claimSource)
   useEffect(() => {
     claimSourceRef.current = claimSource
@@ -218,12 +239,30 @@ export default function PredictionsPageClient({ selectedId, prefillMatterId }: C
     [keyFacts, additionalContext],
   )
 
-  /** Pre-fill the kind of claim from the facts, 1.2 s after typing stops. */
+  /** The roles the chosen kind needs, and what the form sends for each: the user's date, else the derived one. */
+  const neededRoles: DateRole[] = isLimitationClaimKind(limitationClaim) ? (ROLES_BY_KIND[limitationClaim] ?? []) : []
+  const roleValue = (role: DateRole): { iso: string; source: "derived" | "user" | null; quotes: string[] } => {
+    if (role in userDates) return { iso: userDates[role] ?? "", source: userDates[role] ? "user" : null, quotes: [] }
+    const d = derivedDates[role]
+    const ymd = d ? parseDmy(d.date) : null
+    return ymd ? { iso: ymdToIso(ymd), source: "derived", quotes: d!.quotes } : { iso: "", source: null, quotes: [] }
+  }
+  const wireDates: WireRoleDates = {}
+  for (const role of neededRoles) {
+    const v = roleValue(role)
+    const ymd = v.iso ? isoToYmd(v.iso) : null
+    if (ymd && v.source) wireDates[role] = { date: `${ymd.day}.${ymd.month}.${ymd.year}`, source: v.source, ...(v.source === "derived" ? { quotes: v.quotes } : {}) }
+  }
+
+  /**
+   * Pre-fill the kind of claim and the start dates from the facts, 1.2 s after typing stops. The
+   * dates are read even when the user chose the kind, so the kind they chose can use them.
+   */
   useEffect(() => {
-    if (claimSourceRef.current === "user") return
     const facts = keyFacts.trim()
     if (facts.length < CLAIM_KIND_MIN_FACTS) {
       setDerivedWithheld(null)
+      setDerivedDates({})
       return
     }
     const abort = new AbortController()
@@ -238,8 +277,10 @@ export default function PredictionsPageClient({ selectedId, prefillMatterId }: C
           body: JSON.stringify({ facts: keyFacts, context: additionalContext, jurisdiction }),
           signal: abort.signal,
         })
-        const data = res.ok ? ((await res.json()) as { kind?: unknown; basis?: unknown; withheld?: unknown }) : null
-        if (abort.signal.aborted || claimSourceRef.current === "user") return resolveOuter(null)
+        const data = res.ok ? ((await res.json()) as { kind?: unknown; basis?: unknown; withheld?: unknown; dates?: unknown }) : null
+        if (abort.signal.aborted) return resolveOuter(null)
+        setDerivedDates(readDerivedDates(data?.dates))
+        if (claimSourceRef.current === "user") return resolveOuter(null)
         const kind = isLimitationClaimKind(data?.kind) ? data.kind : null
         setDerivedWithheld(isDerivedWithheld(data?.withheld) ? data.withheld : null)
         if (kind) {
@@ -329,9 +370,9 @@ export default function PredictionsPageClient({ selectedId, prefillMatterId }: C
     // A derivation still running: wait for it (it is short). If it fills a required field now,
     // stop once so the user sees the kind before the analysis applies it.
     const pending = derivationRef.current
-    if (pending && claimSource !== "user") {
+    if (pending) {
       const derived = await Promise.race([pending.promise, new Promise<null>((r) => setTimeout(() => r(null), 6000))])
-      if (derived && limitationRequired) {
+      if (derived && limitationRequired && claimSource !== "user") {
         setError(t("predictions.errors.limitationClaimFilledCheck"))
         return
       }
@@ -366,7 +407,7 @@ export default function PredictionsPageClient({ selectedId, prefillMatterId }: C
         category: mappedCategory,
         outputLanguage: outputLanguageName,
         ...(isLimitationClaimKind(limitationClaim)
-          ? { limitationClaim, limitationClaimSource: claimSource === "derived" ? "derived" : "user" }
+          ? { limitationClaim, limitationClaimSource: claimSource === "derived" ? "derived" : "user", limitationDates: wireDates }
           : {}),
       }
       const response = await fetch("/api/ai", {
@@ -729,6 +770,45 @@ export default function PredictionsPageClient({ selectedId, prefillMatterId }: C
                     <p className={limitationClaimMissing && limitationRequired ? "text-xs text-destructive" : "text-xs text-muted-foreground/70"}>
                       {t("predictions.form.limitationClaim.required")}
                     </p>
+                  ) : null}
+                  {neededRoles.length ? (
+                    <div className="mt-3 space-y-3 rounded-md border border-border/60 p-3" data-testid="limitation-start-dates">
+                      <div>
+                        <p className="text-xs font-medium text-muted-foreground">{t("predictions.form.limitationClaim.startDates.title")}</p>
+                        <p className="text-xs text-muted-foreground/70">{t("predictions.form.limitationClaim.startDates.help")}</p>
+                      </div>
+                      {neededRoles.map((role) => {
+                        const v = roleValue(role)
+                        const id = `limitationDate-${role}`
+                        return (
+                          <div key={role} className="space-y-1">
+                            <Label htmlFor={id} className="text-xs font-medium text-muted-foreground/70">
+                              {t(`predictions.form.limitationClaim.startDates.${role}`)}
+                            </Label>
+                            <Input
+                              id={id}
+                              type="date"
+                              value={v.iso}
+                              onChange={(e) => setUserDates((u) => ({ ...u, [role]: e.target.value }))}
+                              className="w-full sm:w-56"
+                            />
+                            {v.source === "derived" ? (
+                              <p className="text-xs text-amber-700 dark:text-amber-400">
+                                {t("predictions.form.limitationClaim.startDates.fromFacts", { quote: v.quotes[0] ?? "" })}
+                              </p>
+                            ) : v.source === "user" ? (
+                              <p className="text-xs text-muted-foreground/70">{t("predictions.form.limitationClaim.startDates.user")}</p>
+                            ) : (
+                              <p className="text-xs text-amber-700 dark:text-amber-400">
+                                {t("predictions.form.limitationClaim.startDates.missing", {
+                                  need: t(`predictions.form.limitationClaim.startDates.need.${role}`),
+                                })}
+                              </p>
+                            )}
+                          </div>
+                        )
+                      })}
+                    </div>
                   ) : null}
                 </div>
 

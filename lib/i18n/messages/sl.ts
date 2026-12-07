@@ -1475,6 +1475,17 @@ export const slMessages: Messages = {
           withheldPartyStatus: "Vaša dejstva ne navajajo, ali sta obe stranki gospodarska subjekta. Dodajte to v dejstva ali sami izberite vrsto.",
           withheldSoleTrader: "Vaša dejstva navajajo samostojnega podjetnika. Člen o gospodarskih pogodbah tega zakona velja le za pravne osebe, zato vrsta ni izpolnjena. Izberite jo sami.",
           withheldPartyUnsettledHr: "Po hrvaškem zakonu ni razjasnjeno, ali se člen o prometu blaga in storitev (čl. 228) uporablja, kadar je stranka fizična oseba, zato vrsta ni izpolnjena. Izberite jo sami.",
+          startDates: {
+            title: "Datumi, od katerih teče zastaralni rok",
+            help: "Vsak rok teče le od svojega datuma. Preverite datume, prebrane iz vaših dejstev; po potrebi jih popravite ali dodajte.",
+            maturity: "Dan zapadlosti terjatve",
+            knowledge: "Dan, ko je oškodovanec izvedel za škodo in za povzročitelja",
+            damageArose: "Dan nastanka škode",
+            fromFacts: "Iz dejstev: »{quote}«",
+            user: "Vnesli ste vi.",
+            missing: "V dejstvih ni navedeno. Potrebno za {need}; brez tega izid glede zastaranja ostaja nedoločen.",
+            need: { maturity: "zastaralni rok", knowledge: "triletni rok", damageArose: "petletni rok" },
+          },
         },
         keyFacts: {
           label: "Ključna dejstva zadeve",

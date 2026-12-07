@@ -1,5 +1,8 @@
 /**
- * POST { facts, context, jurisdiction } -> { kind, basis, withheld, ms }
+ * POST { facts, context, jurisdiction } -> { kind, basis, withheld, dates, ms }
+ *
+ * `dates`: the start dates by role (maturity, knowledge, damage arising), each with the quotes it rests
+ * on, for the form's start-date fields (lib/limitationDates.ts). Logged by role only, never the dates.
  *
  * Derives the kind of claim for the prediction form's pre-fill (lib/claimKindDerivation.ts).
  * Same sign-in and paid-plan rule as /api/ai case_prediction. Every model call is logged in
@@ -19,6 +22,7 @@ import {
   parseClaimKind,
   type ClaimKindDerivation,
 } from "@/lib/claimKindDerivation"
+import { parseCaseDates } from "@/lib/predictionLimitation"
 
 export const maxDuration = 20
 
@@ -59,12 +63,15 @@ export async function POST(req: NextRequest) {
       const { content, tokensUsed, costUsd } = await callAI({
         systemPrompt: CLAIM_KIND_SYSTEM_PROMPT,
         userPrompt: buildClaimKindUserPrompt(facts, context),
-        maxTokens: 250,
+        maxTokens: 450,
         jsonMode: true,
         temperature: 0,
       })
       usage = { tokensUsed, costUsd }
-      result = parseClaimKind(content, facts, context, jurisdiction)
+      // A start date after the filing date is not a start date.
+      const filings = parseCaseDates(`${facts}\n${context}`).dates.filter((d) => d.filing)
+      const filing = filings.length ? filings[filings.length - 1]! : null
+      result = parseClaimKind(content, facts, context, jurisdiction, filing)
     } catch {
       result = { kind: null, basis: null, withheld: "call_failed" }
     }
@@ -83,7 +90,7 @@ export async function POST(req: NextRequest) {
         entity_id: null,
         model_used: MODEL,
         // usage_date is GENERATED ALWAYS ((created_at)::date): do not pass it.
-        metadata: { outcome: result.kind ?? "withheld", withheld: result.withheld, ms, jurisdiction, ...(result.report ?? {}) },
+        metadata: { outcome: result.kind ?? "withheld", withheld: result.withheld, ms, jurisdiction, ...(result.report ?? {}), dateRoles: Object.keys(result.dates ?? {}) },
       }
       // Same cast as /api/ai: the generated Insert type can resolve to never for this table.
       const { error } = await supabase.from("usage_stats").insert(row as never)

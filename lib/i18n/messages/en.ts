@@ -1031,6 +1031,17 @@ export const enMessages: Messages = {
           withheldPartyStatus: "Your facts do not say whether both parties are businesses. Add it to the facts, or choose the kind yourself.",
           withheldSoleTrader: "Your facts name a sole trader. The commercial article of this act covers legal persons only, so the kind is not filled in. Choose it yourself.",
           withheldPartyUnsettledHr: "Under the Croatian act it is not settled whether the commercial article (čl. 228) covers a sale where a party is a natural person, so the kind is not filled in. Choose it yourself.",
+          startDates: {
+            title: "Dates that start the limitation period",
+            help: "Each period runs only from its own date. Check the dates read from your facts; correct or add one if needed.",
+            maturity: "Day the claim fell due",
+            knowledge: "Day the injured party learned of the damage and of who caused it",
+            damageArose: "Day the damage arose",
+            fromFacts: "From the facts: “{quote}”",
+            user: "Entered by you.",
+            missing: "Not stated in the facts. Needed for {need}; without it the limitation outcome stays undetermined.",
+            need: { maturity: "the limitation period", knowledge: "the three-year period", damageArose: "the five-year period" },
+          },
         },
         keyFacts: {
           label: "Key facts of the case",

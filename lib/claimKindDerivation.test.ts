@@ -161,3 +161,53 @@ test("parseClaimKind passes the jurisdiction to the decision", () => {
   assert.equal(parseClaimKind(raw, facts, "", "serbia").kind, "general")
   assert.equal(parseClaimKind(raw, facts, "", "croatia").withheld, "party_unsettled_hr")
 })
+
+/* ---- start dates by role (2026-12-07) ---- */
+
+const WORKS =
+  "Tuženi je 15.11.2020. izvodio građevinske radove na susednoj parceli. Tužilac je 20.11.2020. primetio pukotine i tada saznao za štetu, ali nije znao ko ju je prouzrokovao. Tek 10.11.2025. veštačenjem je utvrđeno da je štetu prouzrokovao tuženi. Tužba je podneta 1.12.2026."
+const FILED = { day: 1, month: 12, year: 2026 }
+const withDates = (claim: string, dates: Record<string, { date: string; basis: string }>, claim_basis = "izvodio građevinske radove") =>
+  JSON.stringify({ claim, claim_basis, claimant: "not_stated", claimant_basis: "", defendant: "not_stated", defendant_basis: "", dates })
+
+test("dates: knowledge is the later of the two learned dates; the damage arose on its own date", () => {
+  const r = parseClaimKind(
+    withDates("damages", {
+      due: { date: "", basis: "" },
+      damage_known: { date: "20.11.2020", basis: "Tužilac je 20.11.2020. primetio pukotine" },
+      tortfeasor_known: { date: "10.11.2025", basis: "Tek 10.11.2025. veštačenjem je utvrđeno" },
+      damage_arose: { date: "15.11.2020", basis: "Tuženi je 15.11.2020. izvodio građevinske radove" },
+    }),
+    WORKS, "", "serbia", FILED,
+  )
+  assert.equal(r.kind, "damages")
+  assert.deepEqual(r.dates, {
+    knowledge: { date: "10.11.2025.", quotes: ["Tužilac je 20.11.2020. primetio pukotine", "Tek 10.11.2025. veštačenjem je utvrđeno"] },
+    damageArose: { date: "15.11.2020.", quotes: ["Tuženi je 15.11.2020. izvodio građevinske radove"] },
+  })
+})
+
+test("dates: dropped when the quote is not in the facts, does not state the date, or the date is after filing; knowledge needs both", () => {
+  const r = parseClaimKind(
+    withDates("damages", {
+      damage_known: { date: "20.11.2020", basis: "Tužilac je 20.11.2020. primetio pukotine" },
+      // no tortfeasor_known: the 3-year start is not established
+      damage_arose: { date: "16.11.2020", basis: "Tuženi je 15.11.2020. izvodio građevinske radove" },
+      due: { date: "1.1.2027", basis: "Tužba je podneta 1.12.2026" },
+    }),
+    WORKS, "", "serbia", FILED,
+  )
+  assert.deepEqual(r.dates, {})
+  const invented = parseClaimKind(withDates("loan", { due: { date: "1.3.2015", basis: "rok za vraćanje bio je 1.3.2015." } }, "pozajmio 8.000 evra"), FACTS, "", "serbia", null)
+  assert.deepEqual(invented.dates, {})
+  const after = parseClaimKind(withDates("damages", { damage_arose: { date: "10.11.2025", basis: "Tek 10.11.2025. veštačenjem" } }), WORKS, "", "serbia", { day: 1, month: 1, year: 2025 })
+  assert.deepEqual(after.dates, {})
+})
+
+test("dates: returned with a withheld kind, so a kind the user picks can use them", () => {
+  const facts = "Tužilac je tuženom isporučio robu. Faktura je dospela na naplatu 1.6.2022. Tužba je podneta 15.10.2026."
+  const r = parseClaimKind(withDates("sale_goods_services", { due: { date: "1.6.2022", basis: "Faktura je dospela na naplatu 1.6.2022." } }, "isporučio robu"), facts, "", "serbia", null)
+  assert.equal(r.kind, null)
+  assert.equal(r.withheld, "party_status_not_stated")
+  assert.deepEqual(r.dates, { maturity: { date: "1.6.2022.", quotes: ["Faktura je dospela na naplatu 1.6.2022."] } })
+})
