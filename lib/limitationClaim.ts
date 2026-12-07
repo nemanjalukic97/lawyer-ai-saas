@@ -50,7 +50,9 @@ export type GoverningSpec = {
    *  - "date": counted from the date in the facts;
    *  - "next_calendar_year": from the first day after the calendar year of that date (insurance:
    *    "računajući od prvog dana posle proteka kalendarske godine u kojoj je potraživanje nastalo",
-   *    SRB/RS/FBiH 380, HR 234, MNE 390, SLO 357).
+   *    SRB/RS/FBiH 380, HR 234, MNE 390, SLO 357); Slovenian utilities, from the end of the year in
+   *    which the claim fell due (SLO 355(2): "Zastaranje začne teči po poteku leta, v katerem je
+   *    terjatev dospela v plačilo").
    */
   start: StartRule
 }
@@ -58,6 +60,8 @@ export type GoverningSpec = {
 export type StartRule = "date" | "next_calendar_year"
 
 const START: Partial<Record<LimitationClaimKind, StartRule>> = { insurance: "next_calendar_year" }
+/** Start rules one act states and the others do not. */
+const START_BY_JURISDICTION: Record<string, Partial<Record<LimitationClaimKind, StartRule>>> = { slovenia: { utilities: "next_calendar_year" } }
 
 const STEMS: Record<LimitationClaimKind, RegExp> = {
   general: /opšt|opšti|opć|opci|општ|splošn/iu,
@@ -152,7 +156,7 @@ export function governingSpec(jurisdiction: string, claim: LimitationClaimKind |
   const article = map?.[claim]
   if (!map || !article) return null
   const rule = RULE[claim]
-  return { claim, article, headingStem: STEMS[claim], rule, start: START[claim] ?? "date", ...(rule === "none" ? { floorArticle: map.damages } : {}) }
+  return { claim, article, headingStem: STEMS[claim], rule, start: START_BY_JURISDICTION[jurisdiction]?.[claim] ?? START[claim] ?? "date", ...(rule === "none" ? { floorArticle: map.damages } : {}) }
 }
 
 /**

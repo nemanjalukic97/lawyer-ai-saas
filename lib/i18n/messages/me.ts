@@ -1461,7 +1461,7 @@ export const meMessages: Messages = {
           none: "Nije relevantno / ne znam",
           general: "Opšte potraživanje (zajam, drugi ugovorni dug)",
           periodic: "Povremena potraživanja",
-          commercial: "Između privrednih subjekata (promet robe i usluga)",
+          commercial: "Između pravnih lica (promet robe i usluga)",
           rent: "Zakupnina",
           damages: "Naknada štete",
           periodic_right: "Samo pravo iz kojeg proističu povremena potraživanja",
@@ -1474,6 +1474,8 @@ export const meMessages: Messages = {
           other: "Ništa od navedenog",
           withheldOutside: "Vaše činjenice opisuju potraživanje sa posebnim rokom zastarjelosti koji ova lista ne obuhvata. Izaberite „Ništa od navedenog” ili sami izaberite vrstu.",
           withheldPartyStatus: "Vaše činjenice ne navode da li su obje stranke privredni subjekti. Dodajte to u činjenice ili sami izaberite vrstu.",
+          withheldSoleTrader: "Vaše činjenice navode preduzetnika. Član o ugovorima u privredi ovog zakona odnosi se samo na pravna lica, pa vrsta nije popunjena. Izaberite je sami.",
+          withheldPartyUnsettledHr: "Po hrvatskom zakonu nije razjašnjeno da li se član o prometu robe i usluga (čl. 228) primjenjuje kad je stranka fizičko lice, pa vrsta nije popunjena. Izaberite je sami.",
         },
         keyFacts: {
           label: "Ključne činjenice",

@@ -462,7 +462,7 @@ export async function POST(req: NextRequest) {
             limitationAnchorMs = Date.now() - anchorStarted
             // The user's claim kind, when given, fixes the governing article; anything else is ignored.
             const claim = isLimitationClaimKind(body.limitationClaim) ? body.limitationClaim : null
-            limitationFacts = buildLimitationFacts(userPrompt, anchor, new Date(), governingSpec(ragJurisdiction ?? "", claim))
+            limitationFacts = buildLimitationFacts(userPrompt, anchor, new Date(), governingSpec(ragJurisdiction ?? "", claim), ragJurisdiction ?? null)
             finalSystemPrompt += `\n\n${formatLimitationFactsBlock(limitationFacts)}`
             // The anchor articles the facts list are sources the answer may cite.
             const periodArticles = new Set(limitationFacts.periods.map((p) => p.article))

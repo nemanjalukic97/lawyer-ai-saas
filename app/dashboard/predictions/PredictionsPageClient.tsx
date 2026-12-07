@@ -35,6 +35,16 @@ import type { RagMetadata } from "@/types/rag"
 import { LIMITATION_CLAIM_KINDS, isLimitationClaimKind, mentionsLimitation, type LimitationClaimKind } from "@/lib/limitationClaim"
 import { CLAIM_KIND_MIN_FACTS } from "@/lib/claimKindDerivation"
 
+/** Withheld derivations the form explains to the user (lib/claimKindDerivation.ts). */
+const WITHHELD_MESSAGE = {
+  outside_taxonomy: "predictions.form.limitationClaim.withheldOutside",
+  party_status_not_stated: "predictions.form.limitationClaim.withheldPartyStatus",
+  sole_trader: "predictions.form.limitationClaim.withheldSoleTrader",
+  party_unsettled_hr: "predictions.form.limitationClaim.withheldPartyUnsettledHr",
+} as const
+type DerivedWithheld = keyof typeof WITHHELD_MESSAGE
+const isDerivedWithheld = (v: unknown): v is DerivedWithheld => typeof v === "string" && v in WITHHELD_MESSAGE
+
 type CaseType =
   | "civil"
   | "property"
@@ -182,7 +192,7 @@ export default function PredictionsPageClient({ selectedId, prefillMatterId }: C
   const [claimSource, setClaimSource] = useState<"none" | "derived" | "user">("none")
   const [derivedBasis, setDerivedBasis] = useState<string | null>(null)
   /** The derivation withheld the kind for a reason the user can act on: shown under the field. */
-  const [derivedWithheld, setDerivedWithheld] = useState<"outside_taxonomy" | "party_status_not_stated" | null>(null)
+  const [derivedWithheld, setDerivedWithheld] = useState<DerivedWithheld | null>(null)
   /** The derivation in flight, so a submit can wait for it. Resolves to the derived kind or null. */
   const derivationRef = useRef<{ promise: Promise<LimitationClaimKind | null>; abort: AbortController } | null>(null)
   const claimSourceRef = useRef(claimSource)
@@ -224,13 +234,14 @@ export default function PredictionsPageClient({ selectedId, prefillMatterId }: C
         const res = await fetch("/api/ai/claim-kind", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ facts: keyFacts, context: additionalContext }),
+          // The commercial article's parties differ by act, so the decision needs the jurisdiction.
+          body: JSON.stringify({ facts: keyFacts, context: additionalContext, jurisdiction }),
           signal: abort.signal,
         })
         const data = res.ok ? ((await res.json()) as { kind?: unknown; basis?: unknown; withheld?: unknown }) : null
         if (abort.signal.aborted || claimSourceRef.current === "user") return resolveOuter(null)
         const kind = isLimitationClaimKind(data?.kind) ? data.kind : null
-        setDerivedWithheld(data?.withheld === "outside_taxonomy" || data?.withheld === "party_status_not_stated" ? data.withheld : null)
+        setDerivedWithheld(isDerivedWithheld(data?.withheld) ? data.withheld : null)
         if (kind) {
           setLimitationClaim(kind)
           setClaimSource("derived")
@@ -255,7 +266,7 @@ export default function PredictionsPageClient({ selectedId, prefillMatterId }: C
       abort.abort()
       resolveOuter(null)
     }
-  }, [keyFacts, additionalContext])
+  }, [keyFacts, additionalContext, jurisdiction])
 
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -708,7 +719,7 @@ export default function PredictionsPageClient({ selectedId, prefillMatterId }: C
                   ) : null}
                   {derivedWithheld && limitationClaim === "none" ? (
                     <p className="text-xs text-amber-700 dark:text-amber-400">
-                      {t(derivedWithheld === "outside_taxonomy" ? "predictions.form.limitationClaim.withheldOutside" : "predictions.form.limitationClaim.withheldPartyStatus")}
+                      {t(WITHHELD_MESSAGE[derivedWithheld])}
                     </p>
                   ) : null}
                   <p className="text-xs text-muted-foreground/70">

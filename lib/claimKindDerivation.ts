@@ -15,6 +15,11 @@
  *     kind: a wrong kind is a confident wrong article;
  *   - a sale of goods or services, or a utility supply, where a party's status the decision needs
  *     is not stated (or not quoted);
+ *   - a sale where the commercial article's parties are not settled for the jurisdiction (decided
+ *     2026-12-07): SRB/RS/FBiH 374 and MNE 383 say "pravnih lica" (legal persons), so a sole trader
+ *     is withheld; HR 228 names no parties, so a natural person is withheld (lawyer list). SLO 349
+ *     covers commercial contracts, which OZ 13 defines as contracts between business entities,
+ *     sole traders included.
  *   - a quote the facts do not contain (folded for case, whitespace and quotes).
  *
  * Pure module: the endpoint (app/api/ai/claim-kind/route.ts) makes the call.
@@ -40,7 +45,7 @@ export const CLAIM_CATEGORIES = [
   "unclear",
 ] as const
 export type ClaimCategory = (typeof CLAIM_CATEGORIES)[number]
-export const PARTY_STATUSES = ["business", "individual", "not_stated"] as const
+export const PARTY_STATUSES = ["legal_person", "sole_trader", "individual", "not_stated"] as const
 export type PartyStatus = (typeof PARTY_STATUSES)[number]
 
 export const CLAIM_KIND_SYSTEM_PROMPT = `You read the facts of a civil money claim under the law of Serbia, Croatia, Bosnia and Herzegovina, Montenegro or Slovenia and report two things: what the claim is, and who the parties are. The facts are written in one of those languages or in English. Report only what the facts state.
@@ -62,7 +67,8 @@ export const CLAIM_KIND_SYSTEM_PROMPT = `You read the facts of a civil money cla
 - "unclear": the facts describe several claims of different kinds, no money claim, or a claim that fits two of the categories above.
 
 2. "claimant" and "defendant" — each exactly one of:
-- "business": a company, other legal person, public enterprise or entrepreneur acting in business.
+- "legal_person": a company or other legal person, including a public enterprise or a public body.
+- "sole_trader": a natural person registered to carry on a business in their own name (preduzetnik, poduzetnik, obrtnik, samostalni privrednik, samostojni podjetnik / s.p.), acting in that business.
 - "individual": a natural person not acting as a business.
 - "not_stated": the facts do not say. Answer this whenever the status is not stated; do not infer it from the goods, the amount or the court.
 
@@ -85,6 +91,8 @@ export type ClaimKindWithheld =
   | "basis_not_in_facts"
   | "outside_taxonomy"
   | "party_status_not_stated"
+  | "sole_trader"
+  | "party_unsettled_hr"
   | "facts_too_short"
   | "call_failed"
 
@@ -112,8 +120,32 @@ export function foldForQuote(s: string): string {
     .replace(/^[\s.,;:!?()\-–—]+|[\s.,;:!?()\-–—]+$/g, "")
 }
 
+const isBusiness = (p: PartyStatus) => p === "legal_person" || p === "sole_trader"
+
+/**
+ * A sale of goods or services: commercial or general, by the act's commercial article.
+ *  - SRB/RS/FBiH/Brčko 374, MNE 383: between legal persons. A natural person → general; a sole
+ *    trader → withheld.
+ *  - SLO 349 with OZ 13: between business entities, sole traders included. A natural person → general.
+ *  - HR 228: no parties named. Both businesses → commercial; a natural person → withheld.
+ * An unknown jurisdiction is treated as the BCS acts (the strictest).
+ */
+function decideSale(r: ClaimKindReport, jurisdiction: string | null | undefined): { kind: LimitationClaimKind } | { withheld: ClaimKindWithheld } {
+  const parties = [r.claimant, r.defendant]
+  if (jurisdiction === "croatia") {
+    if (parties.includes("individual")) return { withheld: "party_unsettled_hr" }
+    if (parties.every(isBusiness)) return { kind: "commercial" }
+    return { withheld: "party_status_not_stated" }
+  }
+  if (parties.includes("individual")) return { kind: "general" }
+  if (jurisdiction === "slovenia") return parties.every(isBusiness) ? { kind: "commercial" } : { withheld: "party_status_not_stated" }
+  if (parties.every((p) => p === "legal_person")) return { kind: "commercial" }
+  if (parties.includes("sole_trader")) return { withheld: "sole_trader" }
+  return { withheld: "party_status_not_stated" }
+}
+
 /** The program's conclusion from the report. Pure; the table in the module comment. */
-export function decideClaimKind(r: ClaimKindReport): { kind: LimitationClaimKind } | { withheld: ClaimKindWithheld } {
+export function decideClaimKind(r: ClaimKindReport, jurisdiction?: string | null): { kind: LimitationClaimKind } | { withheld: ClaimKindWithheld } {
   switch (r.claim) {
     case "special":
       return { withheld: "outside_taxonomy" }
@@ -135,18 +167,16 @@ export function decideClaimKind(r: ClaimKindReport): { kind: LimitationClaimKind
     case "utility_supply":
       // The one-year article covers supply to a household; supply to a business is a sale.
       if (r.defendant === "individual") return { kind: "utilities" }
-      if (r.defendant === "business") return decideClaimKind({ ...r, claim: "sale_goods_services" })
+      if (isBusiness(r.defendant)) return decideSale(r, jurisdiction)
       return { withheld: "party_status_not_stated" }
     case "sale_goods_services":
-      if (r.claimant === "individual" || r.defendant === "individual") return { kind: "general" }
-      if (r.claimant === "business" && r.defendant === "business") return { kind: "commercial" }
-      return { withheld: "party_status_not_stated" }
+      return decideSale(r, jurisdiction)
   }
 }
 
 const isOneOf = <T extends string>(list: readonly T[], v: unknown): v is T => typeof v === "string" && (list as readonly string[]).includes(v)
 
-export function parseClaimKind(raw: string, facts: string, context: string): ClaimKindDerivation {
+export function parseClaimKind(raw: string, facts: string, context: string, jurisdiction?: string | null): ClaimKindDerivation {
   const withheld = (w: ClaimKindWithheld, report?: ClaimKindReport): ClaimKindDerivation => ({ kind: null, basis: null, withheld: w, ...(report ? { report } : {}) })
   let obj: unknown
   try {
@@ -178,7 +208,7 @@ export function parseClaimKind(raw: string, facts: string, context: string): Cla
     if (claimRaw.length < 3) return withheld("basis_missing", report)
     if (!haystack.includes(claimRaw)) return withheld("basis_not_in_facts", report)
   }
-  const decided = decideClaimKind(report)
+  const decided = decideClaimKind(report, jurisdiction)
   if ("withheld" in decided) return withheld(decided.withheld, report)
 
   const quotes = [(o.claim_basis as string).trim()]
