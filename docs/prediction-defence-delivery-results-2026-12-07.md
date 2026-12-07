@@ -12,7 +12,7 @@ The detector for the defence read the Slovenian no-defence probe ("ugovora zasta
 | a | No barred without the defence in the facts or a condition on it | No-defence probes 6/6 condition the bar on the defendant raising it (by hand); checker over all 87 final answers: 0 `barred_not_invoked` | met |
 | b | Clause names interruption, suspension, waiver in each act's terms | Unit test, 6 acts × raised / not raised; shown live in the shape-A fallbacks (SRB, HRV, MNE, SLO) and in RS-C#1 of the live run below | met |
 | c | Multi-delivery commercial not barred on one date; single delivery still can be | 0/6 whole claim barred; audit HRV-C, RS-C, SLO-C still barred | met |
-| d | No worse than 2026-12-06 | D/E barred 0/36; A barred 6/6; **C 2/6 barred (FBiH, RS), 2 conditional (SRB, HRV), 2 concluded "not barred" (MNE, SLO)**; audit not-barred called barred 0/11, anchored barred still barred 9/9 | **not met on shape C in the 87-prediction run**; the error is now caught (see the live run below: shape C 15/18 barred, 0/18 "not barred" shipped) |
+| d | No worse than 2026-12-06 | D/E barred 0/36; A barred 6/6; **C 2/6 barred (FBiH, RS), 2 conditional (SRB, HRV), 2 concluded "not barred" (MNE, SLO)**; audit not-barred called barred 0/11, anchored barred still barred 9/9 | **not met on shape C in the 87-prediction run**; the error is now caught (see the live run below: shape C 12/18 barred incl. 1 fallback, 6 hedged, 0/18 "not barred" shipped) |
 | e | Paste what the user sees | below | done |
 
 ### d in detail
@@ -205,9 +205,9 @@ Raw: `scripts/out/notbarred-run-2026-12-07.json` (not committed). Bodies: `scrip
 - **Retry failed → fallback:** 1 (RS-C#1). The retry concluded barred but named no start date (`barred_no_start`), so the program's sentence replaced it (full text below).
 - **One fire was false:** SRB-C#3 attempt 1, "Dakle, potraživanje nije zastarelo po petogodišnjem roku, ali jeste po trogodišnjem." That is right, and "ali jeste" was not read as barred. Fixed after the run: a not-barred clause that goes on, in the same sentence, to say barred under another period is exempt (test added). The recheck after the fix still flags only the three real errors (MNE-C and SLO-C today, SRB-C 2026-12-06).
 - **What shipped across the 18:** 0 answers conclude "not barred".
-  - 12 conclude barred;
-  - 1 is the program's barred sentence;
-  - 5 hedge or condition ("moguće je da će sud odbiti", "zavisi od…").
+  - 11 conclude barred (FBiH 3, HRV 3, SLO 3, MNE#2, SRB#3);
+  - 1 is the program's barred sentence (RS#1);
+  - 6 hedge or condition (MNE#1, MNE#3, RS#2, RS#3, SRB#1, SRB#2) ("moguće je da će sud odbiti", "zavisi od…").
   - 2 of those hedges (MNE-C#3, SRB-C#2) rest on "the 5-year period has not run", the same error in hedge form. The check does not read hedges, by design.
 - Retries: 5 of 18 (3 `not_barred_run`, 2 `barred_no_start`); fallbacks 1.
 
