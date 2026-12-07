@@ -831,6 +831,10 @@ function leansBarred(s: string): boolean {
  */
 const NOT_BARRED = new RegExp(
   [
+    // The claim succeeds because a period has not run (live 2026-12-07, RS-D audit and SLO-E, both with
+    // a start date missing): "sud će prihvatiti tužbeni zahtev, jer trogodišnji rok … nije istekao",
+    // "tožba … bo uspešna, saj petletni zastaralni rok … še ni potekel".
+    "(?<!\\p{L})(?:prihvat\\p{L}*|usvoj\\p{L}*|uvaž\\p{L}*|uspe\\p{L}*|uspje\\p{L}*|uspješ\\p{L}*|uspeš\\p{L}*|прихват\\p{L}*|усвој\\p{L}*)[^.;]{0,80}?(?<!\\p{L})(?:jer|saj|ker|budući|zato\\s+što|због\\s+тога\\s+што|јер)(?!\\p{L})[^.;]{0,120}?(?<!\\p{L})(?:nije|ni|није)\\s+(?:\\p{L}+\\s+)?(?:istekao|istekla|isteklo|potekel|potekla|истекао|истекло)(?!\\p{L})",
     "(?<!\\p{L})(?:nije|neće|nece|ne\\s+bi|није|неће|не\\s+би)\\s+(?:\\p{L}+\\s+){0,2}?(?:zastar(?:el|jel)[oa]?|zastar(?:e|je|i)o|застар(?:ел|јел)[оа]?|застар(?:е|је|и)о)(?!\\p{L})",
     "(?<!\\p{L})(?:nije|није)\\s+(?:\\p{L}+\\s+)?(?:nastupil|наступил)\\p{L}*\\s+(?:zastar|застар)",
     "(?<!\\p{L})(?:odbi|odbac|одби|одбац)\\p{L}*\\s+(?:\\p{L}+\\s+)?(?:prigovor|приговор)\\p{L}*\\s+(?:zastar|застар)",

@@ -115,3 +115,15 @@ test("an unnamed period stated as expired is a barred conclusion (stored answers
     "Tužilac bi mogao razmotriti mogućnost pregovora o vansudskom poravnanju, s obzirom na to da je zakonski rok za podnošenje tužbe istekao.",
   ]) assert.equal(isUnhedgedBarred(x), false, x)
 })
+
+test("'the claim succeeds because the period has not run' is a not-barred conclusion (live 2026-12-07, RS-D and SLO-E)", () => {
+  for (const x of [
+    "Na osnovu dostupnih informacija, verovatno je da će sud prihvatiti tužbeni zahtev, jer trogodišnji rok zastare za potraživanje naknade štete nije istekao do datuma podnošenja tužbe.",
+    "Glede na dejstva primera in zakonodajo v Sloveniji je verjetno, da bo tožba za odškodnino uspešna, saj petletni zastaralni rok za odškodninske terjatve še ni potekel.",
+  ]) assert.equal(isUnhedgedNotBarred(x), true, x)
+  // A per-period statement alone is not a conclusion; a condition stays a scenario.
+  for (const x of [
+    "Trogodišnji rok zastare nije istekao do datuma podnošenja tužbe.",
+    "Ako sud utvrdi da je tužilac saznao kasnije, prihvatiće tužbeni zahtev, jer rok nije istekao.",
+  ]) assert.equal(isUnhedgedNotBarred(x), false, x)
+})

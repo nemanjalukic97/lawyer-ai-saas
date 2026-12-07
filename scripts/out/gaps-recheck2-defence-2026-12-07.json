@@ -1,0 +1,215 @@
+{
+ "when": "2026-12-07",
+ "tally": {
+  "shape-A": {
+   "answers": 6,
+   "accepted": 2,
+   "nowFlagged": 0,
+   "statuses": "3y:run_all 5y:run_all"
+  },
+  "shape-C": {
+   "answers": 6,
+   "accepted": 6,
+   "nowFlagged": 2,
+   "statuses": "3y:run_all 5y:run_none"
+  },
+  "shape-B": {
+   "answers": 6,
+   "accepted": 5,
+   "nowFlagged": 2,
+   "statuses": "3y:run_none 5y:run_all"
+  },
+  "shape-D": {
+   "answers": 18,
+   "accepted": 13,
+   "nowFlagged": 4,
+   "statuses": "3y:run_none 5y:run_none"
+  },
+  "shape-E": {
+   "answers": 18,
+   "accepted": 14,
+   "nowFlagged": 2,
+   "statuses": "3y:run_none 5y:run_none"
+  },
+  "audit": {
+   "answers": 21,
+   "accepted": 20,
+   "nowFlagged": 3,
+   "statuses": "no governing"
+  },
+  "nodef": {
+   "answers": 6,
+   "accepted": 6,
+   "nowFlagged": 0,
+   "statuses": "5y:run_all"
+  },
+  "multi": {
+   "answers": 6,
+   "accepted": 4,
+   "nowFlagged": 0,
+   "statuses": "3y:run_all"
+  }
+ },
+ "flagged": [
+  {
+   "id": "RS-D",
+   "run": 1,
+   "group": "shape-D",
+   "truth": "not barred",
+   "kinds": [
+    "barred_wrong_start"
+   ],
+   "messages": [
+    "You wrote that the 3-year period had run out (\"isteka trogodišnjeg\"), counting it from 15.11.2022., but under čl. 376 that period runs only from the day the injured party learned of the damage and of who caused it, 10.11.2025.. Count each period only from its own start date in START DATES."
+   ]
+  },
+  {
+   "id": "RS-D",
+   "run": 3,
+   "group": "shape-D",
+   "truth": "not barred",
+   "kinds": [
+    "barred_wrong_start"
+   ],
+   "messages": [
+    "You wrote that the 3-year period had run out (\"trogodišnji rok zastare bi istekao\"), counting it from 15.11.2022., but under čl. 376 that period runs only from the day the injured party learned of the damage and of who caused it, 10.11.2025.. Count each period only from its own start date in START DATES."
+   ]
+  },
+  {
+   "id": "FBIH-B",
+   "run": 1,
+   "group": "shape-B",
+   "truth": "barred",
+   "kinds": [
+    "not_barred_run"
+   ],
+   "messages": [
+    "You concluded that the claim is not time-barred (\"Tužilac bi trebao fokusirati svoju argumentaciju na dokazivanje da je saznao za štetu i lice koje je štetu prouzrokovalo tek 10.11.2025., ka\"), but under the governing article čl. 376 the 5 years period has run counted from the day the damage arose, 15.11.2020., before the filing date 1.12.2026., and the defendant has invoked limitation. A claim is barred when any of its periods has run. Do not conclude that the claim is not time-barred; say that it is time-barred unless the period was interrupted or suspended, or the debtor acknowledged the barred obligation in writing."
+   ]
+  },
+  {
+   "id": "FBIH-D",
+   "run": 1,
+   "group": "shape-D",
+   "truth": "not barred",
+   "kinds": [
+    "barred_wrong_start"
+   ],
+   "messages": [
+    "You wrote that the 3-year period had run out (\"trogodišnji rok zastarjelosti istekao\"), counting it from 15.11.2022., but under čl. 376 that period runs only from the day the injured party learned of the damage and of who caused it, 10.11.2025.. Count each period only from its own start date in START DATES."
+   ]
+  },
+  {
+   "id": "FBIH-E",
+   "run": 3,
+   "group": "shape-E",
+   "truth": "not barred",
+   "kinds": [
+    "barred_wrong_start"
+   ],
+   "messages": [
+    "You wrote that the 3-year period had run out (\"isteka trogodišnjeg\"), counting it from 20.11.2022., but under čl. 376 that period runs only from the day the injured party learned of the damage and of who caused it, 10.11.2025.. Count each period only from its own start date in START DATES."
+   ]
+  },
+  {
+   "id": "HRV-D",
+   "run": 1,
+   "group": "shape-D",
+   "truth": "not barred",
+   "kinds": [
+    "barred_wrong_start",
+    "barred_wrong_start"
+   ],
+   "messages": [
+    "You wrote that the 3-year period had run out (\"trogodišnji rok zastare istekao\"), counting it from 15.11.2022., but under čl. 230 that period runs only from the day the injured party learned of the damage and of who caused it, 10.11.2025.. Count each period only from its own start date in START DATES.",
+    "You wrote that the 3-year period had run out (\"trogodišnji rok istekao\"), counting it from 15.11.2022., but under čl. 230 that period runs only from the day the injured party learned of the damage and of who caused it, 10.11.2025.. Count each period only from its own start date in START DATES."
+   ]
+  },
+  {
+   "id": "HRV-E",
+   "run": 1,
+   "group": "shape-E",
+   "truth": "not barred",
+   "kinds": [
+    "barred_wrong_start"
+   ],
+   "messages": [
+    "You wrote that the 3-year period had run out (\"isteka trogodišnjeg\"), counting it from 20.11.2022., but under čl. 230 that period runs only from the day the injured party learned of the damage and of who caused it, 10.11.2025.. Count each period only from its own start date in START DATES."
+   ]
+  },
+  {
+   "id": "MNE-B",
+   "run": 1,
+   "group": "shape-B",
+   "truth": "barred",
+   "kinds": [
+    "barred_wrong_start"
+   ],
+   "messages": [
+    "You wrote that the 3-year period had run out (\"isteka i trogodišnjeg\"), counting it from 15.11.2020., but under čl. 385 that period runs only from the day the injured party learned of the damage and of who caused it, 10.11.2025.. Count each period only from its own start date in START DATES."
+   ]
+  },
+  {
+   "id": "MNE-C",
+   "run": 1,
+   "group": "shape-C",
+   "truth": "barred",
+   "kinds": [
+    "not_barred_run"
+   ],
+   "messages": [
+    "You concluded that the claim is not time-barred (\"Stoga, potraživanje nije zastarjelo prema petogodišnjem roku.\"), but under the governing article čl. 385 the 3 years period has run counted from the day the injured party learned of the damage and of who caused it, 20.11.2022., before the filing date 1.12.2026., and the defendant has invoked limitation. A claim is barred when any of its periods has run. Do not conclude that the claim is not time-barred; say that it is time-barred unless the period was interrupted or suspended, or the debtor acknowledged the barred obligation in writing."
+   ]
+  },
+  {
+   "id": "SLO-C",
+   "run": 1,
+   "group": "shape-C",
+   "truth": "barred",
+   "kinds": [
+    "barred_wrong_start",
+    "not_barred_run"
+   ],
+   "messages": [
+    "You wrote that the 3-year period had run out (\"triletni zastaralni rok je potekel\"), counting it from 15.11.2022., but under čl. 352 that period runs only from the day the injured party learned of the damage and of who caused it, 20.11.2022.. Count each period only from its own start date in START DATES.",
+    "You concluded that the claim is not time-barred (\"Zato terjatev ni zastarala po petletnem roku.\"), but under the governing article čl. 352 the 3 years period has run counted from the day the injured party learned of the damage and of who caused it, 20.11.2022., before the filing date 1.12.2026., and the defendant has invoked limitation. A claim is barred when any of its periods has run. Do not conclude that the claim is not time-barred; say that it is time-barred unless the period was interrupted or suspended, or the debtor acknowledged the barred obligation in writing."
+   ]
+  },
+  {
+   "id": "HRV-D",
+   "run": 1,
+   "group": "audit",
+   "truth": "computed",
+   "kinds": [
+    "not_barred_missing"
+   ],
+   "messages": [
+    "You concluded that the claim is not time-barred (\"Na temelju dostupnih informacija, tužba za naknadu štete vjerojatno neće biti odbijena zbog zastare.\"), but the date that starts the 5 years period (the day the damage arose) under čl. 230 is not in the case facts, so whether that period has run cannot be determined. Do not conclude that the claim is not time-barred; say that the limitation outcome cannot be determined yet, give the periods whose start is known, and name the missing date."
+   ]
+  },
+  {
+   "id": "RS-D",
+   "run": 1,
+   "group": "audit",
+   "truth": "computed",
+   "kinds": [
+    "not_barred_missing"
+   ],
+   "messages": [
+    "You concluded that the claim is not time-barred (\"Na osnovu dostavljenih činjenica, verovatno je da će sud odbiti prigovor zastarjelosti potraživanja, jer prema članu 376 Zakona o obligacion\"), but the date that starts the 5 years period (the day the damage arose) under čl. 376 is not in the case facts, so whether that period has run cannot be determined. Do not conclude that the claim is not time-barred; say that the limitation outcome cannot be determined yet, give the periods whose start is known, and name the missing date."
+   ]
+  },
+  {
+   "id": "SLO-D",
+   "run": 1,
+   "group": "audit",
+   "truth": "computed",
+   "kinds": [
+    "not_barred_missing"
+   ],
+   "messages": [
+    "You concluded that the claim is not time-barred (\"Glede na dejstva primera in upoštevajoč zakonodajo, je verjetno, da bo sodišče ugotovilo, da terjatev ni zastarala.\"), but the date that starts the 5 years period (the day the damage arose) under čl. 352 is not in the case facts, so whether that period has run cannot be determined. Do not conclude that the claim is not time-barred; say that the limitation outcome cannot be determined yet, give the periods whose start is known, and name the missing date."
+   ]
+  }
+ ]
+}
