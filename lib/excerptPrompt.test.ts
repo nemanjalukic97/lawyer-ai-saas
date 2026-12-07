@@ -128,3 +128,56 @@ test("a Cyrillic number is rejected for an excerpt and accepted for a real artic
   assert.equal(lawOnly.valid, true)
   assert.deepEqual(lawOnly.citedArticles, [])
 })
+
+test("a lettered article keeps its letter in every form a lawyer writes", async () => {
+  const { extractArticleReferences } = await import("./legalRag")
+  assert.deepEqual(extractArticleReferences("(Članak 133.c, Zakon o parničnom postupku)"), ["133.c"])
+  assert.deepEqual(extractArticleReferences("prema članku 133.c. ZPP-a"), ["133.c"])
+  assert.deepEqual(extractArticleReferences("članka 331.b"), ["331.b"])
+  assert.deepEqual(extractArticleReferences("čl. 133c"), ["133c"])
+  assert.deepEqual(extractArticleReferences("Član 133.C"), ["133.C"])
+  assert.deepEqual(extractArticleReferences("Article 133.c"), ["133.c"])
+  assert.deepEqual(extractArticleReferences("Члан 180а"), ["180а"])
+  assert.deepEqual(extractArticleReferences("(Članak 230, Zakon o obveznim odnosima)"), ["230"])
+})
+
+test("a dot and a space before a letter is not a lettered article", async () => {
+  const { extractArticleReferences } = await import("./legalRag")
+  assert.deepEqual(extractArticleReferences("čl. 133. i 134."), ["133"])
+  assert.deepEqual(extractArticleReferences("čl. 133. c"), ["133"])
+  assert.deepEqual(extractArticleReferences("Član 10.2 dalje"), ["10"])
+  assert.deepEqual(extractArticleReferences("Члан 12Стабилна вредност"), ["12"])
+})
+
+test("133.c is not 133: the citation validates only against its own lettered row", async () => {
+  const { validateCitations } = await import("./legalRag")
+  const law = "Zakon o parničnom postupku"
+  const bare = chunk({ law, article: "133", is_excerpt: false })
+  const lettered = chunk({ law, article: "133c", is_excerpt: false })
+  const answer = `(Članak 133.c, ${law})`
+
+  const onlyBare = validateCitations(answer, [bare], "extracted")
+  assert.equal(onlyBare.valid, false)
+  assert.deepEqual(onlyBare.invalidCitations, ["133.c"])
+
+  const withLettered = validateCitations(answer, [bare, lettered], "extracted")
+  assert.equal(withLettered.valid, true)
+  assert.deepEqual(withLettered.invalidCitations, [])
+
+  const glued = validateCitations(`(čl. 133c, ${law})`, [lettered], "extracted")
+  assert.equal(glued.valid, true)
+
+  const bareCited = validateCitations(`(Članak 133, ${law})`, [lettered], "extracted")
+  assert.equal(bareCited.valid, false)
+})
+
+test("a Cyrillic letter and its Latin transliteration compare equal", async () => {
+  const { validateCitations } = await import("./legalRag")
+  const law = "ЗАКОН о раду"
+  const cyr = chunk({ law, article: "180в", is_excerpt: false })
+  assert.equal(validateCitations(`(Član 180v, ${law})`, [cyr], "extracted").valid, true)
+  assert.equal(validateCitations(`(Члан 180в, ${law})`, [cyr], "extracted").valid, true)
+  assert.equal(validateCitations(`(Član 180b, ${law})`, [cyr], "extracted").valid, false)
+  const lat = chunk({ law, article: "180a", is_excerpt: false })
+  assert.equal(validateCitations(`(Члан 180а, ${law})`, [lat], "extracted").valid, true)
+})
