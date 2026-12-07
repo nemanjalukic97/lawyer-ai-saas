@@ -1176,8 +1176,8 @@ test("not barred: allowed when no period is established, when the defence is not
   for (const k of ["D", "E"] as const) assert.deepEqual(kindsOf(checkLimitationIssues(plain, shape(k))), [], k)
   // B: the 5-year period has run from the day the damage arose (since 2026-12-07).
   assert.deepEqual(kindsOf(checkLimitationIssues(plain, shape("B"))), ["not_barred_run"])
-  // No role dates: no start, nothing established.
-  assert.deepEqual(kindsOf(checkLimitationIssues(plain, dmg(SHAPE.C))), [])
+  // No role dates, defence raised: no start is known, so "not barred" is undetermined (since 2026-12-07).
+  assert.deepEqual(kindsOf(checkLimitationIssues(plain, dmg(SHAPE.C))), ["not_barred_missing"])
   // No defence in the facts: the court does not apply limitation on its own.
   assert.ok(SHAPE.C.includes(DEFENCE_LINE.trim()))
   assert.deepEqual(kindsOf(checkLimitationIssues(plain, dmg(SHAPE.C.replace(DEFENCE_LINE, "")))), [])
@@ -1245,7 +1245,8 @@ test("case e: no due date — barred from the lending date is not confirmed, and
   const f = buildLimitationFacts(LOAN_E, A([SRB_371]), NOW, governingSpec("serbia", "general"), "serbia", {})
   assert.deepEqual(f.governing!.status.map((s) => s.status), ["start_missing"])
   assert.deepEqual(barredKinds(checkLimitationIssues("1) X\nPotraživanje je zastarelo (čl. 371), jer je od 1.3.2014. protekao rok od deset godina.", f)), ["barred_start_unconfirmed"])
-  assert.deepEqual(kindsOf(checkLimitationIssues("1) X\nPotraživanje nije zastarelo.", f)), [])
+  // The due date is missing and the defence is raised: "not barred" cannot be concluded either.
+  assert.deepEqual(kindsOf(checkLimitationIssues("1) X\nPotraživanje nije zastarelo.", f)), ["not_barred_missing"])
   const s = limitationFallbackStatement(f, "Serbian")
   assert.match(s, /^Iz činjenica predmeta nije moguće utvrditi od kog datuma teče rok zastarelosti iz čl\. 371/)
   assert.match(s, /Nedostaje:\n- dan dospelosti potraživanja \(10 godina, čl\. 371\)/)

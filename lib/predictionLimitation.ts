@@ -692,6 +692,14 @@ const EXPIRED_ADJ = new RegExp(`${EXPIRY_NOUN}\\s+(?:\\p{L}+\\s+){0,2}?(\\p{L}+?
 const EXPIRED_NUM = new RegExp(`${EXPIRY_NOUN}\\s+(?:\\p{L}+\\s+){0,3}?(?:od\\s+)?([\\p{L}\\d]+)\\s+(godin\\p{L}*|годин\\p{L}*|let\\p{L}*|leta|mjesec\\p{L}*|mesec\\p{L}*)`, "giu")
 /** "nakon isteka oba roka", "po izteku vseh rokov": every period the answer relies on has run out. */
 const EXPIRED_ALL = new RegExp(`${EXPIRY_NOUN}\\s+(?:oba|obaju|obeh|obje|svih|vseh|оба|свих)\\s+(?:\\p{L}+\\s+)?(?:rok|рок)\\p{L}*`, "giu")
+/**
+ * Expiry stated with the verb, the period named before it in the same sentence (stored answers
+ * 2026-12-07): "petogodišnji rok od nastanka štete jeste istekao 15.11.2027." (FBIH-E#1, false),
+ * "trogodišnji rok … i istekao je 10.4.2026.", "zastaralni rok že potekel". A negation between
+ * the period and the verb ("še ni potekel", "nije istekao") makes it no claim.
+ */
+const EXPIRED_VERB_ADJ = /(\p{L}+?(?:godišnj|годишњ|letn)\p{L}*)((?:[^.;:!?]|(?<=\d)\.){0,140}?)(?<!\p{L})(istekao|istekla|isteklo|истекао|истекла|истекло|potekel|potekla|iztekel|iztekla)(?!\p{L})/giu
+const EXPIRED_VERB_NUM = /(?<!\p{L})(?:rok\p{L}*|рок\p{L}*)\s+(?:\p{L}+\s+){0,2}?od\s+([\p{L}\d]+)\s+(godin\p{L}*|годин\p{L}*|let\p{L}*|leta)((?:[^.;:!?]|(?<=\d)\.){0,140}?)(?<!\p{L})(istekao|istekla|isteklo|истекао|истекла|potekel|potekla|iztekel|iztekla)(?!\p{L})/giu
 /** A negation earlier in the same clause: "tužba nije podnesena nakon isteka …". */
 const CLAUSE_NEGATION = /(?<!\p{L})(nije|ni|ne|није|не)(?!\p{L})/iu
 /** "pre isteka …", "do isteka …", "pred iztekom …": before or until expiry, not an expiry claim. */
@@ -710,8 +718,10 @@ const CITED_ARTICLE =/(?:Član(?:a|u|om)?|Članak|Članka|Članku|Člen(?:a|u|om
  * Negation and hedges are judged per clause (isUnhedgedBarred).
  */
 const BARRED =
-  /((?<!\p{L})je\s+(?:\p{L}+\s+){0,2}?(?:zastar(?:el|jel|al)[oa]?|zastar(?:e|je|i)o)(?!\p{L})|(?<!\p{L})(?:zastar(?:el|jel|al)[oa]|zastar(?:e|je|i)o)\s+je(?!\p{L})|(?<!\p{L})је\s+(?:\p{L}+\s+){0,2}?(?:застар(?:ел|јел)[оа]?|застар(?:е|је|и)о)(?!\p{L})|(?<!\p{L})kao\s+zastar(?:eo|io|jeo|el[aoi]|jel[aoi]|al[aoi])(?!\p{L})|(?<!\p{L})као\s+застар(?:ео|ио|јео|ел[аои]|јел[аои])(?!\p{L})|(?<!\p{L})(?:prihvat|usvoj|uvaž)\p{L}*\s+(?:\p{L}+\s+)?prigovor\p{L}*\s+zastar\p{L}*|(?<!\p{L})(?:прихват|усвој)\p{L}*\s+(?:\p{L}+\s+)?приговор\p{L}*\s+застар\p{L}*|prigovor\p{L}*\s+zastar\p{L}*\s+(?:\p{L}+\s+){0,3}?(?:usvojen|prihvaćen|uvažen)\p{L}*|приговор\p{L}*\s+застар\p{L}*\s+(?:\p{L}+\s+){0,3}?(?:усвојен|прихваћен)\p{L}*|ugodi\p{L}*\s+ugovoru\s+zastaranja|terjatev\s+(?:je\s+)?zastaral\p{L}*|nastupil\p{L}*\s+zastar|time-barred|zbog\s+(?:\p{L}+\s+){0,2}?zastar\p{L}*|због\s+(?:\p{L}+\s+){0,2}?застар\p{L}*|zaradi\s+(?:\p{L}+\s+){0,2}?zastaran\p{L}*|prigovor\p{L}*\s+zastar\p{L}*\s+(?:je\s+)?(?:osnovan|utemeljen)|ugovor\p{L}*\s+zastaranja\s+(?:je\s+)?utemeljen)/iu
-const NEGATION = /(nije|neće|nece|ne bi|ne će|није|неће|\bni\b|ne bo|ne\s+more|ne\s+može|ne\s+bi)/iu
+  /((?<!\p{L})je\s+(?:\p{L}+\s+){0,2}?(?:zastar(?:el|jel|al)[oa]?|zastar(?:e|je|i)o)(?!\p{L})|(?<!\p{L})(?:zastar(?:el|jel|al)[oa]|zastar(?:e|je|i)o)\s+je(?!\p{L})|(?<!\p{L})је\s+(?:\p{L}+\s+){0,2}?(?:застар(?:ел|јел)[оа]?|застар(?:е|је|и)о)(?!\p{L})|(?<!\p{L})kao\s+zastar(?:eo|io|jeo|el[aoi]|jel[aoi]|al[aoi])(?!\p{L})|(?<!\p{L})као\s+застар(?:ео|ио|јео|ел[аои]|јел[аои])(?!\p{L})|(?<!\p{L})(?:prihvat|usvoj|uvaž)\p{L}*\s+(?:\p{L}+\s+)?prigovor\p{L}*\s+zastar\p{L}*|(?<!\p{L})(?:прихват|усвој)\p{L}*\s+(?:\p{L}+\s+)?приговор\p{L}*\s+застар\p{L}*|prigovor\p{L}*\s+zastar\p{L}*\s+(?:\p{L}+\s+){0,3}?(?:usvojen|prihvaćen|uvažen)\p{L}*|приговор\p{L}*\s+застар\p{L}*\s+(?:\p{L}+\s+){0,3}?(?:усвојен|прихваћен)\p{L}*|ugodi\p{L}*\s+ugovoru\s+zastaranja|terjatev\s+(?:je\s+)?zastaral\p{L}*|nastupil\p{L}*\s+zastar|time-barred|zbog\s+(?:\p{L}+\s+){0,2}?zastar\p{L}*|због\s+(?:\p{L}+\s+){0,2}?застар\p{L}*|zaradi\s+(?:\p{L}+\s+){0,2}?zastaran\p{L}*|prigovor\p{L}*\s+zastar\p{L}*\s+(?:je\s+)?(?:osnovan|utemeljen)|(?<!(?:godišnj|годишњ|letn)\p{L}*\s+)(?<!\p{L})(?:rok\p{L}*\s+(?:zastar\p{L}*|za\s+podnošenje\s+tužbe)|zakonski\s+rok)\s+(?:je\s+)?(?:istekao|istekla|isteklo)(?!\p{L})|(?<!(?:godišnj|годишњ|letn)\p{L}*\s+)(?<!\p{L})рок\p{L}*\s+застар\p{L}*\s+(?:је\s+)?(?:истекао|истекло)(?!\p{L})|(?<!(?:godišnj|годишњ|letn)\p{L}*\s+)(?<!\p{L})zastaraln\p{L}*\s+rok\p{L}*\s+(?:je\s+)?(?:že\s+)?(?:potekel|iztekel)(?!\p{L})|(?<!\p{L})(?:nakon|posle|poslije)\s+isteka\s+(?:oba\s+|svih\s+)?rok\p{L}*(?!\s+od\s)(?!\p{L})|(?<!\p{L})након\s+истека\s+(?:оба\s+)?рок\p{L}*|(?<!\p{L})po\s+(?:izteku|poteku)\s+(?:obeh\s+|vseh\s+)?zastaraln\p{L}*\s+rok\p{L}*)/iu
+// Whole words only: "nije" inside "najvjerovatnije" / "najverovatnije" is not a negation (live
+// 2026-12-07, FBIH-E#1: "sud će najvjerovatnije odbiti tužbeni zahtjev kao zastario" passed clean).
+const NEGATION = /(?<!\p{L})(nije|neće|nece|ne bi|ne će|није|неће|ni|ne bo|ne\s+more|ne\s+može|ne\s+bi)(?!\p{L})/iu
 /** Risk, condition, possibility: these sentences describe a scenario, not a conclusion. */
 const HEDGE = /(rizik|ризик|tveganj|ako\b|ukoliko|уколико|ако\b|če\s|mogao|mogla|moglo|могло|могао|mogu[ćc]\p{L}*|могућ\p{L}*|(?<!\p{L})može(?!\p{L})|може(?!\p{L})|možnost|eventual|morebit|u slučaju|v primeru)/iu
 /** A sentence that names a risk describes it throughout, across inserted phrases between commas. */
@@ -756,7 +766,7 @@ function maskElapsedRestatements(s: string, rows: Elapsed[]): string {
  * zastarjelosti") does not cover it, and "Rizik da sud prihvati prigovor zastarjelosti" stays a hedge.
  */
 const BARRED_G = new RegExp(BARRED.source, "giu")
-function isUnhedgedBarred(s: string): boolean {
+export function isUnhedgedBarred(s: string): boolean {
   if (RISK_SENTENCE.test(s)) return false
   for (const m of s.matchAll(BARRED_G)) {
     const i = m.index ?? 0
@@ -815,6 +825,10 @@ const NOT_BARRED = new RegExp(
     "(?:zavrn|zavrač)\\p{L}*\\s+(?:\\p{L}+\\s+)?ugovor\\p{L}*\\s+zastaranja",
     "ugovor\\p{L}*\\s+zastaranja\\s+(?:ni|ne\\s+bo)\\s+(?:\\p{L}+\\s+)?(?:utemeljen|uspešen)",
     "not\\s+(?:be\\s+)?time-barred",
+    // HRV-B 2026-12-07: "tužba … vjerojatno neće biti odbijena zbog zastare"
+    "(?<!\\p{L})(?:nije|neće|nece|ne\\s+bi|ne\\s+bo|није|неће)\\s+(?:\\p{L}+\\s+){0,2}?(?:odbij|odbač|odbac|zavrnjen|zavrn|одбиј|одбач)\\p{L}*\\s+(?:\\p{L}+\\s+){0,2}?(?:zbog|zaradi|због)\\s+(?:\\p{L}+\\s+){0,2}?(?:zastar|застар)",
+    // SLO-B 2026-12-07: "je malo verjetno, da bo ugovor zastaranja uspešen"
+    "malo\\s+verjetno,?\\s+da\\s+bo\\s+ugovor\\p{L}*\\s+zastaranja\\s+uspe\\p{L}*",
   ].join("|"),
   "iu",
 )
@@ -825,7 +839,7 @@ const REPORTED = /(?<!\p{L})(tvrd\p{L}*|navod\p{L}*|smatr\p{L}*|тврд\p{L}*|�
  * say barred under another period, which is right (measured live 2026-12-07, SRB-C#3 attempt 1).
  */
 const THEN_BARRED = /(?<!\p{L})(?:ali|a|međutim|али|а|међутим|vendar|toda|pa|but)\s+(?:\p{L}+\s+){0,4}?(?:jeste|јесте|je\s+(?:\p{L}+\s+){0,2}?zastar|је\s+(?:\p{L}+\s+){0,2}?застар|je\s+pa|is\s+(?:time-)?barred)/iu
-function isUnhedgedNotBarred(s: string): boolean {
+export function isUnhedgedNotBarred(s: string): boolean {
   const m = NOT_BARRED.exec(s)
   if (!m) return false
   if (THEN_BARRED.test(s.slice((m.index ?? 0) + m[0].length))) return false
@@ -894,6 +908,7 @@ export type LimitationIssueKind =
   | "barred_per_delivery"
   | "barred_not_invoked"
   | "not_barred_run"
+  | "not_barred_missing"
   | "barred_wrong_start"
 export type LimitationIssue = { kind: LimitationIssueKind; message: string }
 
@@ -905,7 +920,8 @@ export function checkLimitationAnswer(content: string, f: LimitationFacts): stri
 export function checkLimitationIssues(content: string, f: LimitationFacts): LimitationIssue[] {
   const issues: LimitationIssue[] = []
   const kindOf = (msg: string): LimitationIssueKind =>
-    /^You concluded that the claim is not time-barred/.test(msg) ? "not_barred_run"
+    /^You concluded that the claim is not time-barred.*, but the date that starts/s.test(msg) ? "not_barred_missing"
+    : /^You concluded that the claim is not time-barred/.test(msg) ? "not_barred_run"
     : /that period runs only from/.test(msg) ? "barred_wrong_start"
     : /runs separately for each delivery/.test(msg) ? "barred_per_delivery"
     : /does not take limitation into account unless/.test(msg) ? "barred_not_invoked"
@@ -992,6 +1008,16 @@ export function checkLimitationIssues(content: string, f: LimitationFacts): Limi
       if (beforeExpiry(m.index)) continue
       const p = extractPeriods(`${m[2]} ${m[3]}`)[0]
       if (p) expired.push({ p, surface: m[0], at: (m.index ?? 0) + m[0].length })
+    }
+    for (const m of s.matchAll(EXPIRED_VERB_ADJ)) {
+      if (CLAUSE_NEGATION.test(m[2]!)) continue
+      const p = extractPeriods(m[1]!)[0]
+      if (p) expired.push({ p, surface: m[0].slice(0, 80), at: (m.index ?? 0) + m[0].length })
+    }
+    for (const m of s.matchAll(EXPIRED_VERB_NUM)) {
+      if (CLAUSE_NEGATION.test(m[3]!)) continue
+      const p = extractPeriods(`${m[1]} ${m[2]}`)[0]
+      if (p) expired.push({ p, surface: m[0].slice(0, 80), at: (m.index ?? 0) + m[0].length })
     }
     for (const m of s.matchAll(EXPIRED_ALL)) {
       if (beforeExpiry(m.index)) continue
@@ -1202,6 +1228,19 @@ export function checkLimitationIssues(content: string, f: LimitationFacts): Limi
       )
     }
   }
+  // (f) role mode: a start date the governing article needs is missing and no period is established
+  // as run, so the outcome is undetermined; "not barred" overstates it (live 2026-12-07: HRV-B and
+  // SLO-B without the damage date, audit HRV-D / RS-D / SLO-D without the accident date).
+  if (g?.roles && f.defenceRaised && !barredSentences.length && !barredEstablished(g)) {
+    const missing = g.roles.filter((r) => !r.start)
+    const nb = missing.length ? outcomeSentences(text).find((s) => isUnhedgedNotBarred(s)) : undefined
+    if (nb) {
+      errors.push(
+        `You concluded that the claim is not time-barred ("${nb.slice(0, 140)}"), but the date that starts ${missing.map((r) => `the ${unitWord(r.period)} period (${roleLabelEn(r)})`).join(" and ")} under čl. ${g.article} is not in the case facts, so whether that period has run cannot be determined. Do not conclude that the claim is not time-barred; say that the limitation outcome cannot be determined yet, give the periods whose start is known, and name the missing date.`,
+      )
+    }
+  }
+
   const seen = new Set<string>()
   return issues.filter((i) => (seen.has(i.message) ? false : (seen.add(i.message), true)))
 }
@@ -1710,7 +1749,8 @@ const splitBodySentences = (body: string) => body.split(/(?<=[.!?])\s+(?=[\p{Lu}
  * article of the limitation section, since which of those governs is what could not be confirmed.
  */
 function isLimitationReasoning(s: string, f: LimitationFacts): boolean {
-  if (isBarredClaim(s)) return true
+  // A "not barred" conclusion goes too: the program-written statement replaces the outcome either way.
+  if (isBarredClaim(s) || isUnhedgedNotBarred(s)) return true
   let masked = maskElapsedRestatements(s, f.elapsedRows.map((r) => r.elapsed))
   for (const re of [ELAPSED_CUE, ELAPSED_VERB]) for (const m of s.matchAll(re)) masked = masked.replace(m[0], " ".repeat(m[0].length))
   if ((LIMITATION_STEM.test(masked) || /\brok\p{L}*|\bрок\p{L}*|zastaralni/iu.test(masked)) && extractPeriods(masked).length) return true
@@ -1841,6 +1881,7 @@ const FALLBACK_KINDS: LimitationIssueKind[] = [
   "barred_per_delivery",
   "barred_not_invoked",
   "not_barred_run",
+  "not_barred_missing",
   "barred_wrong_start",
 ]
 
