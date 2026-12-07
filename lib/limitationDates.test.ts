@@ -26,6 +26,14 @@ test("dates: d.m.yyyy and the date input's yyyy-mm-dd, invalid days refused", ()
   assert.equal(quoteHoldsDate("Rok za vraćanje bio je 1.3.2015.", { day: 1, month: 3, year: 2015 }, CASE), true)
   assert.equal(quoteHoldsDate("Rok za vraćanje bio je 1.3.2015.", { day: 1, month: 3, year: 2014 }, CASE), false)
   assert.equal(quoteHoldsDate("dug je dospeo 1.3.2015.", { day: 1, month: 3, year: 2015 }, CASE), false)
+  // A quote shortened with "..." (live 2026-12-07, SRB-B): each piece verbatim, in order.
+  const WORKS = "Tuženi je 15.11.2020 izvodio građevinske radove na susednoj parceli i pri tome oštetio temelje kuće tužioca."
+  const nov = { day: 15, month: 11, year: 2020 }
+  assert.equal(quoteHoldsDate("15.11.2020 izvodio građevinske radove ... oštetio temelje kuće", nov, WORKS), true)
+  assert.equal(quoteHoldsDate("15.11.2020 izvodio građevinske radove … oštetio temelje kuće", nov, WORKS), true)
+  assert.equal(quoteHoldsDate("oštetio temelje kuće ... 15.11.2020 izvodio", nov, WORKS), false)
+  assert.equal(quoteHoldsDate("15.11.2020 izvodio radove ... srušio zid", nov, WORKS), false)
+  assert.equal(quoteHoldsDate("15.11.2020 ... a", nov, WORKS), false)
 })
 
 test("route check: a user date stands as typed; a derived date only with a quote in the text that states it", () => {

@@ -101,10 +101,22 @@ export function foldText(s: string): string {
     .replace(/^[\s.,;:!?()\-–—]+|[\s.,;:!?()\-–—]+$/g, "")
 }
 
-/** A derived date stands only if its quote is in the text and states that very date. */
+/**
+ * A derived date stands only if its quote is in the text and states that very date. The model may
+ * shorten a quote with "..." (measured 2026-12-07: "15.11.2020 izvodio građevinske radove ... oštetio
+ * temelje kuće"): then every piece must be in the text verbatim, in that order.
+ */
 export function quoteHoldsDate(quote: string, date: Ymd, text: string): boolean {
-  const q = foldText(quote)
-  return q.length >= 3 && foldText(text).includes(q) && dayDatesIn(quote).some((d) => sameYmd(d, date))
+  const pieces = quote.split(/\s*(?:\.{3}|…)\s*/).map(foldText).filter((p) => p.length > 0)
+  if (!pieces.length || pieces.some((p) => p.length < 3)) return false
+  const t = foldText(text)
+  let at = 0
+  for (const p of pieces) {
+    const i = t.indexOf(p, at)
+    if (i < 0) return false
+    at = i + p.length
+  }
+  return dayDatesIn(quote).some((d) => sameYmd(d, date))
 }
 
 /** On the wire (form -> /api/ai): { maturity?: { date: "d.m.yyyy", source, quotes? }, ... }. */
