@@ -920,7 +920,7 @@ export function checkLimitationAnswer(content: string, f: LimitationFacts): stri
 export function checkLimitationIssues(content: string, f: LimitationFacts): LimitationIssue[] {
   const issues: LimitationIssue[] = []
   const kindOf = (msg: string): LimitationIssueKind =>
-    /^You concluded that the claim is not time-barred.*, but the date that starts/s.test(msg) ? "not_barred_missing"
+    /^You concluded that the claim is not time-barred[\s\S]*, but the date that starts/.test(msg) ? "not_barred_missing"
     : /^You concluded that the claim is not time-barred/.test(msg) ? "not_barred_run"
     : /that period runs only from/.test(msg) ? "barred_wrong_start"
     : /runs separately for each delivery/.test(msg) ? "barred_per_delivery"
