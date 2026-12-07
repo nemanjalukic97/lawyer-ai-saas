@@ -3555,8 +3555,21 @@ export function formatContextBlock(chunks: LegalChunk[]): string {
   )
 }
 
+/**
+ * A lettered article ("Članak 133.c", "čl. 133c", "Члан 180а") is a distinct
+ * article: the letter is kept. One letter, glued to the number or after one
+ * dot, and not followed by another letter or digit. "133. c" (dot, space) is
+ * read as 133: it cannot be told from "čl. 133. i 134.".
+ */
 const ARTICLE_REFERENCE =
-  /(?<![\p{L}\p{N}])(?:Član|Člen|Čl\.|Члан|Чл\.|Art\.|Article|Artikkel)\s+(\d+)/giu
+  /(?<![\p{L}\p{N}])(?:Članak|Članka|Članku|Člankom|Član|Člen|Čl\.|Члан|Чл\.|Art\.|Article|Artikkel)\s+(\d+(?:\.?\p{L}(?![\p{L}\p{N}]))?)/giu
+
+/** Serbian Cyrillic → Latin for a single article letter, so "180в" and "180v" compare equal. */
+const CYRILLIC_ARTICLE_LETTER: Record<string, string> = {
+  а: "a", б: "b", в: "v", г: "g", д: "d", ђ: "đ", е: "e", ж: "ž", з: "z", и: "i",
+  ј: "j", к: "k", л: "l", м: "m", н: "n", о: "o", п: "p", р: "r", с: "s", т: "t",
+  ћ: "ć", у: "u", ф: "f", х: "h", ц: "c", ч: "č", ш: "š",
+}
 
 export function extractArticleReferences(text: string): string[] {
   const matches: string[] = []
@@ -3570,7 +3583,10 @@ export function extractArticleReferences(text: string): string[] {
 
 function normalizeArticleNumber(raw: string): string {
   const trimmed = raw.trim().toLowerCase()
-  const normalized = trimmed.replace(/^0+(\d)/, "$1")
+  const normalized = trimmed
+    .replace(/^0+(\d)/, "$1")
+    .replace(/^(\d+)\.(\p{L})$/u, "$1$2")
+    .replace(/^(\d+)(\p{L})$/u, (_m, num: string, letter: string) => num + (CYRILLIC_ARTICLE_LETTER[letter] ?? letter))
   return normalized === "" ? trimmed : normalized
 }
 
