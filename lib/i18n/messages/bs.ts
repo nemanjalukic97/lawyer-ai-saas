@@ -1476,6 +1476,17 @@ export const bsMessages: Messages = {
           withheldPartyStatus: "Vaše činjenice ne navode jesu li obje stranke privredni subjekti. Dodajte to u činjenice ili sami izaberite vrstu.",
           withheldSoleTrader: "Vaše činjenice navode preduzetnika. Član o privrednim ugovorima ovog zakona odnosi se samo na pravna lica, pa vrsta nije popunjena. Izaberite je sami.",
           withheldPartyUnsettledHr: "Po hrvatskom zakonu nije razjašnjeno primjenjuje li se član o prometu robe i usluga (čl. 228) kad je stranka fizičko lice, pa vrsta nije popunjena. Izaberite je sami.",
+          startDates: {
+            title: "Datumi od kojih teče rok zastarjelosti",
+            help: "Svaki rok teče samo od svog datuma. Provjerite datume pročitane iz vaših činjenica; ispravite ih ili dodajte ako je potrebno.",
+            maturity: "Dan dospijeća potraživanja",
+            knowledge: "Dan kada je oštećeni saznao za štetu i za učinioca",
+            damageArose: "Dan nastanka štete",
+            fromFacts: "Iz činjenica: „{quote}”",
+            user: "Unijeli ste vi.",
+            missing: "Nije navedeno u činjenicama. Potrebno za {need}; bez njega ishod u pogledu zastarjelosti ostaje neodređen.",
+            need: { maturity: "rok zastarjelosti", knowledge: "rok od tri godine", damageArose: "rok od pet godina" },
+          },
         },
         keyFacts: {
           label: "Ključne činjenice",

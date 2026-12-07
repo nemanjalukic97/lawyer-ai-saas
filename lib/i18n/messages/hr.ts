@@ -2007,6 +2007,17 @@ export const hrMessages: Messages = {
           withheldPartyStatus: "Vaše činjenice ne navode jesu li obje stranke poslovni subjekti. Dodajte to u činjenice ili sami odaberite vrstu.",
           withheldSoleTrader: "Vaše činjenice navode obrtnika ili poduzetnika fizičku osobu. Članak o prometu robe i usluga tog zakona odnosi se samo na pravne osobe, pa vrsta nije popunjena. Odaberite je sami.",
           withheldPartyUnsettledHr: "Prema Zakonu o obveznim odnosima nije razjašnjeno primjenjuje li se članak 228. kad je stranka fizička osoba, pa vrsta nije popunjena. Odaberite je sami.",
+          startDates: {
+            title: "Datumi od kojih teče rok zastare",
+            help: "Svaki rok teče samo od svog datuma. Provjerite datume pročitane iz vaših činjenica; ispravite ih ili dodajte ako je potrebno.",
+            maturity: "Dan dospijeća tražbine",
+            knowledge: "Dan kada je oštećenik saznao za štetu i za štetnika",
+            damageArose: "Dan nastanka štete",
+            fromFacts: "Iz činjenica: „{quote}”",
+            user: "Unijeli ste vi.",
+            missing: "Nije navedeno u činjenicama. Potrebno za {need}; bez njega ishod u pogledu zastare ostaje neodređen.",
+            need: { maturity: "rok zastare", knowledge: "rok od tri godine", damageArose: "rok od pet godina" },
+          },
         },
         keyFacts: {
           label: "Ključne činjenice",

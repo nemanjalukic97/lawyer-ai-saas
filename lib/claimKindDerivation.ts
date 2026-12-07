@@ -25,6 +25,7 @@
  * Pure module: the endpoint (app/api/ai/claim-kind/route.ts) makes the call.
  */
 import type { LimitationClaimKind } from "./limitationClaim"
+import { cmpYmd, fmtDmy, parseDmy, quoteHoldsDate, type DateRole, type Ymd } from "./limitationDates"
 
 export const CLAIM_KIND_MIN_FACTS = 40
 
@@ -74,8 +75,14 @@ export const CLAIM_KIND_SYSTEM_PROMPT = `You read the facts of a civil money cla
 
 Every value except "unclear" and "not_stated" needs a basis: the shortest phrase, copied character for character from the facts, that states it. Empty string otherwise. Do not use the case type, the court or the amount.
 
+3. "dates" — four dates, each only if the facts state it as a day (d.m.yyyy). Each is {"date": "d.m.yyyy", "basis": "..."}, where the basis is the shortest phrase, copied character for character from the facts, that contains that date and says what it is. Otherwise {"date": "", "basis": ""}.
+- "due": the day the debtor had to pay or perform, from which the creditor could demand it: the due date of an invoice, the agreed repayment date of a loan, the day rent fell due, the day a decision or settlement became enforceable. Not the day a contract was made, an invoice was issued, money was lent or goods were delivered, unless the facts say payment was due that day.
+- "damage_known": the day the injured party learned of the damage.
+- "tortfeasor_known": the day the injured party learned who caused the damage. If the facts give one day for learning of both, give it for both.
+- "damage_arose": the day the damage itself arose or appeared. It is the day of the event that caused it only if the facts say the damage arose then (e.g. a vehicle damaged in an accident on that day); if the damage appeared later, it is that later day.
+
 Answer with one JSON object and nothing else:
-{"claim": "...", "claim_basis": "...", "claimant": "...", "claimant_basis": "...", "defendant": "...", "defendant_basis": "..."}`
+{"claim": "...", "claim_basis": "...", "claimant": "...", "claimant_basis": "...", "defendant": "...", "defendant_basis": "...", "dates": {"due": {"date": "", "basis": ""}, "damage_known": {"date": "", "basis": ""}, "tortfeasor_known": {"date": "", "basis": ""}, "damage_arose": {"date": "", "basis": ""}}}`
 
 export function buildClaimKindUserPrompt(facts: string, context: string): string {
   const parts = [`KEY FACTS:\n${facts.trim()}`]
@@ -99,7 +106,13 @@ export type ClaimKindWithheld =
 /** What the model reported, after the quote checks. Logged by category only (never the quotes). */
 export type ClaimKindReport = { claim: ClaimCategory; claimant: PartyStatus; defendant: PartyStatus }
 
+/** A start date the program derived from the reported dates, with the quotes it rests on (d.m.yyyy). */
+export type DerivedRoleDate = { date: string; quotes: string[] }
+export type DerivedRoleDates = Partial<Record<DateRole, DerivedRoleDate>>
+
 export type ClaimKindDerivation = {
+  /** Start dates by role, derived whatever the kind (a kind the user picks can use them); empty when none. */
+  dates?: DerivedRoleDates
   kind: LimitationClaimKind | null
   /** The phrases of the facts the kind rests on (joined with " · "); null when withheld. */
   basis: string | null
@@ -174,10 +187,43 @@ export function decideClaimKind(r: ClaimKindReport, jurisdiction?: string | null
   }
 }
 
+/**
+ * The model reports four dates, each with a quote; the program decides the roles
+ * (lib/limitationDates.ts). A date counts only if its quote is in the facts and states that date, and
+ * it is not after the filing date. Knowledge is the later of damage_known and tortfeasor_known, and
+ * needs both: the 3-year period runs from knowing the damage AND who caused it.
+ */
+export function deriveRoleDates(raw: unknown, facts: string, context: string, filing?: Ymd | null): DerivedRoleDates {
+  const text = `${facts}\n${context}`
+  const read =(k: string): { date: Ymd; quote: string } | null => {
+    const v = raw && typeof raw === "object" ? (raw as Record<string, unknown>)[k] : null
+    if (!v || typeof v !== "object") return null
+    const o = v as Record<string, unknown>
+    const date = parseDmy(o.date)
+    const quote = typeof o.basis === "string" ? o.basis.trim() : ""
+    if (!date || !quoteHoldsDate(quote, date, text)) return null
+    if (filing && cmpYmd(date, filing) > 0) return null
+    return { date, quote }
+  }
+  const out: DerivedRoleDates = {}
+  const due = read("due")
+  if (due) out.maturity = { date: fmtDmy(due.date), quotes: [due.quote] }
+  const dk = read("damage_known")
+  const tk = read("tortfeasor_known")
+  if (dk && tk) {
+    const later = cmpYmd(dk.date, tk.date) >= 0 ? dk : tk
+    out.knowledge = { date: fmtDmy(later.date), quotes: [...new Set([dk.quote, tk.quote])] }
+  }
+  const arose = read("damage_arose")
+  if (arose) out.damageArose = { date: fmtDmy(arose.date), quotes: [arose.quote] }
+  return out
+}
+
 const isOneOf = <T extends string>(list: readonly T[], v: unknown): v is T => typeof v === "string" && (list as readonly string[]).includes(v)
 
-export function parseClaimKind(raw: string, facts: string, context: string, jurisdiction?: string | null): ClaimKindDerivation {
-  const withheld = (w: ClaimKindWithheld, report?: ClaimKindReport): ClaimKindDerivation => ({ kind: null, basis: null, withheld: w, ...(report ? { report } : {}) })
+export function parseClaimKind(raw: string, facts: string, context: string, jurisdiction?: string | null, filing?: Ymd | null): ClaimKindDerivation {
+  let dates: DerivedRoleDates = {}
+  const withheld = (w: ClaimKindWithheld, report?: ClaimKindReport): ClaimKindDerivation => ({ kind: null, basis: null, withheld: w, ...(report ? { report } : {}), dates })
   let obj: unknown
   try {
     obj = JSON.parse(raw)
@@ -186,6 +232,7 @@ export function parseClaimKind(raw: string, facts: string, context: string, juri
   }
   if (!obj || typeof obj !== "object") return withheld("invalid_json")
   const o = obj as Record<string, unknown>
+  dates = deriveRoleDates(o.dates, facts, context, filing)
   if (!isOneOf(CLAIM_CATEGORIES, o.claim)) return withheld("unknown_kind")
   const haystack = foldForQuote(`${facts}\n${context}`)
   const quoted = (v: unknown): string | null => {
@@ -219,5 +266,5 @@ export function parseClaimKind(raw: string, facts: string, context: string, juri
     quotes.push(defendant.quote) // the household
   }
   const basis = [...new Set(quotes)].join(" · ")
-  return { kind: decided.kind, basis, withheld: null, report }
+  return { kind: decided.kind, basis, withheld: null, report, dates }
 }

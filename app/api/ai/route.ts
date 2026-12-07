@@ -24,6 +24,7 @@ import {
   type LimitationFacts,
 } from "@/lib/predictionLimitation"
 import { fetchLimitationAnchor, governingSpec, isLimitationClaimKind } from "@/lib/limitationAnchor"
+import { readWireRoleDates } from "@/lib/limitationDates"
 import { NextRequest } from "next/server"
 
 import { callAI, OpenAIConfigError, OpenAICallError } from "@/lib/openai"
@@ -91,6 +92,11 @@ interface AiRequestBody {
   limitationClaim?: string
   /** case_prediction only: "derived" when the form filled the kind in from the facts and the user left it. */
   limitationClaimSource?: string
+  /**
+   * case_prediction only: the dates that start the periods, by role (lib/limitationDates.ts WireRoleDates).
+   * A "derived" date stands only if its quote is in the case text and states it; a "user" date as typed.
+   */
+  limitationDates?: unknown
   /** Document generation only. Embedded and keyword-searched in place of userPrompt. */
   retrievalQuery?: string
   /**
@@ -462,7 +468,7 @@ export async function POST(req: NextRequest) {
             limitationAnchorMs = Date.now() - anchorStarted
             // The user's claim kind, when given, fixes the governing article; anything else is ignored.
             const claim = isLimitationClaimKind(body.limitationClaim) ? body.limitationClaim : null
-            limitationFacts = buildLimitationFacts(userPrompt, anchor, new Date(), governingSpec(ragJurisdiction ?? "", claim), ragJurisdiction ?? null)
+            limitationFacts = buildLimitationFacts(userPrompt, anchor, new Date(), governingSpec(ragJurisdiction ?? "", claim), ragJurisdiction ?? null, readWireRoleDates(body.limitationDates, userPrompt))
             finalSystemPrompt += `\n\n${formatLimitationFactsBlock(limitationFacts)}`
             // The anchor articles the facts list are sources the answer may cite.
             const periodArticles = new Set(limitationFacts.periods.map((p) => p.article))
