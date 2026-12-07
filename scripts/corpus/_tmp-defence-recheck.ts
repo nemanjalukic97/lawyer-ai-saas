@@ -3,7 +3,7 @@
  * (2026-12-07): every final answer the guard accepted in the 2026-12-06 runs (start-date run, both
  * hedge runs) is checked again with the current checkLimitationIssues, on facts rebuilt as the bodies
  * built them, now with the jurisdiction. Lists each answer that passed before and is now flagged.
- * Usage: tsx _tmp-defence-recheck.ts <audit-cases.json> <dir holding the 2026-12-06 run files>.
+ * Usage: tsx _tmp-defence-recheck.ts <audit-cases.json> <dir holding the 2026-12-06 run files> [out name].
  * Writes scripts/out/defence-recheck-2026-12-07.json; refuses to overwrite.
  */
 import fs from "fs"
@@ -15,7 +15,7 @@ import type { LimitationClaimKind } from "../../lib/limitationClaim"
 import { allCases } from "./_tmp-damages-clock-cases"
 import { auditCases, insCases } from "./_tmp-damages-start-cases"
 
-const out = path.join(process.cwd(), "scripts", "out", "defence-recheck-2026-12-07.json")
+const out = path.join(process.cwd(), "scripts", "out", process.argv[4] ?? "defence-recheck-2026-12-07.json")
 const NOW = new Date(Date.UTC(2026, 11, 6))
 type Res = { id: string; run: number; group?: string; content: string; guard?: { fallback?: boolean } }
 

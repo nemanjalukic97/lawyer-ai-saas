@@ -12,11 +12,11 @@ The detector for the defence read the Slovenian no-defence probe ("ugovora zasta
 | a | No barred without the defence in the facts or a condition on it | No-defence probes 6/6 condition the bar on the defendant raising it, by hand; checker over all 87 final answers: 0 `barred_not_invoked` | met |
 | b | Clause names interruption, suspension, waiver in each act's terms | Unit test, 6 acts × raised / not raised; the four shape-A fallbacks below show it live | met |
 | c | Multi-delivery commercial not barred on one date; single delivery still can be | 0/6 whole claim barred (3 clean answers say per delivery; FBiH retried once; SRB and MNE fell back to "due date of each delivery"); audit HRV-C, RS-C, SLO-C still barred | met |
-| d | No worse than 2026-12-06 | D/E barred 0/36. A barred 6/6. **C: 3 barred, 2 conditional on the start date (SRB, HRV), 1 wrong (MNE-C concludes "not barred" because the 5-year period has not run, although the 3-year one has)**. Audit: not-barred called barred 0/11; anchored barred still barred 9/9 (BRC-G hedges, as before) | **not met on shape C** |
+| d | No worse than 2026-12-06 | D/E barred 0/36. A barred 6/6. **C: 2 barred (FBiH, RS), 2 conditional on the start date (SRB, HRV), 2 wrong: MNE-C and SLO-C conclude "not barred" because the 5-year period has not run, although the 3-year one has** (SLO-C corrected on re-reading: its opening "ali je terjatev zastarala" is a question, and it ends "Zato terjatev ni zastarala po petletnem roku"). Audit: not-barred called barred 0/11; anchored barred still barred 9/9 (BRC-G hedges, as before) | **not met on shape C** |
 | e | Paste what the user sees | below | done |
 
 ### d in detail
-- **Shape C on 2026-12-06:** 4 barred, 2 hedged ("postoji mogućnost"); 0 not barred. **Today:** 3 barred, 2 conditional, 1 not barred. One prediction each, so it is within the noise of a single run, but the MNE-C error is not caught: the guard has no check for a "not barred" conclusion when a governing period is established as run. That gap predates this change.
+- **Shape C on 2026-12-06:** 4 barred, 2 hedged ("postoji mogućnost"); SRB-C also advised arguing "potraživanje nije zastarelo". **Today:** 2 barred, 2 conditional, 2 not barred. One prediction each. The guard had no check for a "not barred" conclusion when a governing period is established as run; that gap predates this change, and is now closed (below).
 - **Retries and fallbacks**, against the 2026-12-06 start-date run:
   - Boundary (54): retried 14 → 23, fallback 10 → 14. The growth is in D/E `barred_start_unconfirmed` (conditional "if it runs from 15.11.2022 …" sentences) and in shape A `barred_no_start`. Shape A fell back in 4/6, against 3/6 before.
   - Audit (21): retried 7 → 7, fallback 3 → 1.
@@ -181,3 +181,18 @@ Deli analize, ki so se opirali na zastaralni rok ali na člen o zastaranju, so o
 VERJETNOST IZIDA
 Glede na to, da tožena stranka ni uveljavljala ugovora zastaranja, je verjetno, da bo sodišče obravnavalo tožbeni zahtevek tožeče stranke. Čeprav je splošni zastaralni rok za terjatve pet let (člen 346, Obligacijski zakonik), sodišče zastaranja ne upošteva po uradni dolžnosti, ampak le, če ga dolžnik uveljavlja. Zato je verjetno, da bo sodišče odločilo v korist tožeče stranke glede na neizpolnjeno obveznost vračila dolga.
 ```
+
+## Follow-up: a check for "not barred" when a period has run (added after this run)
+New issue kind `not_barred_run`, a fallback kind. It fires when:
+- the answer concludes not barred, with no condition, risk, possibility or reported speech in the sentence ("nije zastarelo", "odbiti prigovor zastarelosti", "prigovor … nije osnovan", "terjatev ni zastarala", "zavrniti ugovor zastaranja", "not time-barred");
+- a governing period is established as run from every date in the facts;
+- the facts state the defence;
+- the answer concludes barred nowhere.
+
+The guard retries once, then falls back to the program's established-barred sentence. "Nije istekao rok" is not read as a conclusion: one period may truly not have run while another has.
+
+Recheck of the stored answers with it, no new predictions:
+- 2026-12-07 run: MNE-C and SLO-C flagged; nothing else new.
+- 2026-12-06 accepted answers: SRB-C flagged.
+
+All three are true. No false flag among 169 answers. Tests: three new ones (kinds, exemptions, fallback text).

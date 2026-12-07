@@ -712,6 +712,32 @@ function leansBarred(s: string): boolean {
   return false
 }
 
+/**
+ * A "not barred" conclusion: "potraživanje nije zastarelo", "neće biti zastarjela", "nije nastupila
+ * zastara", "sud će odbiti prigovor zastarelosti", "prigovor zastare nije osnovan", "terjatev ni
+ * zastarala", "ugovor zastaranja ni utemeljen", "not time-barred". "Nije istekao rok" is not one: a
+ * single period may truly not have run while another has.
+ */
+const NOT_BARRED = new RegExp(
+  [
+    "(?<!\\p{L})(?:nije|neće|nece|ne\\s+bi|није|неће|не\\s+би)\\s+(?:\\p{L}+\\s+){0,2}?(?:zastar(?:el|jel)[oa]?|zastar(?:e|je|i)o|застар(?:ел|јел)[оа]?|застар(?:е|је|и)о)(?!\\p{L})",
+    "(?<!\\p{L})(?:nije|није)\\s+(?:\\p{L}+\\s+)?(?:nastupil|наступил)\\p{L}*\\s+(?:zastar|застар)",
+    "(?<!\\p{L})(?:odbi|odbac|одби|одбац)\\p{L}*\\s+(?:\\p{L}+\\s+)?(?:prigovor|приговор)\\p{L}*\\s+(?:zastar|застар)",
+    "(?:prigovor|приговор)\\p{L}*\\s+(?:zastar|застар)\\p{L}*\\s+(?:\\p{L}+\\s+){0,3}?(?:nije|neće|није|неће)\\s+(?:biti\\s+|бити\\s+)?(?:osnovan|uspješ|uspeš|usvojen|prihvaćen|основан|успеш|усвојен|прихваћен)",
+    "(?<!\\p{L})(?:ni|ne\\s+bo)\\s+(?:\\p{L}+\\s+){0,2}?zastaral\\p{L}*",
+    "zastaranje\\s+ni\\s+nastopilo",
+    "(?:zavrn|zavrač)\\p{L}*\\s+(?:\\p{L}+\\s+)?ugovor\\p{L}*\\s+zastaranja",
+    "ugovor\\p{L}*\\s+zastaranja\\s+(?:ni|ne\\s+bo)\\s+(?:\\p{L}+\\s+)?(?:utemeljen|uspešen)",
+    "not\\s+(?:be\\s+)?time-barred",
+  ].join("|"),
+  "iu",
+)
+/** Someone's position, not the answer's conclusion: "tužilac tvrdi da potraživanje nije zastarelo". */
+const REPORTED = /(?<!\p{L})(tvrd\p{L}*|navod\p{L}*|smatr\p{L}*|тврд\p{L}*|навод\p{L}*|сматр\p{L}*|trdi\p{L}*|navaja\p{L}*|argues|claims|contends)(?!\p{L})/iu
+function isUnhedgedNotBarred(s: string): boolean {
+  return NOT_BARRED.test(s) && !CONDITION.test(s) && !RISK_SENTENCE.test(s) && !POSSIBILITY.test(s) && !REPORTED.test(s)
+}
+
 /** The outcome section's sentences: the answer up to its confidence title. */
 const outcomeSentences = (text: string) => {
   const m = CONFIDENCE_TITLE.exec(text)
@@ -773,6 +799,7 @@ export type LimitationIssueKind =
   | "barred_hedged"
   | "barred_per_delivery"
   | "barred_not_invoked"
+  | "not_barred_run"
 export type LimitationIssue = { kind: LimitationIssueKind; message: string }
 
 /** Messages only (the retry prompt and older callers). */
@@ -783,7 +810,8 @@ export function checkLimitationAnswer(content: string, f: LimitationFacts): stri
 export function checkLimitationIssues(content: string, f: LimitationFacts): LimitationIssue[] {
   const issues: LimitationIssue[] = []
   const kindOf = (msg: string): LimitationIssueKind =>
-    /runs separately for each delivery/.test(msg) ? "barred_per_delivery"
+    /^You concluded that the claim is not time-barred/.test(msg) ? "not_barred_run"
+    : /runs separately for each delivery/.test(msg) ? "barred_per_delivery"
     : /does not take limitation into account unless/.test(msg) ? "barred_not_invoked"
     : /^You wrote that the claim may be time-barred/.test(msg) ? "barred_hedged"
     : /did not state the date the period is counted from/.test(msg) ? "barred_no_start"
@@ -1018,6 +1046,20 @@ export function checkLimitationIssues(content: string, f: LimitationFacts): Limi
     if (lean && (g.rule === "none" || !barredEstablished(g))) {
       errors.push(
         `You wrote that the claim may be time-barred ("${lean.slice(0, 140)}"), but under the governing article čl. ${g.article} the facts do not establish that its period has run (${g.status.map((s) => `${unitWord(s.period)}: ${s.status === "run_all" ? "run from every date" : s.status === "run_some" ? `run from ${datesList(s.runFrom)}, not from ${datesList(s.notRunFrom)}` : "not run from any date"}`).join("; ") || "no period of its own"}). Do not lean towards time-barred; say that the limitation outcome cannot be determined yet, give the computed elapsed times, and say what is missing.`,
+      )
+    }
+  }
+  // (e) the opposite error: the governing period is established as run from every date in the facts and
+  // the defendant has invoked limitation, yet the answer concludes that the claim is not barred
+  // (measured 2026-12-07, MNE-C: "potraživanje nije zastarjelo prema petogodišnjem roku", though the
+  // 3-year period had run). Only when the answer concludes barred nowhere: "not barred under the
+  // 5-year period, but barred under the 3-year one" is right.
+  if (g && f.defenceRaised && !barredSentences.length && g.rule !== "none" && barredEstablished(g)) {
+    const nb = sents.find((s) => isUnhedgedNotBarred(s))
+    if (nb) {
+      const run = g.status.filter((s) => s.status === "run_all").map((s) => unitWord(s.period)).join(", ")
+      errors.push(
+        `You concluded that the claim is not time-barred ("${nb.slice(0, 140)}"), but under the governing article čl. ${g.article} the ${run} period has run counted from every date in the case facts, before the filing date${f.filing ? ` ${fmtDate(f.filing)}` : ""}, and the defendant has invoked limitation. A claim is barred when any of its periods has run. Do not conclude that the claim is not time-barred; say that it is time-barred unless the period was interrupted or suspended, or the debtor acknowledged the barred obligation in writing.`,
       )
     }
   }
@@ -1565,6 +1607,7 @@ const FALLBACK_KINDS: LimitationIssueKind[] = [
   "barred_hedged",
   "barred_per_delivery",
   "barred_not_invoked",
+  "not_barred_run",
 ]
 
 function retryPrompt(original: string, previous: string, errors: string[]): string {

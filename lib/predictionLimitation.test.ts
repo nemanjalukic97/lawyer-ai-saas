@@ -1112,3 +1112,59 @@ test("insurance counts from the first day after the calendar year: death 20.5.20
   assert.deepEqual(barredKinds(checkLimitationIssues(BARE.replace("376", "380"), f)), ["barred_arith"])
   assert.deepEqual(barredKinds(checkLimitationIssues("1) X\nPotraživanje je zastarelo (čl. 380), računajući od smrti osiguranika 20.5.2021.", f)), ["barred_arith"])
 })
+
+/* not barred, though a governing period is established as run and the defence is raised */
+
+const DEFENCE_LINE = " Tuženi u odgovoru na tužbu ističe prigovor zastarelosti potraživanja."
+const NOT_BARRED_5Y =
+  "1) VJEROVATNOĆA ISHODA\nTužilac je saznao za štetu 20.11.2022. godine, što znači da je trogodišnji rok zastarelosti istekao 20.11.2025. godine. Petogodišnji rok, koji teče od 15.11.2022., nije istekao do 1.12.2026. Stoga, potraživanje nije zastarelo prema petogodišnjem roku."
+
+test("not barred: rejected when a period has run from every date and the defence is raised (MNE-C, 2026-12-07)", () => {
+  const issues = checkLimitationIssues(NOT_BARRED_5Y, dmg(SHAPE.C))
+  assert.deepEqual(kindsOf(issues), ["not_barred_run"])
+  assert.match(issues[0]!.message, /čl\. 376/)
+  assert.match(issues[0]!.message, /3 years period has run/)
+  for (const s of [
+    "Potraživanje nije zastarelo.",
+    "Sud će verovatno odbiti prigovor zastarelosti tuženog.",
+    "Prigovor zastarelosti nije osnovan.",
+    "Тужбени захтев није застарео.",
+    "Terjatev ni zastarala.",
+    "Sodišče bo zavrnilo ugovor zastaranja.",
+  ]) assert.deepEqual(kindsOf(checkLimitationIssues(`1) VJEROVATNOĆA ISHODA\n${s}`, dmg(SHAPE.C))), ["not_barred_run"], s)
+  // Shape A too.
+  assert.deepEqual(kindsOf(checkLimitationIssues("1) X\nPotraživanje nije zastarelo.", dmg(SHAPE.A))), ["not_barred_run"])
+})
+
+test("not barred: allowed when no period is established, when the defence is not raised, or when hedged", () => {
+  const plain = "1) X\nPotraživanje nije zastarelo."
+  // D and E: the 3-year period runs from the knowledge date; not established as run.
+  for (const k of ["B", "D", "E"] as const) assert.deepEqual(kindsOf(checkLimitationIssues(plain, dmg(SHAPE[k]))), [], k)
+  // No defence in the facts: the court does not apply limitation on its own.
+  assert.ok(SHAPE.C.includes(DEFENCE_LINE.trim()))
+  assert.deepEqual(kindsOf(checkLimitationIssues(plain, dmg(SHAPE.C.replace(DEFENCE_LINE, "")))), [])
+  for (const s of [
+    "Ako se utvrdi da je tužilac saznao za štetu kasnije, potraživanje nije zastarelo.",
+    "Tužilac tvrdi da potraživanje nije zastarelo.",
+    "Postoji mogućnost da sud odbije prigovor zastarelosti.",
+    "Glavni rizik je da sud odbije prigovor zastarelosti.",
+    "Petogodišnji rok nije istekao.",
+  ]) assert.deepEqual(kindsOf(checkLimitationIssues(`1) X\n${s}`, dmg(SHAPE.C))), [], s)
+  // Barred concluded elsewhere: "not barred under the 5-year period" beside it is right.
+  const both = `${barredFrom("20.11.2022.")}. Potraživanje nije zastarelo prema petogodišnjem roku, ali je to bez značaja.`
+  assert.deepEqual(kindsOf(checkLimitationIssues(both, dmg(SHAPE.C))).filter((k) => k === "not_barred_run"), [])
+})
+
+test("not barred: after a failed retry the fallback states the established bar", async () => {
+  const out = await generatePredictionWithGuard({
+    call: async () => ({ content: `${NOT_BARRED_5Y}\n2) NIVO POUZDANOSTI\nVisok.\n---META---\nCONFIDENCE_LEVEL: high`, tokensUsed: 1, costUsd: 0 }),
+    systemPrompt: "1) VJEROVATNOĆA ISHODA\n2) NIVO POUZDANOSTI\n3) KLJUČNI FAKTORI",
+    userPrompt: "u",
+    facts: dmg(SHAPE.C),
+    outputLanguage: "Serbian",
+  })
+  assert.equal(out.fallback, true)
+  assert.deepEqual(out.fallbackKinds, ["not_barred_run"])
+  assert.match(out.content, /tuženi se pozvao na zastarelost, pa je potraživanje zastarelo, osim ako/)
+  assert.doesNotMatch(out.content, /nije zastarelo prema petogodišnjem/)
+})
