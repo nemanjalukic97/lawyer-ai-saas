@@ -1015,12 +1015,16 @@ test("defence in the facts: raised, negated, and in each language", () => {
     "Toženec v odgovoru na tožbo uveljavlja ugovor zastaranja terjatve.",
     "Toženec se sklicuje na zastaranje.",
     "The defendant raised the limitation defence.",
+    "Tuženi ističe prigovor zastarelosti jer dug nije priznao.",
   ]) assert.equal(defenceRaised(t), true, t)
   for (const t of [
     "Tuženi nije istakao prigovor zastarelosti.",
     "Tuženi nije vratio novac niti je priznao dug.",
     "Toženec ni uveljavljal ugovora zastaranja.",
     "Tužilac tvrdi da potraživanje nije zastarelo.",
+    // Negation after the phrase.
+    "Tožena stranka v odgovoru na tožbo izpodbija višino dolga; ugovora zastaranja ni uveljavljala.",
+    "Tuženi prigovor zastarelosti nije istakao.",
   ]) assert.equal(defenceRaised(t), false, t)
 })
 

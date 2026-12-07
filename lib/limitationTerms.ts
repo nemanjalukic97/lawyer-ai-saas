@@ -168,8 +168,12 @@ const NEGATION_WORD = /(?<!\p{L})(nije|niti|ni|ne|није|нити|не|not|nev
 
 export function defenceRaised(caseText: string): boolean {
   for (const m of caseText.matchAll(DEFENCE_RE)) {
-    const clause = caseText.slice(Math.max(0, (m.index ?? 0) - 80), m.index ?? 0).split(/[,;:.!?]/).pop() ?? ""
-    if (!NEGATION_WORD.test(clause)) return true
+    const at = m.index ?? 0
+    const before = caseText.slice(Math.max(0, at - 80), at).split(/[,;:.!?]/).pop() ?? ""
+    // The negation may also follow the phrase: "ugovora zastaranja ni uveljavljala", "prigovor zastarelosti
+    // nije istakao". Look at the rest of the matched word and the next two words, within the clause.
+    const after = (caseText.slice(at + m[0].length, at + m[0].length + 60).split(/[,;:.!?]/)[0] ?? "").match(/^\p{L}*(?:\s+\p{L}+){0,2}/u)?.[0] ?? ""
+    if (!NEGATION_WORD.test(before) && !NEGATION_WORD.test(after)) return true
   }
   return false
 }
