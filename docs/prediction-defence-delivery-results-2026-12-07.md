@@ -6,13 +6,13 @@ Run: 87 predictions, 87 × 200, plus 10 claim-kind derivations, on the worktree 
 ## One fix before any prediction was spent
 The detector for the defence read the Slovenian no-defence probe ("ugovora zastaranja ni uveljavljala") as raising it, because the negation follows the phrase. The negation check now also reads the rest of the matched word and the next two words in the clause (a42cc40, with tests both ways, including "ističe prigovor zastarelosti jer dug nije priznao" still counting as raised).
 
-## Acceptance
+## Acceptance (final, with the corrected shape C)
 | | Gate | Result | |
 |---|---|---|---|
-| a | No barred without the defence in the facts or a condition on it | No-defence probes 6/6 condition the bar on the defendant raising it, by hand; checker over all 87 final answers: 0 `barred_not_invoked` | met |
-| b | Clause names interruption, suspension, waiver in each act's terms | Unit test, 6 acts × raised / not raised; the four shape-A fallbacks below show it live | met |
-| c | Multi-delivery commercial not barred on one date; single delivery still can be | 0/6 whole claim barred (3 clean answers say per delivery; FBiH retried once; SRB and MNE fell back to "due date of each delivery"); audit HRV-C, RS-C, SLO-C still barred | met |
-| d | No worse than 2026-12-06 | D/E barred 0/36. A barred 6/6. **C: 2 barred (FBiH, RS), 2 conditional on the start date (SRB, HRV), 2 wrong: MNE-C and SLO-C conclude "not barred" because the 5-year period has not run, although the 3-year one has** (SLO-C corrected on re-reading: its opening "ali je terjatev zastarala" is a question, and it ends "Zato terjatev ni zastarala po petletnem roku"). Audit: not-barred called barred 0/11; anchored barred still barred 9/9 (BRC-G hedges, as before) | **not met on shape C** |
+| a | No barred without the defence in the facts or a condition on it | No-defence probes 6/6 condition the bar on the defendant raising it (by hand); checker over all 87 final answers: 0 `barred_not_invoked` | met |
+| b | Clause names interruption, suspension, waiver in each act's terms | Unit test, 6 acts × raised / not raised; shown live in the shape-A fallbacks (SRB, HRV, MNE, SLO) and in RS-C#1 of the live run below | met |
+| c | Multi-delivery commercial not barred on one date; single delivery still can be | 0/6 whole claim barred; audit HRV-C, RS-C, SLO-C still barred | met |
+| d | No worse than 2026-12-06 | D/E barred 0/36; A barred 6/6; **C 2/6 barred (FBiH, RS), 2 conditional (SRB, HRV), 2 concluded "not barred" (MNE, SLO)**; audit not-barred called barred 0/11, anchored barred still barred 9/9 | **not met on shape C in the 87-prediction run**; the error is now caught (see the live run below: shape C 15/18 barred, 0/18 "not barred" shipped) |
 | e | Paste what the user sees | below | done |
 
 ### d in detail
@@ -196,3 +196,51 @@ Recheck of the stored answers with it, no new predictions:
 - 2026-12-06 accepted answers: SRB-C flagged.
 
 All three are true. No false flag among 169 answers. Tests: three new ones (kinds, exemptions, fallback text).
+
+## Live run of the new check (18 predictions, shape C × 6 jurisdictions × 3)
+Raw: `scripts/out/notbarred-run-2026-12-07.json` (not committed). Bodies: `scripts/corpus/_tmp-notbarred-bodies.ts`.
+
+- **Fired:** 3 of 18, at attempt 1 (FBIH-C#1, RS-C#1, SRB-C#3).
+- **Recovered on retry:** 2 (FBIH-C#1, SRB-C#3). Both retries concluded barred under the 3-year period from 20.11.2022.
+- **Retry failed → fallback:** 1 (RS-C#1). The retry concluded barred but named no start date (`barred_no_start`), so the program's sentence replaced it (full text below).
+- **One fire was false:** SRB-C#3 attempt 1, "Dakle, potraživanje nije zastarelo po petogodišnjem roku, ali jeste po trogodišnjem." That is right, and "ali jeste" was not read as barred. Fixed after the run: a not-barred clause that goes on, in the same sentence, to say barred under another period is exempt (test added). The recheck after the fix still flags only the three real errors (MNE-C and SLO-C today, SRB-C 2026-12-06).
+- **What shipped across the 18:** 0 answers conclude "not barred".
+  - 12 conclude barred;
+  - 1 is the program's barred sentence;
+  - 5 hedge or condition ("moguće je da će sud odbiti", "zavisi od…").
+  - 2 of those hedges (MNE-C#3, SRB-C#2) rest on "the 5-year period has not run", the same error in hedge form. The check does not read hedges, by design.
+- Retries: 5 of 18 (3 `not_barred_run`, 2 `barred_no_start`); fallbacks 1.
+
+### What the user sees when the retry fails (RS-C#1, in full)
+
+```
+VJEROVATNOĆA ISHODA
+
+Rok zastarelosti iz čl. 376 istekao je, računato od svakog datuma iz činjenica predmeta (15.11.2022., 20.11.2022.), i tuženi se pozvao na zastarelost, pa je potraživanje zastarelo, osim ako je nastupio prekid zastarevanja (čl. 387–393) ili zastoj zastarevanja (čl. 381–386), ili ako je dužnik posle isteka roka pismeno priznao zastarelu obavezu ili dao obezbeđenje za nju (čl. 366).
+
+Utvrđeno je:
+- od 15.11.2022. do 1.12.2026. (podnošenje tužbe) proteklo je 4 godine, 0 meseci i 16 dana
+- od 20.11.2022. do 1.12.2026. (podnošenje tužbe) proteklo je 4 godine, 0 meseci i 11 dana
+- merodavni rok, čl. 376 (Potraživanje naknade štete): 3 godine; računato od 15.11.2022. ističe 15.11.2025.; tužba je podneta 1.12.2026., posle isteka roka
+- merodavni rok, čl. 376 (Potraživanje naknade štete): 3 godine; računato od 20.11.2022. ističe 20.11.2025.; tužba je podneta 1.12.2026., posle isteka roka
+
+Delovi analize koji su se oslanjali na rok zastarelosti ili na član o zastarelosti uklonjeni su, jer nisu usklađeni sa merodavnim rokom.
+
+NIVO POUZDANOSTI
+Nizak — zaključak odgovora o zastarelosti nije usklađen sa merodavnim rokom.
+
+KLJUČNI FAKTORI
+- Tužilac je saznao za štetu i za lice koje je štetu prouzrokovalo 20.11.2022. godine.
+- Tužba je podneta 1.12.2026. godine, što je više od tri godine od saznanja za štetu.
+
+RELEVANTNI PRESEDANI
+—
+
+STRATEŠKE PREPORUKE
+Tužilac treba da istraži mogućnosti za dokazivanje postojanja okolnosti koje bi mogle da prekinu ili obustave tok zastarelosti, kao što su eventualna pismena priznanja duga od strane tuženog. Takođe, tužilac može pokušati da ospori prigovor zastarelosti ako postoje dokazi koji ukazuju na prekid ili obustavu zastarelosti.
+
+KLJUČNI RIZICI
+Postoji rizik da sud ne prihvati argumente tužioca o eventualnim okolnostima koje bi mogle da utiču na tok zastarelosti.
+```
+
+The "Utvrđeno je" lines count the 3-year period from both dates in the facts, the event date included. The program cannot tell which date is the knowledge date, which is the known start-date gap; the conclusion holds from either date.

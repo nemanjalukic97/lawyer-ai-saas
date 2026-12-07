@@ -734,8 +734,16 @@ const NOT_BARRED = new RegExp(
 )
 /** Someone's position, not the answer's conclusion: "tužilac tvrdi da potraživanje nije zastarelo". */
 const REPORTED = /(?<!\p{L})(tvrd\p{L}*|navod\p{L}*|smatr\p{L}*|тврд\p{L}*|навод\p{L}*|сматр\p{L}*|trdi\p{L}*|navaja\p{L}*|argues|claims|contends)(?!\p{L})/iu
+/**
+ * "… nije zastarelo po petogodišnjem roku, ali jeste po trogodišnjem": the same sentence goes on to
+ * say barred under another period, which is right (measured live 2026-12-07, SRB-C#3 attempt 1).
+ */
+const THEN_BARRED = /(?<!\p{L})(?:ali|a|međutim|али|а|међутим|vendar|toda|pa|but)\s+(?:\p{L}+\s+){0,4}?(?:jeste|јесте|je\s+(?:\p{L}+\s+){0,2}?zastar|је\s+(?:\p{L}+\s+){0,2}?застар|je\s+pa|is\s+(?:time-)?barred)/iu
 function isUnhedgedNotBarred(s: string): boolean {
-  return NOT_BARRED.test(s) && !CONDITION.test(s) && !RISK_SENTENCE.test(s) && !POSSIBILITY.test(s) && !REPORTED.test(s)
+  const m = NOT_BARRED.exec(s)
+  if (!m) return false
+  if (THEN_BARRED.test(s.slice((m.index ?? 0) + m[0].length))) return false
+  return !CONDITION.test(s) && !RISK_SENTENCE.test(s) && !POSSIBILITY.test(s) && !REPORTED.test(s)
 }
 
 /** The outcome section's sentences: the answer up to its confidence title. */

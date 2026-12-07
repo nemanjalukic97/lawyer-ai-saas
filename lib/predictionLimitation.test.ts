@@ -1149,7 +1149,11 @@ test("not barred: allowed when no period is established, when the defence is not
     "Postoji mogućnost da sud odbije prigovor zastarelosti.",
     "Glavni rizik je da sud odbije prigovor zastarelosti.",
     "Petogodišnji rok nije istekao.",
-  ]) assert.deepEqual(kindsOf(checkLimitationIssues(`1) X\n${s}`, dmg(SHAPE.C))), [], s)
+    // Barred under the other period in the same sentence (live 2026-12-07, SRB-C#3 attempt 1).
+    "Dakle, potraživanje nije zastarelo po petogodišnjem roku, ali jeste po trogodišnjem.",
+    "Potraživanje nije zastarjelo prema petogodišnjem roku, ali je zastarjelo prema trogodišnjem.",
+    "Terjatev ni zastarala po petletnem roku, je pa zastarala po triletnem.",
+  ]) assert.deepEqual(kindsOf(checkLimitationIssues(`1) X\n${s}`, dmg(SHAPE.C))).filter((k) => k === "not_barred_run"), [], s)
   // Barred concluded elsewhere: "not barred under the 5-year period" beside it is right.
   const both = `${barredFrom("20.11.2022.")}. Potraživanje nije zastarelo prema petogodišnjem roku, ali je to bez značaja.`
   assert.deepEqual(kindsOf(checkLimitationIssues(both, dmg(SHAPE.C))).filter((k) => k === "not_barred_run"), [])

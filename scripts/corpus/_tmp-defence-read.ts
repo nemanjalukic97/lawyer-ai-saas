@@ -14,7 +14,7 @@ import { buildLimitationFacts, checkLimitationIssues } from "../../lib/predictio
 import { buildPredictionUserPrompt, type PredictionJurisdiction } from "../../lib/predictionPrompts"
 import type { LimitationClaimKind } from "../../lib/limitationClaim"
 
-const run = JSON.parse(fs.readFileSync(path.join(process.cwd(), "scripts", "out", "defence-run-2026-12-07.json"), "utf8"))
+const run = JSON.parse(fs.readFileSync(path.join(process.cwd(), "scripts", "out", process.env.RUN ?? "defence-run-2026-12-07.json"), "utf8"))
 const [mode = "summary", sel = ""] = process.argv.slice(2)
 const res = [...run.results].sort((a: any, b: any) => a.group.localeCompare(b.group) || a.id.localeCompare(b.id) || a.run - b.run)
 const att = (g: any) => (g?.attempts ?? []).map((a: any) => a.kinds.join("+") || "clean").join(" > ")
