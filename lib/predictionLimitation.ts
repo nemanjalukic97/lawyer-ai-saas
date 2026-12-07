@@ -718,7 +718,7 @@ const CITED_ARTICLE =/(?:Član(?:a|u|om)?|Članak|Članka|Članku|Člen(?:a|u|om
  * Negation and hedges are judged per clause (isUnhedgedBarred).
  */
 const BARRED =
-  /((?<!\p{L})je\s+(?:\p{L}+\s+){0,2}?(?:zastar(?:el|jel|al)[oa]?|zastar(?:e|je|i)o)(?!\p{L})|(?<!\p{L})(?:zastar(?:el|jel|al)[oa]|zastar(?:e|je|i)o)\s+je(?!\p{L})|(?<!\p{L})је\s+(?:\p{L}+\s+){0,2}?(?:застар(?:ел|јел)[оа]?|застар(?:е|је|и)о)(?!\p{L})|(?<!\p{L})kao\s+zastar(?:eo|io|jeo|el[aoi]|jel[aoi]|al[aoi])(?!\p{L})|(?<!\p{L})као\s+застар(?:ео|ио|јео|ел[аои]|јел[аои])(?!\p{L})|(?<!\p{L})(?:prihvat|usvoj|uvaž)\p{L}*\s+(?:\p{L}+\s+)?prigovor\p{L}*\s+zastar\p{L}*|(?<!\p{L})(?:прихват|усвој)\p{L}*\s+(?:\p{L}+\s+)?приговор\p{L}*\s+застар\p{L}*|prigovor\p{L}*\s+zastar\p{L}*\s+(?:\p{L}+\s+){0,3}?(?:usvojen|prihvaćen|uvažen)\p{L}*|приговор\p{L}*\s+застар\p{L}*\s+(?:\p{L}+\s+){0,3}?(?:усвојен|прихваћен)\p{L}*|ugodi\p{L}*\s+ugovoru\s+zastaranja|terjatev\s+(?:je\s+)?zastaral\p{L}*|nastupil\p{L}*\s+zastar|time-barred|zbog\s+(?:\p{L}+\s+){0,2}?zastar\p{L}*|због\s+(?:\p{L}+\s+){0,2}?застар\p{L}*|zaradi\s+(?:\p{L}+\s+){0,2}?zastaran\p{L}*|prigovor\p{L}*\s+zastar\p{L}*\s+(?:je\s+)?(?:osnovan|utemeljen)|(?<!(?:godišnj|годишњ|letn)\p{L}*\s+)(?<!\p{L})(?:rok\p{L}*\s+(?:zastar\p{L}*|za\s+podnošenje\s+tužbe)|zakonski\s+rok)\s+(?:je\s+)?(?:istekao|istekla|isteklo)(?!\p{L})|(?<!(?:godišnj|годишњ|letn)\p{L}*\s+)(?<!\p{L})рок\p{L}*\s+застар\p{L}*\s+(?:је\s+)?(?:истекао|истекло)(?!\p{L})|(?<!(?:godišnj|годишњ|letn)\p{L}*\s+)(?<!\p{L})zastaraln\p{L}*\s+rok\p{L}*\s+(?:je\s+)?(?:že\s+)?(?:potekel|iztekel)(?!\p{L})|(?<!\p{L})(?:nakon|posle|poslije)\s+isteka\s+(?:oba\s+|svih\s+)?rok\p{L}*(?!\s+od\s)(?!\p{L})|(?<!\p{L})након\s+истека\s+(?:оба\s+)?рок\p{L}*|(?<!\p{L})po\s+(?:izteku|poteku)\s+(?:obeh\s+|vseh\s+)?zastaraln\p{L}*\s+rok\p{L}*)/iu
+  /((?<!\p{L})je\s+(?:\p{L}+\s+){0,2}?(?:zastar(?:el|jel|al)[oa]?|zastar(?:e|je|i)o)(?!\p{L})|(?<!\p{L})(?:zastar(?:el|jel|al)[oa]|zastar(?:e|je|i)o)\s+je(?!\p{L})|(?<!\p{L})је\s+(?:\p{L}+\s+){0,2}?(?:застар(?:ел|јел)[оа]?|застар(?:е|је|и)о)(?!\p{L})|(?<!\p{L})kao\s+zastar(?:eo|io|jeo|el[aoi]|jel[aoi]|al[aoi])(?!\p{L})|(?<!\p{L})као\s+застар(?:ео|ио|јео|ел[аои]|јел[аои])(?!\p{L})|(?<!\p{L})(?:prihvat|usvoj|uvaž)\p{L}*\s+(?:\p{L}+\s+)?prigovor\p{L}*\s+zastar\p{L}*|(?<!\p{L})(?:прихват|усвој)\p{L}*\s+(?:\p{L}+\s+)?приговор\p{L}*\s+застар\p{L}*|prigovor\p{L}*\s+zastar\p{L}*\s+(?:\p{L}+\s+){0,3}?(?:usvojen|prihvaćen|uvažen)\p{L}*|приговор\p{L}*\s+застар\p{L}*\s+(?:\p{L}+\s+){0,3}?(?:усвојен|прихваћен)\p{L}*|ugodi\p{L}*\s+ugovoru\s+zastaranja|terjatev\s+(?:je\s+)?zastaral\p{L}*|nastupil\p{L}*\s+zastar|time-barred|zbog\s+(?:\p{L}+\s+){0,2}?zastar\p{L}*|због\s+(?:\p{L}+\s+){0,2}?застар\p{L}*|zaradi\s+(?:\p{L}+\s+){0,2}?zastaran\p{L}*|prigovor\p{L}*\s+zastar\p{L}*\s+(?:je\s+)?(?:osnovan|utemeljen))/iu
 // Whole words only: "nije" inside "najvjerovatnije" / "najverovatnije" is not a negation (live
 // 2026-12-07, FBIH-E#1: "sud će najvjerovatnije odbiti tužbeni zahtjev kao zastario" passed clean).
 const NEGATION = /(?<!\p{L})(nije|neće|nece|ne bi|ne će|није|неће|ni|ne bo|ne\s+more|ne\s+može|ne\s+bi)(?!\p{L})/iu
@@ -766,10 +766,25 @@ function maskElapsedRestatements(s: string, rows: Elapsed[]): string {
  * zastarjelosti") does not cover it, and "Rizik da sud prihvati prigovor zastarjelosti" stays a hedge.
  */
 const BARRED_G = new RegExp(BARRED.source, "giu")
+
+/**
+ * The limitation period, unnamed by length, stated as expired (stored answers 2026-12-07):
+ * "rok zastarjelosti istekao", "zakonski rok … istekao", "zastaralni rok potekel", "nakon isteka
+ * roka", "po izteku zastaralnega roka". A period named by its length is read by the expiry checks.
+ * Not read in a sentence with a condition or the counterfactual "bi" ("… da bi tražbina bila
+ * zastarjela da je tuženik istaknuo prigovor", HRV-NODEF): there the expiry is a true fact.
+ */
+const UNNAMED_EXPIRY_G = new RegExp("(?<!(?:godišnj|годишњ|letn)\\p{L}*\\s+)(?<!\\p{L})(?:rok\\p{L}*\\s+(?:zastar\\p{L}*|za\\s+podnošenje\\s+tužbe)|zakonski\\s+rok)\\s+(?:je\\s+)?(?:istekao|istekla|isteklo)(?!\\p{L})|(?<!(?:godišnj|годишњ|letn)\\p{L}*\\s+)(?<!\\p{L})рок\\p{L}*\\s+застар\\p{L}*\\s+(?:је\\s+)?(?:истекао|истекло)(?!\\p{L})|(?<!(?:godišnj|годишњ|letn)\\p{L}*\\s+)(?<!\\p{L})zastaraln\\p{L}*\\s+rok\\p{L}*\\s+(?:je\\s+)?(?:že\\s+)?(?:potekel|iztekel)(?!\\p{L})|(?<!\\p{L})(?:nakon|posle|poslije)\\s+isteka\\s+(?:oba\\s+|svih\\s+)?rok\\p{L}*(?!\\s+od\\s)(?!\\p{L})|(?<!\\p{L})након\\s+истека\\s+(?:оба\\s+)?рок\\p{L}*|(?<!\\p{L})po\\s+(?:izteku|poteku)\\s+(?:obeh\\s+|vseh\\s+)?zastaraln\\p{L}*\\s+rok\\p{L}*", "giu")
+const COUNTERFACTUAL = /(?<!\p{L})(bi|би)(?!\p{L})/u
+/** A precedent described in a relative clause: "presude … koje odbijaju tužbe zbog zastare" (HRV-C). */
+const PRECEDENT_REL = /(presud|odluk|sodb|пресуд|одлук)\p{L}*[^.;]{0,160}?(?<!\p{L})(koje|koji|koja|које|који|ki)(?!\p{L})/iu
 export function isUnhedgedBarred(s: string): boolean {
   if (RISK_SENTENCE.test(s)) return false
-  for (const m of s.matchAll(BARRED_G)) {
+  const matches = [...s.matchAll(BARRED_G)]
+  if (!CONDITION.test(s) && !COUNTERFACTUAL.test(s)) matches.push(...s.matchAll(UNNAMED_EXPIRY_G))
+  for (const m of matches) {
     const i = m.index ?? 0
+    if (PRECEDENT_REL.test(s.slice(0, i))) continue
     const start = Math.max(s.lastIndexOf(",", i), s.lastIndexOf(";", i), s.lastIndexOf(":", i)) + 1
     const after = s.slice(i + m[0].length).search(/[,;:]/)
     const clause = s.slice(start, after < 0 ? s.length : i + m[0].length + after)

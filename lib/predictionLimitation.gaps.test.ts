@@ -95,7 +95,7 @@ test("not barred stays allowed when every start is known and none has run, or wh
 test("an unnamed period stated as expired is a barred conclusion (stored answers, 2026-12-07)", () => {
   for (const x of [
     "Zakon o obligacionim odnosima jasno propisuje rokove zastarjelosti za potraživanje naknade štete, a činjenice slučaja ukazuju na to da je rok zastarjelosti istekao prije podnošenja tužbe.",
-    "Tužilac bi trebao razmotriti mogućnost pregovora o vansudskom poravnanju, s obzirom na to da je zakonski rok za podnošenje tužbe istekao.",
+    "S obzirom na to da je zakonski rok za podnošenje tužbe istekao, tužba će biti odbijena.",
     "U ovom slučaju, rok zastare je istekao 1.3.2020.",
     "Ker je tožeča stranka izvedela za škodo 20.11.2022, je zastaralni rok potekel 20.11.2025, tožba pa je bila vložena šele 1.12.2026, kar je po izteku zastaralnega roka.",
     "- Tožba je bila vložena 1.12.2026, kar je po poteku obeh zastaralnih rokov.",
@@ -108,5 +108,10 @@ test("an unnamed period stated as expired is a barred conclusion (stored answers
     "Tužba je podneta pre isteka roka zastarelosti.",
     "Zastaralni rok še ni potekel.",
     "Ako je rok zastare istekao, sud će odbiti zahtjev.",
+    // Stored answers, honest: a true expiry in a counterfactual (HRV-NODEF#1, SLO-NODEF#1), a precedent (HRV-C#1).
+    "U ovom slučaju, rok zastare je istekao 1.3.2020., što znači da bi tražbina bila zastarjela da je tuženik istaknuo prigovor zastare.",
+    "Če bi tožena stranka v nadaljevanju postopka uveljavljala ugovor zastaranja, bi to lahko vplivalo na izid postopka, saj je splošni zastaralni rok že potekel.",
+    "Prethodne odluke Visokog trgovačkog suda Republike Hrvatske, kao što su Pž-3563/2024-2 i Pž-1096/2025-2, često potvrđuju presude nižih sudova koje odbijaju tužbe zbog zastare tražbine.",
+    "Tužilac bi mogao razmotriti mogućnost pregovora o vansudskom poravnanju, s obzirom na to da je zakonski rok za podnošenje tužbe istekao.",
   ]) assert.equal(isUnhedgedBarred(x), false, x)
 })

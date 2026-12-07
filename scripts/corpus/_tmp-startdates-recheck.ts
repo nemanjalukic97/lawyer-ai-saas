@@ -11,11 +11,11 @@ import { fetchLimitationAnchor, governingSpec } from "../../lib/limitationAnchor
 import { buildLimitationFacts, checkLimitationIssues } from "../../lib/predictionLimitation"
 import { buildPredictionUserPrompt, type PredictionJurisdiction } from "../../lib/predictionPrompts"
 import type { LimitationClaimKind } from "../../lib/limitationClaim"
-import { parseDmy, type RoleDates } from "../../lib/limitationDates"
+import { parseDmy, readWireRoleDates, type RoleDates } from "../../lib/limitationDates"
 
 const out = path.join(process.cwd(), "scripts", "out", process.argv[3] ?? "startdates-recheck-2026-12-07.json")
 const NOW = new Date(Date.UTC(2026, 11, 7))
-type Res = { id: string; group: string; jurisdiction: string; kind: string; truth: string; facts: string; context: string; run: number; content: string; guard?: { fallback?: boolean; attempts?: Array<{ kinds: string[] }> } }
+type Res = { sentDates?: unknown; id: string; group: string; jurisdiction: string; kind: string; truth: string; facts: string; context: string; run: number; content: string; guard?: { fallback?: boolean; attempts?: Array<{ kinds: string[] }> } }
 
 const rd = (s: string) => ({ date: parseDmy(s)!, source: "derived" as const, quotes: [] })
 const SHAPE: Record<string, RoleDates> = {
@@ -54,8 +54,8 @@ async function main() {
   for (const r of results) {
     if (!r.content) continue
     const caseType = r.kind === "commercial" ? "commercial" : "civil"
-    const prompt = buildPredictionUserPrompt(caseType, r.jurisdiction as PredictionJurisdiction, r.facts, "medium", "", r.context)
-    const f = buildLimitationFacts(prompt, await anchor(r.jurisdiction), NOW, governingSpec(r.jurisdiction, r.kind as LimitationClaimKind), r.jurisdiction, roles(r))
+    const prompt = buildPredictionUserPrompt(caseType, r.jurisdiction as PredictionJurisdiction, r.facts, "medium", "", r.context ?? "")
+    const f = buildLimitationFacts(prompt, await anchor(r.jurisdiction), NOW, governingSpec(r.jurisdiction, r.kind as LimitationClaimKind), r.jurisdiction, r.sentDates ? readWireRoleDates(r.sentDates, prompt) : roles(r))
     const t = (tally[r.group] ??= { answers: 0, accepted: 0, nowFlagged: 0, statuses: "" })
     t.answers++
     t.statuses = f.governing?.status.map((s) => `${s.period.value}${s.period.unit[0]}:${s.status}`).join(" ") ?? "no governing"
