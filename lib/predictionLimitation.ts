@@ -1192,9 +1192,13 @@ export function checkLimitationIssues(content: string, f: LimitationFacts): Limi
   if (g && f.defenceRaised && !barredSentences.length && g.rule !== "none" && barredEstablished(g)) {
     const nb = sents.find((s) => isUnhedgedNotBarred(s))
     if (nb) {
-      const run = g.status.filter((s) => s.status === "run_all").map((s) => unitWord(s.period)).join(", ")
+      const ranStatus = g.status.filter((s) => s.status === "run_all")
+      const run = ranStatus.map((s) => unitWord(s.period)).join(", ")
+      // Role mode: say the date and what it is, not "every date".
+      const own = g.roles ? ranStatus.map((s) => g.roles!.find((r) => r.period.value === s.period.value && r.period.unit === s.period.unit && r.start)).filter((r): r is RoleStart => !!r) : []
+      const from = own.length ? `counted from ${own.map((r) => `${roleLabelEn(r)}, ${fmtDate(r.start!)}`).join("; ")}` : "counted from every date in the case facts"
       errors.push(
-        `You concluded that the claim is not time-barred ("${nb.slice(0, 140)}"), but under the governing article čl. ${g.article} the ${run} period has run counted from every date in the case facts, before the filing date${f.filing ? ` ${fmtDate(f.filing)}` : ""}, and the defendant has invoked limitation. A claim is barred when any of its periods has run. Do not conclude that the claim is not time-barred; say that it is time-barred unless the period was interrupted or suspended, or the debtor acknowledged the barred obligation in writing.`,
+        `You concluded that the claim is not time-barred ("${nb.slice(0, 140)}"), but under the governing article čl. ${g.article} the ${run} period has run ${from}, before the filing date${f.filing ? ` ${fmtDate(f.filing)}` : ""}, and the defendant has invoked limitation. A claim is barred when any of its periods has run. Do not conclude that the claim is not time-barred; say that it is time-barred unless the period was interrupted or suspended, or the debtor acknowledged the barred obligation in writing.`,
       )
     }
   }

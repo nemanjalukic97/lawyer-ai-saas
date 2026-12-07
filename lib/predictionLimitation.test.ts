@@ -1157,7 +1157,7 @@ test("not barred: rejected when a period has run from every date and the defence
   const issues = checkLimitationIssues(NOT_BARRED_5Y, shape("C"))
   assert.deepEqual(kindsOf(issues), ["not_barred_run"])
   assert.match(issues[0]!.message, /čl\. 376/)
-  assert.match(issues[0]!.message, /3 years period has run/)
+  assert.match(issues[0]!.message, /3 years period has run counted from the day the injured party learned of the damage and of who caused it, 20.11.2022./)
   for (const s of [
     "Potraživanje nije zastarelo.",
     "Sud će verovatno odbiti prigovor zastarelosti tuženog.",
