@@ -24,6 +24,7 @@ import {
   type LimitationFacts,
 } from "@/lib/predictionLimitation"
 import { fetchLimitationAnchor, governingSpec, isLimitationClaimKind } from "@/lib/limitationAnchor"
+import { contractRetrievalPlan, type ContractRetrievalPlan } from "@/lib/contractAnchor"
 import { readWireRoleDates } from "@/lib/limitationDates"
 import { NextRequest } from "next/server"
 
@@ -106,6 +107,8 @@ interface AiRequestBody {
    */
   responseFormat?: "contract_document"
   contract?: {
+    /** The wizard's contract type (employment, sales, …): selects the contract anchor. */
+    documentKey?: string | null
     requiredAmountKeys: string[]
     requiredDateKeys?: string[]
     optionalDateKeys?: string[]
@@ -136,6 +139,7 @@ function readContractSpec(body: AiRequestBody): AiRequestBody["contract"] | null
   const optionalDateKeys = keyList(c.optionalDateKeys)
   if (!requiredDateKeys || !optionalDateKeys) return null
   return {
+    documentKey: typeof c.documentKey === "string" && c.documentKey.trim() ? c.documentKey.trim() : null,
     requiredAmountKeys: c.requiredAmountKeys,
     requiredDateKeys,
     optionalDateKeys,
@@ -306,7 +310,13 @@ export async function POST(req: NextRequest) {
           body.retrievalQuery.trim()
             ? body.retrievalQuery.trim()
             : null
-        const statuteQuery = documentRetrievalQuery ?? userPrompt
+        // Contract wizard: the type as the act names it, searched only inside the governing act and
+        // range (lib/contractAnchor.ts). No anchor for the pair: today's call, unchanged.
+        const contractPlan: ContractRetrievalPlan | null =
+          featureType === "contract_generation" && contractMode && contractSpec
+            ? contractRetrievalPlan(contractSpec.documentKey, ragJurisdiction, userPrompt)
+            : null
+        const statuteQuery = contractPlan?.query ?? documentRetrievalQuery ?? userPrompt
         const statuteStarted = Date.now()
         const ragResult =
           featureType === "case_prediction"
@@ -321,6 +331,9 @@ export async function POST(req: NextRequest) {
                 k,
                 ...(documentRetrievalQuery
                   ? { runKeywordChannel: true }
+                  : {}),
+                ...(contractPlan?.restrictTo
+                  ? { restrictTo: contractPlan.restrictTo, fallbackQuery: userPrompt }
                   : {}),
               })
         statuteMs = Date.now() - statuteStarted
@@ -448,6 +461,20 @@ export async function POST(req: NextRequest) {
           }
 
           ragQueryLogMetadata = {
+            ...(contractPlan
+              ? {
+                  contract_anchor: {
+                    type: contractSpec?.documentKey ?? null,
+                    anchored: contractPlan.anchored,
+                    query: contractPlan.anchored ? contractPlan.query : null,
+                    ranges: contractPlan.restrictTo?.length ?? 0,
+                    fell_back:
+                      "restrictedFellBack" in ragResult
+                        ? ragResult.restrictedFellBack === true
+                        : false,
+                  },
+                }
+              : {}),
             law_match_channels: summarizeMatchChannelsForLog(ragResult.chunks),
             case_law_match_channels: summarizeMatchChannelsForLog(
               caseLawResult.cases,
