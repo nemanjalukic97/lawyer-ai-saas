@@ -866,6 +866,7 @@ export default function ContractsWizardPage({
         jurisdiction,
         category: contractCategoryMap[contractType] ?? "civil",
         outputLanguage: outputLanguageName,
+        documentKey: contractType,
       })
 
       if (rag) setRagData(rag)

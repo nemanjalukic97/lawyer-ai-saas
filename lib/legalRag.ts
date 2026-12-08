@@ -244,6 +244,13 @@ function resolveRagFilterMode(
 /** Whole legislation block. 12k was sized for English stubs; full local bodies need more. */
 export const MAX_CONTEXT_CHARS = 24_000
 
+/**
+ * One act and an article range. The range compares the article's leading integer, so a
+ * lettered article (20a) is inside 20–34. to null = to the end of the act.
+ * Searched by match_legal_articles_in_ranges (lib/contractAnchor.ts).
+ */
+export type ArticleRange = { law: string; from: number; to: number | null }
+
 /** Procedural slots reserved when the venue case-law channel fires (k=8 → 4+4). */
 const CASE_LAW_VENUE_PROCEDURAL_SLOTS = 4
 
@@ -287,6 +294,7 @@ async function runMatchLegalArticlesRpc(args: {
   similarityThreshold: number
   timeoutMs?: number
   includeStateCourt?: boolean
+  ranges?: ArticleRange[] | null
   signal?: AbortSignal
 }): Promise<LegalChunk[]> {
   const rpcArgs: Record<string, unknown> = {
@@ -300,6 +308,14 @@ async function runMatchLegalArticlesRpc(args: {
   if (category) {
     rpcArgs.filter_category = category
   }
+  const restricted = args.ranges != null && args.ranges.length > 0
+  if (restricted) {
+    rpcArgs.filter_ranges = args.ranges!.map((r) => ({
+      law: r.law,
+      from_num: r.from,
+      to_num: r.to,
+    }))
+  }
 
   const timeoutMs =
     args.timeoutMs ?? getLegalRpcTimeoutMs(category, args.jurisdiction)
@@ -312,7 +328,11 @@ async function runMatchLegalArticlesRpc(args: {
       throw new Error(`RAG RPC timeout after ${timeoutMs}ms`)
     }
     const { data, error } = await supabaseAdmin
-      .rpc("match_legal_articles", rpcArgs)
+      .rpc(
+        // The generated types predate match_legal_articles_in_ranges (same columns).
+        (restricted ? "match_legal_articles_in_ranges" : "match_legal_articles") as "match_legal_articles",
+        rpcArgs,
+      )
       .abortSignal(controller.signal)
     if (error) throw new Error(error.message)
     return (data ?? []) as LegalChunk[]
@@ -3031,6 +3051,7 @@ async function runSingleScriptVector(args: {
   reuseEmbedding: number[] | null
   embedMsAlready: number
   vectorMsAlready: number
+  ranges?: ArticleRange[] | null
   signal?: AbortSignal
 }): Promise<StatuteVectorPass> {
   const embedStarted = Date.now()
@@ -3069,6 +3090,7 @@ async function runSingleScriptVector(args: {
     matchCount: args.matchCount,
     timeoutMs: args.timeoutMs,
     includeStateCourt: args.includeStateCourt,
+    ranges: args.ranges ?? null,
     signal: args.signal,
   }
   let data: LegalChunk[] = []
@@ -3124,6 +3146,7 @@ async function rpcRows(
     similarityThreshold: number
     timeoutMs: number
     includeStateCourt: boolean
+    ranges?: ArticleRange[] | null
     signal?: AbortSignal
   },
 ): Promise<{ rows: LegalChunk[] | null; error: string | null }> {
@@ -3136,6 +3159,7 @@ async function rpcRows(
       similarityThreshold: args.similarityThreshold,
       timeoutMs: args.timeoutMs,
       includeStateCourt: args.includeStateCourt,
+      ranges: args.ranges ?? null,
       signal: args.signal,
     })
     return { rows, error: null }
@@ -3158,6 +3182,7 @@ async function runMaxCosineVector(args: {
   shouldRetry: boolean
   timeoutMs: number
   includeStateCourt: boolean
+  ranges?: ArticleRange[] | null
   signal?: AbortSignal
 }): Promise<StatuteVectorPass> {
   const normalized = args.query.trim().replace(/\s+/g, " ")
@@ -3228,6 +3253,7 @@ async function runMaxCosineVector(args: {
     matchCount: args.matchCount,
     timeoutMs: args.timeoutMs,
     includeStateCourt: args.includeStateCourt,
+    ranges: args.ranges ?? null,
     signal: args.signal,
   }
   const vectorStarted = Date.now()
@@ -3345,6 +3371,11 @@ export async function matchLegalArticles(args: {
    * the function ceiling. Omit it and the generator's formula stays.
    */
   keywordRpcLimit?: number
+  /**
+   * Contract anchor (lib/contractAnchor.ts): only rows of these acts and article ranges can be
+   * returned. The vector channel searches them exactly; the keyword channel does not run.
+   */
+  restrictTo?: ArticleRange[] | null
   signal?: AbortSignal
 }): Promise<{
   chunks: LegalChunk[]
@@ -3360,6 +3391,8 @@ export async function matchLegalArticles(args: {
     normalizedCategory,
   )
   const matchCount = args.matchCount ?? 6
+  const restrictTo =
+    args.restrictTo != null && args.restrictTo.length > 0 ? args.restrictTo : null
   const includeStateCourt = includeStateCourtArticles(
     args.jurisdiction,
     args.query,
@@ -3374,7 +3407,8 @@ export async function matchLegalArticles(args: {
     skipLaborHeuristic: args.categoryMode === "hint" && normalizedCategory != null,
     includeStateCourt,
     skipKeywordChannel:
-      args.categoryMode === "hint" && args.runKeywordChannel !== true,
+      restrictTo != null ||
+      (args.categoryMode === "hint" && args.runKeywordChannel !== true),
     signal: args.signal,
   })
 
@@ -3399,6 +3433,7 @@ export async function matchLegalArticles(args: {
       shouldRetry,
       timeoutMs: rpcTimeoutMs,
       includeStateCourt,
+      ranges: restrictTo,
       signal: args.signal,
     })
   } catch (err) {
@@ -3663,8 +3698,15 @@ export async function retrieveLegalContext(
     similarityThreshold?: number
     /** Hint mode skips the keyword channel unless this is set. */
     runKeywordChannel?: boolean
+    /**
+     * Contract anchor: search only these acts and ranges. If that returns nothing, the search
+     * runs again unrestricted on fallbackQuery (default: query), so it never returns less than
+     * the unrestricted search would.
+     */
+    restrictTo?: ArticleRange[] | null
+    fallbackQuery?: string
   },
-): Promise<RagResult & { timing?: RagStageTiming }> {
+): Promise<RagResult & { timing?: RagStageTiming; restrictedFellBack?: boolean }> {
   const thresholds = getJurisdictionRpcThresholds(jurisdiction)
   const similarityThreshold =
     options?.similarityThreshold ??
@@ -3672,8 +3714,11 @@ export async function retrieveLegalContext(
       ? thresholds.defaultThreshold
       : undefined)
 
-  const { chunks: rawChunks, areaInference, timing } = await matchLegalArticles({
-    query,
+  const restrictTo =
+    options?.restrictTo != null && options.restrictTo.length > 0
+      ? options.restrictTo
+      : null
+  const matchArgs = {
     jurisdiction,
     category: normalizeResearchCategory(options?.category ?? null),
     categoryMode: options?.categoryMode,
@@ -3682,7 +3727,19 @@ export async function retrieveLegalContext(
     retryIfEmpty: true,
     runKeywordChannel: options?.runKeywordChannel,
     applyActTypePenalty: false,
-  })
+  }
+  let matched = await matchLegalArticles({ ...matchArgs, query, restrictTo })
+  let restrictedFellBack: boolean | undefined
+  if (restrictTo) {
+    restrictedFellBack = matched.chunks.length === 0
+    if (restrictedFellBack) {
+      matched = await matchLegalArticles({
+        ...matchArgs,
+        query: options?.fallbackQuery ?? query,
+      })
+    }
+  }
+  const { chunks: rawChunks, areaInference, timing } = matched
 
   const chunks = deduplicateChunks(rawChunks)
 
@@ -3706,6 +3763,7 @@ export async function retrieveLegalContext(
     confidence,
     areaInference,
     timing,
+    ...(restrictedFellBack === undefined ? {} : { restrictedFellBack }),
   }
 }
 
