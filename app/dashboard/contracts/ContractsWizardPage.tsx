@@ -42,6 +42,8 @@ import {
   renderContractPlainText,
 } from "@/lib/contractRender"
 import { LawCaseLawRagTabs } from "@/components/LawCaseLawRagTabs"
+import { ContractChecklistPanel } from "@/components/ContractChecklistPanel"
+import type { ContractChecklistResult } from "@/lib/employmentChecklist"
 import type { RagMetadata } from "@/types/rag"
 import { logActivity } from "@/lib/activity/logActivity"
 import ContractsListPanel from "./ContractsListPanel"
@@ -472,6 +474,7 @@ export default function ContractsWizardPage({
   const [saveError, setSaveError] = useState<string | null>(null)
   const [generateError, setGenerateError] = useState<string | null>(null)
   const [ragData, setRagData] = useState<RagMetadata | null>(null)
+  const [checklistData, setChecklistData] = useState<ContractChecklistResult | null>(null)
   const searchParams = useSearchParams()
   const prefillAppliedRef = useRef(false)
   const [showPrefillBanner, setShowPrefillBanner] = useState(false)
@@ -826,6 +829,7 @@ export default function ContractsWizardPage({
     }
 
     setRagData(null)
+    setChecklistData(null)
     resetErrors()
     setIsGenerating(true)
     setStored(null)
@@ -849,6 +853,7 @@ export default function ContractsWizardPage({
         dates: wizardInput.dates,
         courtVenue: wizardInput.courtVenue,
         additionalInstructions,
+        contentChecklist: true,
       })
 
       const contractCategoryMap: Record<ContractType, string> = {
@@ -860,7 +865,7 @@ export default function ContractsWizardPage({
         partnership: "commercial",
       }
 
-      const { document, rag } = await requestContractDocument({
+      const { document, rag, checklist } = await requestContractDocument({
         prepared,
         featureType: "contract_generation",
         jurisdiction,
@@ -870,6 +875,7 @@ export default function ContractsWizardPage({
       })
 
       if (rag) setRagData(rag)
+      setChecklistData(checklist)
       setStored(toStoredContract(document, language, prepared.amounts, wizardInput.courtVenue, prepared.dates))
       setCurrentStep(5)
     } catch (error) {
@@ -1521,6 +1527,8 @@ export default function ContractsWizardPage({
             {saveError}
           </p>
         )}
+
+        {checklistData ? <ContractChecklistPanel result={checklistData} /> : null}
 
         <div className="mt-2 rounded-md border bg-muted/40 p-4">
           {stored ? (

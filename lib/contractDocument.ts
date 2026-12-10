@@ -232,6 +232,8 @@ export type ValidationContext = {
   optionalDateKeys?: string[]
   /** Employment: the salary is gross and net is never mentioned. */
   forbidNet?: boolean
+  /** Employment with a content checklist: the employer's work rulebook ("Pravilnik o radu") may be named. */
+  allowEmployerActs?: boolean
   /** Jat reflex the whole contract must use (lib/contractDialect.ts); null/absent: no check. */
   reflex?: Reflex | null
   /** Lower-cased words the user typed (names, addresses), exempt from the reflex check. */
@@ -425,6 +427,7 @@ export function validateContractDocument(input: unknown, ctx: ValidationContext)
       errors.push(`${where} cites a law by article number: "${m[0].trim()}"; do not cite any law, regulation or article — refer to the applicable law generically`)
     }
     for (const m of stripped.matchAll(REGULATION_NAME_PATTERN)) {
+      if (ctx.allowEmployerActs && /\s+o\s+radu$/iu.test(m[0])) continue
       errors.push(`${where} names a regulation: "${m[0].trim()}"; do not name regulations or rulebooks`)
     }
     for (const re of COURT_PATTERNS) {

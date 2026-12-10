@@ -6,6 +6,7 @@ import type { RagMetadata } from "@/types/rag"
 
 import type { ContractDocument } from "./contractDocument"
 import type { PreparedContractRequest } from "./contractGeneration"
+import type { ContractChecklistResult } from "./employmentChecklist"
 
 export class ContractValidationError extends Error {
   readonly details: string[]
@@ -25,7 +26,7 @@ export async function requestContractDocument(opts: {
   retrievalQuery?: string | null
   /** The wizard's contract type: the route anchors retrieval on it (lib/contractAnchor.ts). */
   documentKey?: string | null
-}): Promise<{ document: ContractDocument; rag: RagMetadata | null }> {
+}): Promise<{ document: ContractDocument; rag: RagMetadata | null; checklist: ContractChecklistResult | null }> {
   const { prepared } = opts
   const response = await fetch("/api/ai", {
     method: "POST",
@@ -45,6 +46,7 @@ export async function requestContractDocument(opts: {
         requiredDateKeys: prepared.validation.requiredDateKeys ?? [],
         optionalDateKeys: prepared.validation.optionalDateKeys ?? [],
         forbidNet: prepared.validation.forbidNet === true,
+        ...(prepared.validation.allowEmployerActs ? { allowEmployerActs: true } : {}),
         reflex: prepared.validation.reflex ?? null,
         reflexAllow: prepared.validation.reflexAllow ?? [],
         variety: prepared.validation.variety ?? null,
@@ -59,6 +61,7 @@ export async function requestContractDocument(opts: {
     details?: string[]
     document?: ContractDocument
     rag?: RagMetadata
+    checklist?: ContractChecklistResult
   } = {}
   try {
     data = await response.json()
@@ -75,5 +78,5 @@ export async function requestContractDocument(opts: {
   if (!data.document) {
     throw new ContractValidationError(["the server returned no document"])
   }
-  return { document: data.document, rag: data.rag ?? null }
+  return { document: data.document, rag: data.rag ?? null, checklist: data.checklist ?? null }
 }

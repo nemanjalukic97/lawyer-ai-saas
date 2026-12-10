@@ -13,6 +13,19 @@ import {
 import { formatDateLong, formatDateShort, UnparseableDateError } from "./contractDate"
 import { reflexAllowList, resolveContractDialect } from "./contractDialect"
 import {
+  buildChecklistPromptBlock,
+  buildChecklistReportUserPrompt,
+  buildRedraftPrompt,
+  CHECKLIST_REPORT_SYSTEM_PROMPT,
+  checklistResult,
+  decideChecklist,
+  draftText,
+  employmentChecklist,
+  type Checklist,
+  type ChecklistDecision,
+  type ContractChecklistResult,
+} from "./employmentChecklist"
+import {
   parseContractJson,
   validateContractDocument,
   type ContractDocument,
@@ -128,6 +141,12 @@ export type ContractGenerationInput = {
   /** What the user typed; never shown to the model. */
   courtVenue: string | null
   additionalInstructions?: string
+  /**
+   * Employment only: put the labour act's content article into the prompt as a checklist and let the
+   * employer's work rulebook be named (lib/employmentChecklist.ts). The contracts wizard sets it; the
+   * generate page does not.
+   */
+  contentChecklist?: boolean
 }
 
 export type PreparedContractRequest = {
@@ -191,6 +210,8 @@ export function prepareContractRequest(input: ContractGenerationInput): Prepared
       ? JURISDICTION_NAME[input.secondaryJurisdiction]
       : null
   const isEmployment = input.documentKey === "employment"
+  // Employment: the labour act's content article, as the list it is (lib/employmentChecklist.ts).
+  const checklist = isEmployment && input.contentChecklist ? employmentChecklist(input.jurisdiction) : null
 
   const { rendered } = renderAmounts(input.amounts, input.currency, dialect.amountLocale)
   const amountKeys = Object.keys(rendered)
@@ -287,8 +308,12 @@ export function prepareContractRequest(input: ContractGenerationInput): Prepared
     "MISSING DETAILS — STRICT:",
     "- A detail marked \"not given\" must not be invented or replaced by another value (never reuse a party's address as the property address, for example). Where it belongs, write exactly {{blank}}; it renders as a line to fill in by hand.",
     "",
+    checklist ? buildChecklistPromptBlock(checklist) : "",
     "CITATIONS — STRICT:",
     `- Do not cite any law, regulation, rulebook (pravilnik), by-law or article number, and do not name a specific regulation. Refer to the applicable law generically, e.g. ${GENERIC_LAW_EXAMPLE[input.language]}. References to this contract's own articles are allowed.`,
+    checklist
+      ? `- EXCEPTION for this employment contract: where the REQUIRED CONTENT rules allow an item to be replaced by a reference, you may name, by its kind, the employer's own work rulebook (e.g. "Pravilnik o radu poslodavca") or the collective agreement that applies. Never name any other regulation and never write an article number of a law; where an article of the employer's act or collective agreement must be named, write its number as {{blank}}.`
+      : "",
     "- No defined-term parentheticals such as \"(u daljem tekstu: …)\".",
     "- Do not use bracketed placeholders like [NAME]; if information is missing, use a neutral formulation.",
   ]
@@ -330,6 +355,7 @@ export function prepareContractRequest(input: ContractGenerationInput): Prepared
       requiredDateKeys,
       optionalDateKeys: [CONTRACT_DATE_KEY],
       forbidNet: isEmployment,
+      ...(checklist ? { allowEmployerActs: true } : {}),
       reflex: dialect.reflex,
       variety: dialect.variety,
       euroName: dialect.euroName,
@@ -445,6 +471,151 @@ export async function generateContractDocument(opts: {
     userPrompt = retryPrompt(opts.userPrompt, reply.content, record.errors)
   }
   return { ok: false, errors: lastErrors, attempts, tokensUsed, costUsd: Number(costUsd.toFixed(6)) }
+}
+
+/* ------------------------------------------------------------------ */
+/* Employment: draft, report, the program decides, redraft once         */
+/* ------------------------------------------------------------------ */
+
+export type ChecklistLog = {
+  jurisdiction: string
+  /** Missing after the first draft, then after the redraft (if any). */
+  missing_first: string[]
+  missing_final: string[]
+  outcomes: Record<string, number>
+  redrafted: boolean
+  /** The redraft was wanted but skipped: time budget spent, or it failed validation, or it lost items. */
+  redraft_skipped: null | "time_budget" | "validation_failed" | "not_better"
+  report_calls: number
+  report_failed: boolean
+  draft_calls: number
+  report_ms: number
+  redraft_ms: number
+}
+
+export type EmploymentGenerationResult = ContractGenerationResult & {
+  checklist: ContractChecklistResult | null
+  checklistLog: ChecklistLog | null
+}
+
+/**
+ * Employment with a content checklist. The draft goes through generateContractDocument as before;
+ * then one report call, and the program decides what is missing (lib/employmentChecklist.ts).
+ * Anything missing: ONE redraft naming the items, a second report, and the better of the two drafts
+ * (fewer missing; a tie goes to the redraft). Whatever is still missing is returned to be named to
+ * the user. The contract is never withheld for a missing item.
+ */
+export async function generateEmploymentWithChecklist(opts: {
+  call: ContractCall
+  /** The report call (JSON mode). */
+  reportCall: ContractCall
+  systemPrompt: string
+  userPrompt: string
+  validation: ValidationContext
+  fixed: PreparedContractRequest["fixed"]
+  checklist: Checklist
+  log?: (attempt: ContractAttempt) => void
+  /** No redraft once this much time has gone (route maxDuration is 60 s). */
+  redraftBudgetMs?: number
+  now?: () => number
+}): Promise<EmploymentGenerationResult> {
+  const now = opts.now ?? Date.now
+  const started = now()
+  const budget = opts.redraftBudgetMs ?? 30_000
+  const c = opts.checklist
+
+  const first = await generateContractDocument(opts)
+  if (!first.ok) return { ...first, checklist: null, checklistLog: null }
+
+  let tokensUsed = first.tokensUsed
+  let costUsd = first.costUsd
+  let reportCalls = 0
+  let reportFailed = false
+  let reportMs = 0
+  let redraftMs = 0
+  const attempts = [...first.attempts]
+
+  const report = async (doc: ContractDocument): Promise<ChecklistDecision | null> => {
+    const t0 = now()
+    reportCalls++
+    try {
+      const reply = await opts.reportCall(CHECKLIST_REPORT_SYSTEM_PROMPT, buildChecklistReportUserPrompt(c, draftText(doc)))
+      tokensUsed += reply.tokensUsed
+      costUsd += reply.costUsd
+      let parsed: unknown
+      try {
+        parsed = JSON.parse(reply.content)
+      } catch {
+        reportFailed = true
+        return null
+      }
+      return decideChecklist(parsed, c, doc)
+    } catch {
+      reportFailed = true
+      return null
+    } finally {
+      reportMs += now() - t0
+    }
+  }
+
+  let document = first.document
+  const firstDecision = await report(document)
+  let decision = firstDecision
+  let redrafted = false
+  let redraftSkipped: ChecklistLog["redraft_skipped"] = null
+
+  if (firstDecision && firstDecision.missing.length) {
+    if (now() - started > budget) {
+      redraftSkipped = "time_budget"
+    } else {
+      const t0 = now()
+      const second = await generateContractDocument({
+        ...opts,
+        userPrompt: buildRedraftPrompt(opts.userPrompt, first.document, c, firstDecision.missing),
+      })
+      redraftMs = now() - t0
+      tokensUsed += second.tokensUsed
+      costUsd += second.costUsd
+      attempts.push(...second.attempts.map((a) => ({ ...a, attempt: a.attempt + first.attempts.length })))
+      if (!second.ok) {
+        redraftSkipped = "validation_failed"
+      } else {
+        const secondDecision = await report(second.document)
+        if (secondDecision && secondDecision.missing.length <= firstDecision.missing.length) {
+          document = second.document
+          decision = secondDecision
+          redrafted = true
+        } else {
+          redraftSkipped = "not_better"
+        }
+      }
+    }
+  }
+
+  const outcomes: Record<string, number> = {}
+  for (const i of decision?.items ?? []) outcomes[i.outcome] = (outcomes[i.outcome] ?? 0) + 1
+
+  return {
+    ok: true,
+    document,
+    attempts,
+    tokensUsed,
+    costUsd: Number(costUsd.toFixed(6)),
+    checklist: checklistResult(c, decision, redrafted),
+    checklistLog: {
+      jurisdiction: c.jurisdiction,
+      missing_first: firstDecision?.missing ?? [],
+      missing_final: decision?.missing ?? [],
+      outcomes,
+      redrafted,
+      redraft_skipped: redraftSkipped,
+      report_calls: reportCalls,
+      report_failed: reportFailed,
+      draft_calls: attempts.length,
+      report_ms: reportMs,
+      redraft_ms: redraftMs,
+    },
+  }
 }
 
 export function toStoredContract(
