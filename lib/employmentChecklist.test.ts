@@ -16,11 +16,13 @@ import {
 } from "./contractGeneration"
 import {
   buildChecklistPromptBlock,
+  buildRedraftPrompt,
   CHECKLIST_REPORT_SYSTEM_PROMPT,
   decideChecklist,
   draftText,
   EMPLOYMENT_CHECKLISTS,
   employmentChecklist,
+  PARTY_ITEM_IDS,
   quoteInText,
   valueFromDetails,
 } from "./employmentChecklist"
@@ -482,6 +484,110 @@ test("given values: an unverified value triggers the redraft, which is told to b
   assert.match(prompts[1], /not in the details given above[\s\S]*\[sr33\.9\]/)
   assert.deepEqual(r.checklistLog?.unverified_first, ["sr33.9"])
   assert.equal(r.checklist?.redrafted, true)
+})
+
+test("parties pointer (HR 1b, live 2026-12-12): resolved by quoting the parties' entry, never trusted", () => {
+  const HR = EMPLOYMENT_CHECKLISTS.croatia
+  const d: ContractDocument = {
+    ...doc([
+      "Ugovorne strane ovog ugovora su Alfa d.o.o. kao poslodavac i Marko Marković kao radnik. Njihova prebivališta, odnosno sjedišta su navedena u uvodu ovog ugovora.",
+      "Radno vrijeme: {{blank}}.",
+    ]),
+    parties: [
+      { role: "Poslodavac", name: "Alfa d.o.o.", address: "Glavna ulica 1, Zagreb" },
+      { role: "Radnik", name: "Marko Marković", address: "Glavna ulica 2, Zagreb" },
+    ],
+  }
+  const given = ["Zagreb", "Alfa d.o.o.", "Glavna ulica 1, Zagreb", "Marko Marković", "Glavna ulica 2, Zagreb"]
+  const pointer = "Njihova prebivališta, odnosno sjedišta su navedena u uvodu ovog ugovora."
+  const partyLine = "Radnik, Marko Marković, Glavna ulica 2, Zagreb"
+  const out = (items: unknown[]) => decideChecklist({ items }, HR, d, given).items
+  // The pointer sentence alone carries no value: still unverified.
+  assert.equal(out([stated("hr15.1b", pointer)]).find((i) => i.id === "hr15.1b")?.outcome, "unverified")
+  // Quoting what it points at: found in the draft and the user's own address → stated.
+  assert.equal(out([stated("hr15.1b", partyLine)]).find((i) => i.id === "hr15.1b")?.outcome, "stated")
+  // A party line quoted for a non-party item (working hours) does not carry it.
+  assert.equal(out([stated("hr15.9", partyLine)]).find((i) => i.id === "hr15.9")?.outcome, "missing")
+  // "As stated above" about something not there: the quote must be in the draft.
+  assert.equal(out([stated("hr15.1b", "Radnik, Marko Marković, Ilica 5, Split")]).find((i) => i.id === "hr15.1b")?.outcome, "missing")
+  // A parties block whose address is not the user's: found, but not from the details.
+  const odd: ContractDocument = { ...d, parties: [d.parties[0], { role: "Radnik", name: "Marko Marković", address: "Ilica 5, Split" }] }
+  const oddLine = "Radnik, Marko Marković, Ilica 5, Split"
+  assert.equal(
+    decideChecklist({ items: [stated("hr15.1b", oddLine)] }, HR, odd, ["Glavna ulica 2, Zagreb"]).items.find((i) => i.id === "hr15.1b")?.outcome,
+    "unverified",
+  )
+  // Every party item id exists in its checklist.
+  const all = new Set(Object.values(EMPLOYMENT_CHECKLISTS).flatMap((c) => c.items.map((i) => i.id)))
+  for (const id of PARTY_ITEM_IDS) assert.ok(all.has(id), id)
+})
+
+test("Brčko l (live 2026-12-12): the item names the general act, so naming it with a {{blank}} is a blank", () => {
+  const BD = EMPLOYMENT_CHECKLISTS.bih_brcko
+  const ok = "Druge informacije u vezi s uslovima rada utvrđene su općim aktom poslodavca: {{blank}}."
+  const bare = "Drugi podaci u vezi s uslovima rada utvrđeni su općim aktom poslodavca."
+  const art = "Drugi podaci u vezi s uslovima rada uređeni su članom {{blank}} Pravilnika o radu poslodavca."
+  const out = (q: string, status = "by_reference") =>
+    decideChecklist(
+      { items: [{ id: "bd24.l", status, quote: q, reference: { kind: "employer_act", names: "act" } }] },
+      BD,
+      doc([q]),
+    ).items.find((i) => i.id === "bd24.l")?.outcome
+  assert.equal(out(ok), "blank")
+  assert.equal(out(ok, "blank"), "blank")
+  // No blank: a bare reference, which Brčko does not allow.
+  assert.equal(out(bare), "missing")
+  // A blank article number is still a reference.
+  assert.equal(out(art), "missing")
+  // Only the item that names the act: Brčko item g (working hours) with the same shape stays missing.
+  const g = "Raspored radnog vremena utvrđen je općim aktom poslodavca: {{blank}}."
+  assert.equal(
+    decideChecklist({ items: [{ id: "bd24.g2", status: "by_reference", quote: g, reference: { kind: "employer_act", names: "act" } }] }, BD, doc([g]))
+      .items.find((i) => i.id === "bd24.g2")?.outcome,
+    "missing",
+  )
+  // The drafting line says to write the conditions or a blank.
+  assert.match(buildChecklistPromptBlock(BD), /\[bd24\.l\][^\n]*write the conditions themselves, or \{\{blank\}\}/)
+})
+
+test("every drafting item line states the reference rule the program enforces", () => {
+  const C = EMPLOYMENT_CHECKLISTS
+  const line = (j: string, id: string) =>
+    buildChecklistPromptBlock(C[j]).split("\n").find((l) => l.startsWith(`- [${id}]`)) ?? ""
+  const NOT = /a reference to another act does NOT satisfy this item/
+  assert.match(line("bih_brcko", "bd24.l"), /does NOT satisfy/)
+  for (const i of C.montenegro.items) assert.match(line("montenegro", i.id), NOT, i.id)
+  assert.match(line("bih_fbih", "fb24.g1"), /corresponding ARTICLE/)
+  assert.match(line("bih_rs", "rs35.5a"), /PROVISIONS/)
+  assert.match(line("serbia", "sr33.11"), /names the act that governs it/)
+  assert.match(line("serbia", "sr33.1"), NOT)
+  assert.match(line("croatia", "hr15.6"), /names the act that governs it/)
+  assert.match(line("slovenia", "si31.7a"), /no particular act need be named/)
+  const redraft = buildRedraftPrompt("REQ", doc(["x"]), C.bih_brcko, ["bd24.l"])
+  assert.match(redraft, /counts as omitting it: replace that sentence, do not keep it/)
+  assert.match(redraft, /\[bd24\.l\][^\n]*does NOT satisfy/)
+})
+
+test("first draft: with the checklist the prompt asks for {{blank}}, names the defaults, and keeps given values", () => {
+  const on = prepareContractRequest({ ...input, contentChecklist: true })
+  assert.doesNotMatch(on.systemPrompt, /use a neutral formulation/)
+  assert.match(on.systemPrompt, /if information is missing, write \{\{blank\}\}/)
+  assert.match(on.systemPrompt, /VALUES — STRICT/)
+  assert.match(on.systemPrompt, /do not write a job description from the job title; do not assume full-time/)
+  assert.match(on.systemPrompt, /every value the Details do give is stated in full/)
+  // Other contracts keep the general rule.
+  assert.match(prepareContractRequest(input).systemPrompt, /use a neutral formulation/)
+  assert.match(prepareContractRequest({ ...input, documentKey: "lease", contentChecklist: true }).systemPrompt, /use a neutral formulation/)
+})
+
+test("given values: the lawyer's additional instructions count, phrase by phrase", () => {
+  const v = givenValueList("Beograd", [{ label: "Job title", value: "Komercijalista" }], "Probni rad 3 mjeseca, zabrana konkurencije 12 mjeseci.")
+  assert.deepEqual(v, ["Beograd", "Komercijalista", "Probni rad 3 mjeseca", "zabrana konkurencije 12 mjeseci"])
+  assert.ok(valueFromDetails("Probni rad traje 3 mjeseca.", v))
+  assert.deepEqual(
+    prepareContractRequest({ ...input, contentChecklist: true, additionalInstructions: "Probni rad 3 mjeseca" }).givenValues,
+    ["Beograd", "Alfa d.o.o.", "Probni rad 3 mjeseca"],
+  )
 })
 
 test("given values: every typed detail, no placeholders, bounded; only with the checklist", () => {
