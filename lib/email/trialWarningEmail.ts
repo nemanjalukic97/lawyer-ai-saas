@@ -146,7 +146,7 @@ export function buildTrialWarningEmail(input: TrialWarningEmailInput): EmailCont
   const copy = COPY[lang] ?? COPY.en
   const endDate = formatNiceDate(input.trialEndsAt, lang)
   const days = Math.max(0, Math.floor(input.daysRemaining))
-  const link = "https://legantis.app/dashboard/billing"
+  const link = "https://www.legantis.app/dashboard/billing"
   const body = copy.body(days, endDate)
 
   const html = `

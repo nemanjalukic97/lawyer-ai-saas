@@ -39,11 +39,11 @@ export const metadata: Metadata = {
     title: "Legantis | AI Legal Assistant for Balkan Lawyers",
     description:
       "AI-powered legal assistant for lawyers in Bosnia & Herzegovina, Serbia, Croatia, Montenegro and Slovenia.",
-    url: "https://legantis.app",
+    url: "https://www.legantis.app",
     siteName: "Legantis",
     images: [
       {
-        url: "https://legantis.app/og-image.png",
+        url: "https://www.legantis.app/og-image.png",
         width: 1200,
         height: 630,
         alt: "Legantis - AI Legal Assistant",
@@ -56,7 +56,7 @@ export const metadata: Metadata = {
     title: "Legantis | AI Legal Assistant for Balkan Lawyers",
     description:
       "AI-powered legal assistant for lawyers in Bosnia & Herzegovina, Serbia, Croatia, Montenegro and Slovenia.",
-    images: ["https://legantis.app/og-image.png"],
+    images: ["https://www.legantis.app/og-image.png"],
   },
   keywords: [
     "AI pravni asistent",
@@ -77,11 +77,11 @@ export const metadata: Metadata = {
     googleBot: { index: true, follow: true },
   },
   alternates: {
-    canonical: "https://legantis.app",
+    canonical: "https://www.legantis.app",
     languages: {
-      sr: "https://legantis.app",
-      bs: "https://legantis.app",
-      hr: "https://legantis.app",
+      sr: "https://www.legantis.app",
+      bs: "https://www.legantis.app",
+      hr: "https://www.legantis.app",
     },
   },
   verification: {

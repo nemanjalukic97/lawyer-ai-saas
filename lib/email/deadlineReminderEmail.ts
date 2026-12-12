@@ -257,7 +257,7 @@ export function buildDeadlineReminderEmail(input: DeadlineReminderEmailInput): E
   const dueDateText = formatNiceDate(input.deadline.dueDate, lang)
   const typeText = copy.typeLabels[input.deadline.deadlineType] ?? copy.typeLabels.other
 
-  const link = "https://legantis.app/dashboard/deadlines"
+  const link = "https://www.legantis.app/dashboard/deadlines"
   const subject = copy.subject(title, days)
 
   const relativeText = days === 0 ? copy.dueToday : copy.daysRemaining(days)

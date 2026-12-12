@@ -209,7 +209,7 @@ export function buildLegalArticlesNotificationEmail(
   const lang = normalizeLanguage(input.language)
   const copy = COPY[lang] ?? COPY.en
   const jurisdictionName = jurisdictionLabel(input.jurisdiction, copy)
-  const link = "https://legantis.app/dashboard/research"
+  const link = "https://www.legantis.app/dashboard/research"
   const subject = copy.subject
 
   const lawListHtml = input.laws
