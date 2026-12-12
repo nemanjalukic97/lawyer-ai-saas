@@ -8,6 +8,8 @@ export interface CallAIParams {
   jsonMode?: boolean
   /** Sampling temperature; 0.3 when omitted. */
   temperature?: number
+  /** Aborts the request (e.g. at a route's deadline); the call then throws OpenAICallError. */
+  signal?: AbortSignal
 }
 
 export interface CallAIResult {
@@ -40,6 +42,7 @@ export async function callAI({
   maxTokens = 4000,
   jsonMode = false,
   temperature = 0.3,
+  signal,
 }: CallAIParams): Promise<CallAIResult> {
   if (!apiKey || !openai) {
     throw new OpenAIConfigError("OPENAI_API_KEY is not set")
@@ -57,7 +60,7 @@ export async function callAI({
         { role: "system", content: systemPrompt },
         { role: "user", content: userPrompt },
       ],
-    })
+    }, signal ? { signal } : undefined)
 
     const choice = response.choices[0]
     const rawContent = choice?.message?.content

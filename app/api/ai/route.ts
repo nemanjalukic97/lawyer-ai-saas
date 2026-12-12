@@ -25,6 +25,7 @@ import {
 } from "@/lib/predictionLimitation"
 import { fetchLimitationAnchor, governingSpec, isLimitationClaimKind } from "@/lib/limitationAnchor"
 import { contractRetrievalPlan, type ContractRetrievalPlan } from "@/lib/contractAnchor"
+import { employmentChecklist } from "@/lib/employmentChecklist"
 import { readWireRoleDates } from "@/lib/limitationDates"
 import { NextRequest } from "next/server"
 
@@ -32,7 +33,9 @@ import { callAI, OpenAIConfigError, OpenAICallError } from "@/lib/openai"
 import {
   buildContractRagSystemPrompt,
   generateContractDocument,
+  generateEmploymentWithChecklist,
   type ContractGenerationResult,
+  type EmploymentGenerationResult,
 } from "@/lib/contractGeneration"
 import { supabaseAdmin } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
@@ -48,6 +51,8 @@ import { resolveRequestUiLanguage } from "@/lib/resolve-request-language"
 import { UI_LANGUAGE_CHOSEN_COOKIE, UI_LANGUAGE_COOKIE } from "@/lib/resolve-initial-language"
 
 export const maxDuration = 60
+/** Employment checklist: model calls are aborted this long after the request started. */
+const CONTRACT_DEADLINE_MS = 55_000
 
 type FeatureType =
   | "contract_generation"
@@ -113,6 +118,10 @@ interface AiRequestBody {
     requiredDateKeys?: string[]
     optionalDateKeys?: string[]
     forbidNet?: boolean
+    /** Employment in the wizard: the content checklist runs and the employer's rulebook may be named. */
+    allowEmployerActs?: boolean
+    /** Content checklist: the details the user typed, to tell their values from the model's. */
+    givenValues?: string[]
     reflex?: "ekavian" | "ijekavian" | null
     reflexAllow?: string[]
     variety?: "serbian" | "bosnian" | "croatian" | "montenegrin" | null
@@ -144,6 +153,10 @@ function readContractSpec(body: AiRequestBody): AiRequestBody["contract"] | null
     requiredDateKeys,
     optionalDateKeys,
     forbidNet: c.forbidNet === true,
+    allowEmployerActs: c.allowEmployerActs === true,
+    givenValues: Array.isArray(c.givenValues)
+      ? c.givenValues.filter((v): v is string => typeof v === "string").map((v) => v.slice(0, 300)).slice(0, 60)
+      : [],
     reflex: c.reflex === "ekavian" || c.reflex === "ijekavian" ? c.reflex : null,
     reflexAllow: Array.isArray(c.reflexAllow)
       ? c.reflexAllow.filter((w): w is string => typeof w === "string").slice(0, 500)
@@ -546,12 +559,13 @@ export async function POST(req: NextRequest) {
     let tokensUsed: number
     let costUsd: number
     let contractResult: ContractGenerationResult | null = null
+    let contractChecklist: EmploymentGenerationResult["checklist"] = null
 
     // Covers both branches below, including every contract retry.
     const aiStarted = Date.now()
     if (contractMode && contractSpec) {
-      contractResult = await generateContractDocument({
-        call: (s, u) => callAI({ systemPrompt: s, userPrompt: u, maxTokens: 8000, jsonMode: true }),
+      const contractOpts = {
+        call: (s: string, u: string) => callAI({ systemPrompt: s, userPrompt: u, maxTokens: 8000, jsonMode: true }),
         systemPrompt: finalSystemPrompt,
         userPrompt,
         validation: {
@@ -559,13 +573,14 @@ export async function POST(req: NextRequest) {
           requiredDateKeys: contractSpec.requiredDateKeys,
           optionalDateKeys: contractSpec.optionalDateKeys,
           forbidNet: contractSpec.forbidNet,
+          allowEmployerActs: contractSpec.allowEmployerActs,
           reflex: contractSpec.reflex,
           reflexAllow: contractSpec.reflexAllow,
           variety: contractSpec.variety,
           euroName: contractSpec.euroName,
         },
         fixed: contractSpec.fixed,
-        log: (a) => {
+        log: (a: { attempt: number; ok: boolean; errors: string[] }) => {
           if (!a.ok) {
             // Logged in production too: we want to learn which checks trip.
             console.warn(
@@ -574,13 +589,44 @@ export async function POST(req: NextRequest) {
             )
           }
         },
-      })
+      }
+      // Employment in the wizard: the labour act's content article as a checklist the program
+      // checks (lib/employmentChecklist.ts): draft, report, redraft once, name what is still missing.
+      const checklist =
+        featureType === "contract_generation" &&
+        contractSpec.documentKey === "employment" &&
+        contractSpec.allowEmployerActs
+          ? employmentChecklist(ragJurisdiction)
+          : null
+      let checklistLog: EmploymentGenerationResult["checklistLog"] = null
+      if (checklist) {
+        // Every model call is cut at 55 s after the request started (maxDuration is 60): what is
+        // left covers the response, the log write and a cold start. The redraft starts only with
+        // enough time left for one attempt and its report.
+        const deadlineAt = requestStarted + CONTRACT_DEADLINE_MS
+        const signal = AbortSignal.timeout(Math.max(1, deadlineAt - Date.now()))
+        const employment = await generateEmploymentWithChecklist({
+          ...contractOpts,
+          call: (s, u, sig) => callAI({ systemPrompt: s, userPrompt: u, maxTokens: 8000, jsonMode: true, signal: sig }),
+          reportCall: (s, u, sig) => callAI({ systemPrompt: s, userPrompt: u, maxTokens: 4000, jsonMode: true, signal: sig }),
+          checklist,
+          givenValues: contractSpec.givenValues ?? [],
+          signal,
+          deadlineAt,
+        })
+        contractResult = employment
+        contractChecklist = employment.checklist
+        checklistLog = employment.checklistLog
+      } else {
+        contractResult = await generateContractDocument(contractOpts)
+      }
       content = "document" in contractResult ? JSON.stringify(contractResult.document) : ""
       tokensUsed = contractResult.tokensUsed
       costUsd = contractResult.costUsd
       ragQueryLogMetadata = {
         ...(ragQueryLogMetadata ?? {}),
         contract_validation: contractResult.attempts,
+        ...(checklistLog ? { contract_checklist: checklistLog } : {}),
       }
     } else if (featureType === "case_prediction" && limitationFacts) {
       const guarded = await generatePredictionWithGuard({
@@ -750,6 +796,7 @@ export async function POST(req: NextRequest) {
       {
         content: cleanedContent,
         ...(contractResult && "document" in contractResult ? { document: contractResult.document } : {}),
+        ...(contractChecklist ? { checklist: contractChecklist } : {}),
         tokensUsed,
         costUsd,
         rag: ragMetadata,
