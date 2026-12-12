@@ -3,7 +3,7 @@
 Legantis — Slanje outreach mejlova advokatima (Gmail SMTP), SVE JURISDIKCIJE
 
 3-touch sekvenca (mejl1 → mejl2 nakon 4 dana → mejl3 nakon još 6 dana).
-Vodič se šalje kao link (https://legantis.app/vodic) sa UTM praćenjem — bez PDF privitka.
+Vodič se šalje kao link (https://www.legantis.app/vodic) sa UTM praćenjem — bez PDF privitka.
 
 POKRETANJE:
     python scripts/outreach/send_outreach.py           # dry run: 0 poslanih, CSV se ne mijenja
@@ -108,8 +108,8 @@ def load_credentials():
     return address, password
 
 
-SITE_URL = "https://legantis.app"
-VODIC_URL = "https://legantis.app/vodic"
+SITE_URL = "https://www.legantis.app"
+VODIC_URL = "https://www.legantis.app/vodic"
 
 MEJL1_WAIT_DAYS = 4
 MEJL2_WAIT_DAYS = 6
