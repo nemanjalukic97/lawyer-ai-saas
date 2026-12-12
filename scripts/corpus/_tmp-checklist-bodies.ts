@@ -22,7 +22,7 @@ const ENV_DIR = process.env.ENV_DIR ?? process.cwd()
 dotenv.config({ path: path.join(ENV_DIR, "scripts", "outreach", ".env"), quiet: true })
 dotenv.config({ path: path.join(ENV_DIR, ".env.local"), quiet: true })
 process.env.LEGAL_IDF_PERSIST_DISABLED = "1"
-const OUT = path.join(process.cwd(), "scripts", "out", "contract-checklist-bodies-evasive-2026-12-10.json")
+const OUT = path.join(process.cwd(), "scripts", "out", "contract-checklist-bodies-given-2026-12-12.json")
 
 type J = "serbia" | "croatia" | "bih_fbih" | "bih_rs" | "bih_brcko" | "montenegro" | "slovenia"
 type T = "employment" | "service" | "sales" | "lease" | "nda" | "partnership"
@@ -104,7 +104,7 @@ async function main() {
     const w = wizardInput("employment", j)
     const prepared = prepareContractRequest({
       documentKind: KIND.employment, documentKey: "employment", jurisdiction: j, secondaryJurisdiction: null, language: LANG[j],
-      documentNumber: null, placeOfSigning: PLACE[j], date: "2026-12-10", currency: DEFAULT_CURRENCY_BY_JURISDICTION[j],
+      documentNumber: null, placeOfSigning: PLACE[j], date: "2026-12-12", currency: DEFAULT_CURRENCY_BY_JURISDICTION[j],
       details: w.details, amounts: w.amounts, dates: w.dates, courtVenue: w.courtVenue, additionalInstructions: "", contentChecklist: true,
     })
     bodies[j] = {
@@ -122,6 +122,7 @@ async function main() {
         optionalDateKeys: prepared.validation.optionalDateKeys ?? [],
         forbidNet: prepared.validation.forbidNet === true,
         ...(prepared.validation.allowEmployerActs ? { allowEmployerActs: true } : {}),
+        ...(prepared.givenValues?.length ? { givenValues: prepared.givenValues } : {}),
         reflex: prepared.validation.reflex ?? null,
         reflexAllow: prepared.validation.reflexAllow ?? [],
         variety: prepared.validation.variety ?? null,

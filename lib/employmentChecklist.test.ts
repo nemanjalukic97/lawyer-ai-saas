@@ -8,7 +8,12 @@ import test from "node:test"
 
 import { CONTRACT_ANCHORS } from "./contractAnchor"
 import { validateContractDocument, type ContractDocument } from "./contractDocument"
-import { generateEmploymentWithChecklist, prepareContractRequest, type ContractGenerationInput } from "./contractGeneration"
+import {
+  generateEmploymentWithChecklist,
+  givenValueList,
+  prepareContractRequest,
+  type ContractGenerationInput,
+} from "./contractGeneration"
 import {
   buildChecklistPromptBlock,
   CHECKLIST_REPORT_SYSTEM_PROMPT,
@@ -17,6 +22,7 @@ import {
   EMPLOYMENT_CHECKLISTS,
   employmentChecklist,
   quoteInText,
+  valueFromDetails,
 } from "./employmentChecklist"
 import { foldForQuote } from "./claimKindDerivation"
 
@@ -161,6 +167,31 @@ test("FBiH: a reference must name the article; naming the act alone does not cur
   assert.equal(r.items.find((i) => i.id === "fb24.j")?.outcome, "missing")
 })
 
+test("SI 31(2) is satisfied by a reference to the kind of act; HR 15(2) still needs the act identified", () => {
+  const siClause = "Letni dopust se določi v skladu s kolektivno pogodbo ali splošnim aktom delodajalca."
+  const si = decideChecklist(
+    { items: [{ id: "si31.10", status: "by_reference", quote: siClause, reference: { kind: "collective_agreement", names: "none" } }] },
+    EMPLOYMENT_CHECKLISTS.slovenia,
+    doc([siClause]),
+  )
+  assert.equal(si.items.find((i) => i.id === "si31.10")?.outcome, "by_reference")
+  // Not curable: alineja 8 (osnovna plača) must be stated even in Slovenia.
+  const pay = "Osnovna plača se določi v skladu s kolektivno pogodbo."
+  const si8 = decideChecklist(
+    { items: [{ id: "si31.8", status: "by_reference", quote: pay, reference: { kind: "collective_agreement", names: "none" } }] },
+    EMPLOYMENT_CHECKLISTS.slovenia,
+    doc([pay]),
+  )
+  assert.equal(si8.items.find((i) => i.id === "si31.8")?.outcome, "missing")
+  const hrClause = "Godišnji odmor određuje se u skladu s kolektivnim ugovorom ili pravilnikom."
+  const hr = decideChecklist(
+    { items: [{ id: "hr15.6", status: "by_reference", quote: hrClause, reference: { kind: "collective_agreement", names: "none" } }] },
+    EMPLOYMENT_CHECKLISTS.croatia,
+    doc([hrClause]),
+  )
+  assert.equal(hr.items.find((i) => i.id === "hr15.6")?.outcome, "missing")
+})
+
 test("compound items are split: each part needs its own clause (SR 4 title without description)", () => {
   const title = "Zaposleni će obavljati poslove na radnom mestu Komercijalista."
   const r = decideChecklist(
@@ -267,15 +298,28 @@ const reportFor = (d: ContractDocument, missingIds: string[]) =>
       .map((i) => ({ id: i.id, status: "stated", quote: d.articles[0].body, reference: null })),
   })
 
-async function runWrapper(draftReplies: string[], reportReplies: string[], now?: () => number) {
+type WrapperExtra = Partial<Parameters<typeof generateEmploymentWithChecklist>[0]> & {
+  /** Runs before each stubbed call: e.g. advance a fake clock or abort the signal. */
+  onCall?: (kind: string) => void
+}
+
+async function runWrapper(draftReplies: string[], reportReplies: string[], extra: WrapperExtra = {}) {
   const p = prepareContractRequest({ ...input, contentChecklist: true })
   const calls: string[] = []
+  const prompts: string[] = []
+  const { onCall, ...opts } = extra
   const r = await generateEmploymentWithChecklist({
-    call: async (_s, u) => {
-      calls.push(`draft:${u.includes("It omits these items") ? "redraft" : "first"}`)
+    call: async (_s, u, signal) => {
+      const kind = `draft:${u.includes("Your previous contract was") ? "redraft" : "first"}`
+      onCall?.(kind)
+      if (signal?.aborted) throw new Error("aborted")
+      calls.push(kind)
+      prompts.push(u)
       return { content: draftReplies.shift() ?? "{}", tokensUsed: 1, costUsd: 0 }
     },
-    reportCall: async () => {
+    reportCall: async (_s, _u, signal) => {
+      onCall?.("report")
+      if (signal?.aborted) throw new Error("aborted")
       calls.push("report")
       return { content: reportReplies.shift() ?? "{}", tokensUsed: 1, costUsd: 0 }
     },
@@ -284,9 +328,9 @@ async function runWrapper(draftReplies: string[], reportReplies: string[], now?:
     validation: p.validation,
     fixed: p.fixed,
     checklist: SR,
-    now,
+    ...opts,
   })
-  return { r, calls }
+  return { r, calls, prompts }
 }
 
 test("complete first draft: two calls, nothing missing", async () => {
@@ -320,19 +364,136 @@ test("a redraft that fails validation keeps the first draft and names its gaps",
   const d = doc(completeBodies)
   const bad = JSON.stringify(doc(["Zarada iznosi 100.000 dinara."]))
   const { r, calls } = await runWrapper([JSON.stringify(d), bad, bad], [reportFor(d, ["sr33.3"])])
-  assert.deepEqual(calls, ["draft:first", "report", "draft:redraft", "draft:redraft"])
+  // The redraft makes ONE attempt: no validation retry inside the deadline.
+  assert.deepEqual(calls, ["draft:first", "report", "draft:redraft"])
   assert.ok(r.ok)
   assert.deepEqual(r.checklist?.missing, ["sr33.3"])
   assert.equal(r.checklistLog?.redraft_skipped, "validation_failed")
 })
 
-test("no redraft once the time budget is spent", async () => {
+test("deadline: no redraft starts without time for one attempt and its report", async () => {
+  // Request started at 0, deadline 55 s; the first draft and report end at 31 s: 24 s left < 25 s.
   let t = 0
   const d = doc(completeBodies)
-  const { r, calls } = await runWrapper([JSON.stringify(d)], [reportFor(d, ["sr33.3"])], () => (t += 20_000))
+  const { r, calls } = await runWrapper([JSON.stringify(d)], [reportFor(d, ["sr33.3"])], {
+    now: () => t,
+    deadlineAt: 55_000,
+    onCall: (k) => (t += k === "report" ? 14_000 : 17_000),
+  })
   assert.deepEqual(calls, ["draft:first", "report"])
   assert.equal(r.checklistLog?.redraft_skipped, "time_budget")
   assert.deepEqual(r.checklist?.missing, ["sr33.3"])
+})
+
+test("deadline: with time left the redraft runs; 25 s is enough to start", async () => {
+  let t = 0
+  const d1 = doc(completeBodies)
+  const d2 = doc([...completeBodies, "Stručna sprema: {{blank}}."])
+  const { r, calls } = await runWrapper([JSON.stringify(d1), JSON.stringify(d2)], [reportFor(d1, ["sr33.3"]), reportFor(d2, [])], {
+    now: () => t,
+    deadlineAt: 55_000,
+    onCall: (k) => (t += k === "report" ? 10_000 : 10_000),
+  })
+  assert.deepEqual(calls, ["draft:first", "report", "draft:redraft", "report"])
+  assert.equal(r.checklist?.redrafted, true)
+})
+
+test("deadline: aborted during the redraft, the first draft stands with its gaps named", async () => {
+  const ctrl = new AbortController()
+  const d = doc(completeBodies)
+  const { r, calls } = await runWrapper([JSON.stringify(d), JSON.stringify(d)], [reportFor(d, ["sr33.3"])], {
+    signal: ctrl.signal,
+    onCall: (k) => {
+      if (k === "draft:redraft") ctrl.abort()
+    },
+  })
+  assert.deepEqual(calls, ["draft:first", "report"])
+  assert.ok(r.ok && "document" in r)
+  assert.deepEqual(r.checklist?.missing, ["sr33.3"])
+  assert.equal(r.checklist?.redrafted, false)
+  assert.equal(r.checklistLog?.redraft_skipped, "deadline")
+})
+
+test("deadline: aborted during the redraft's report, the first draft stands", async () => {
+  const ctrl = new AbortController()
+  const d1 = doc(completeBodies)
+  const d2 = doc([...completeBodies, "Stručna sprema: {{blank}}."])
+  let reports = 0
+  const { r } = await runWrapper([JSON.stringify(d1), JSON.stringify(d2)], [reportFor(d1, ["sr33.3"]), reportFor(d2, [])], {
+    signal: ctrl.signal,
+    onCall: (k) => {
+      if (k === "report" && ++reports === 2) ctrl.abort()
+    },
+  })
+  assert.ok("document" in r && r.document.articles.length === 2, "first draft kept")
+  assert.deepEqual(r.checklist?.missing, ["sr33.3"])
+  assert.equal(r.checklistLog?.redraft_skipped, "deadline")
+})
+
+test("given values: a stated value must be a placeholder or one of the user's details", () => {
+  const given = ["Beograd", "Alfa d.o.o.", "Marko Marković", "Komercijalista", "Glavna ulica 2, Beograd", "Neodređeno vreme"]
+  // Case endings and Cyrillic still count as the user's value.
+  assert.ok(valueFromDetails("Zaposleni obavlja poslove komercijaliste.", given))
+  assert.ok(valueFromDetails("Ugovor se zaključuje sa Markom Markovićem.", given))
+  assert.ok(valueFromDetails("Запослени Марко Марковић, Главна улица 2, Београд.", given))
+  assert.ok(valueFromDetails("Radni odnos se zasniva na neodređeno vreme.", given))
+  // The user typed ekavian; the contract is ijekavian (RS, ME, FBiH, HR).
+  assert.ok(valueFromDetails("Ugovor se zaključuje na neodređeno vrijeme.", given))
+  assert.ok(valueFromDetails("Osnovna zarada iznosi {{amount:grossSalary}}.", given))
+  // Values the user never gave (live 2026-12-12).
+  assert.ok(!valueFromDetails("Radno vreme je puno radno vreme.", given))
+  assert.ok(!valueFromDetails("Opis poslova uključuje prodaju i promociju proizvoda.", given))
+  // Every word of a value must be there, and a number exactly.
+  assert.ok(!valueFromDetails("Prebivalište: Glavna ulica 7, Novi Sad.", given))
+  assert.ok(!valueFromDetails("Marko je zaposlen.", given))
+})
+
+test("given values: an invented value is unverified with its clause; without given values nothing changes", () => {
+  const full = "Radno vreme je puno radno vreme."
+  const title = "Naziv poslova je Komercijalista."
+  const report = { items: [stated("sr33.9", full), stated("sr33.4a", title)] }
+  const r = decideChecklist(report, SR, doc([full, title]), ["Komercijalista"])
+  const nine = r.items.find((i) => i.id === "sr33.9")
+  assert.equal(nine?.outcome, "unverified")
+  assert.equal(nine?.quote, full)
+  assert.equal(r.items.find((i) => i.id === "sr33.4a")?.outcome, "stated")
+  assert.ok(r.unverified.includes("sr33.9"))
+  assert.ok(!r.missing.includes("sr33.9"))
+  assert.equal(decideChecklist(report, SR, doc([full, title])).items.find((i) => i.id === "sr33.9")?.outcome, "stated")
+})
+
+test("given values: an unverified value triggers the redraft, which is told to blank it", async () => {
+  const full = "Radno vreme je puno radno vreme."
+  const d1 = doc([...completeBodies, full])
+  const d2 = doc([...completeBodies, "Radno vreme: {{blank}}."])
+  const items = (d: ContractDocument, nine: string) =>
+    JSON.stringify({
+      term: { kind: "indefinite", quote: "Ugovor se zaključuje na neodređeno vreme." },
+      items: SR.items.map((i) =>
+        i.id === "sr33.9"
+          ? { id: i.id, status: "stated", quote: nine, reference: null }
+          : { id: i.id, status: "blank", quote: d.articles[0].body.replace(/\.$/, "") + " {{blank}}", reference: null },
+      ),
+    })
+  const { r, calls, prompts } = await runWrapper([JSON.stringify(d1), JSON.stringify(d2)], [items(d1, full), items(d2, "Radno vreme: {{blank}}.")], {
+    givenValues: ["Beograd", "Knez Mihailova 1"],
+  })
+  assert.deepEqual(calls, ["draft:first", "report", "draft:redraft", "report"])
+  assert.match(prompts[1], /not in the details given above[\s\S]*\[sr33\.9\]/)
+  assert.deepEqual(r.checklistLog?.unverified_first, ["sr33.9"])
+  assert.equal(r.checklist?.redrafted, true)
+})
+
+test("given values: every typed detail, no placeholders, bounded; only with the checklist", () => {
+  const v = givenValueList("Beograd", [
+    { label: "Job title", value: " Komercijalista " },
+    { label: "Salary", value: "use {{amount:grossSalary}}" },
+    { label: "Empty", value: "" },
+  ])
+  assert.deepEqual(v, ["Beograd", "Komercijalista"])
+  assert.equal(givenValueList("x", Array.from({ length: 100 }, (_, i) => ({ label: "l", value: `v${i}` }))).length, 60)
+  assert.equal(prepareContractRequest(input).givenValues, undefined)
+  assert.deepEqual(prepareContractRequest({ ...input, contentChecklist: true }).givenValues, ["Beograd", "Alfa d.o.o."])
 })
 
 test("an unreadable report: the contract is returned, the check says it did not run", async () => {

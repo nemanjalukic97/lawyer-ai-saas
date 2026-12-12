@@ -159,6 +159,8 @@ export type PreparedContractRequest = {
   dates: Record<string, string>
   /** Fields we own and set after parsing, whatever the model returned. */
   fixed: Pick<ContractDocument, "documentNumber" | "place" | "date" | "legalBasis">
+  /** Content checklist only: every detail the user typed, to tell their values from the model's. */
+  givenValues?: string[]
 }
 
 export type AmountParseError = { key: string; label: string }
@@ -368,7 +370,17 @@ export function prepareContractRequest(input: ContractGenerationInput): Prepared
     amounts: rendered,
     dates,
     fixed,
+    ...(checklist ? { givenValues: givenValueList(input.placeOfSigning, input.details) } : {}),
   }
+}
+
+/** The details the user typed, trimmed and bounded, for the checklist's provenance check. */
+export function givenValueList(place: string, details: Array<{ label: string; value: string }>): string[] {
+  return [place, ...details.map((d) => d.value)]
+    .map((v) => (typeof v === "string" ? v.trim() : ""))
+    .filter((v) => v.length > 0 && !/\{\{/.test(v))
+    .map((v) => v.slice(0, 300))
+    .slice(0, 60)
 }
 
 /**
@@ -396,6 +408,8 @@ export function buildContractRagSystemPrompt(
 export type ContractCall = (
   systemPrompt: string,
   userPrompt: string,
+  /** Aborts the call at the request's deadline (employment checklist). */
+  signal?: AbortSignal,
 ) => Promise<{ content: string; tokensUsed: number; costUsd: number }>
 
 export type ContractAttempt = { attempt: number; ok: boolean; errors: string[] }
@@ -443,6 +457,9 @@ export async function generateContractDocument(opts: {
   validation: ValidationContext
   fixed: PreparedContractRequest["fixed"]
   log?: (attempt: ContractAttempt) => void
+  signal?: AbortSignal
+  /** 2 by default: one retry with the validation errors. */
+  maxAttempts?: number
 }): Promise<ContractGenerationResult> {
   const attempts: ContractAttempt[] = []
   let tokensUsed = 0
@@ -450,8 +467,9 @@ export async function generateContractDocument(opts: {
   let userPrompt = opts.userPrompt
   let lastErrors: string[] = []
 
-  for (let attempt = 1; attempt <= 2; attempt++) {
-    const reply = await opts.call(opts.systemPrompt, userPrompt)
+  const maxAttempts = opts.maxAttempts ?? 2
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const reply = await opts.call(opts.systemPrompt, userPrompt, opts.signal)
     tokensUsed += reply.tokensUsed
     costUsd += reply.costUsd
     const result = check(reply.content, opts.validation)
@@ -482,10 +500,16 @@ export type ChecklistLog = {
   /** Missing after the first draft, then after the redraft (if any). */
   missing_first: string[]
   missing_final: string[]
+  /** Stated values not in the user's details, after the first draft and finally. */
+  unverified_first: string[]
+  unverified_final: string[]
   outcomes: Record<string, number>
   redrafted: boolean
-  /** The redraft was wanted but skipped: time budget spent, or it failed validation, or it lost items. */
-  redraft_skipped: null | "time_budget" | "validation_failed" | "not_better"
+  /**
+   * The redraft was wanted but not used: too little time left to start it, the deadline cut it
+   * off, it failed validation, or it was no better.
+   */
+  redraft_skipped: null | "time_budget" | "deadline" | "validation_failed" | "not_better"
   report_calls: number
   report_failed: boolean
   draft_calls: number
@@ -500,10 +524,15 @@ export type EmploymentGenerationResult = ContractGenerationResult & {
 
 /**
  * Employment with a content checklist. The draft goes through generateContractDocument as before;
- * then one report call, and the program decides what is missing (lib/employmentChecklist.ts).
- * Anything missing: ONE redraft naming the items, a second report, and the better of the two drafts
- * (fewer missing; a tie goes to the redraft). Whatever is still missing is returned to be named to
- * the user. The contract is never withheld for a missing item.
+ * then one report call, and the program decides what is missing or unverified
+ * (lib/employmentChecklist.ts). Anything flagged: ONE redraft naming the items, a second report, and
+ * the better of the two drafts (fewer flagged; a tie goes to the redraft). Whatever is still flagged
+ * is returned to be named to the user. The contract is never withheld for a flagged item.
+ *
+ * Time: every model call gets `signal`, which the route aborts at its deadline (55 s after the
+ * request started, inside maxDuration 60). The redraft starts only with `redraftNeedsMs` left before
+ * `deadlineAt`, makes ONE attempt (no validation retry), and is dropped if the deadline cuts it or
+ * its report off: the first draft stands, its gaps named.
  */
 export async function generateEmploymentWithChecklist(opts: {
   call: ContractCall
@@ -515,14 +544,21 @@ export async function generateEmploymentWithChecklist(opts: {
   fixed: PreparedContractRequest["fixed"]
   checklist: Checklist
   log?: (attempt: ContractAttempt) => void
-  /** No redraft once this much time has gone (route maxDuration is 60 s). */
-  redraftBudgetMs?: number
+  /** The details the user typed (PreparedContractRequest.givenValues); omitted, values are not checked. */
+  givenValues?: string[]
+  /** Aborted by the caller at the deadline; every model call gets it. */
+  signal?: AbortSignal
+  /** Same clock as `now`: no redraft starts with less than `redraftNeedsMs` left before it. */
+  deadlineAt?: number
+  /** One draft attempt and one report; observed p90 about 10 s + 14 s. */
+  redraftNeedsMs?: number
   now?: () => number
 }): Promise<EmploymentGenerationResult> {
   const now = opts.now ?? Date.now
-  const started = now()
-  const budget = opts.redraftBudgetMs ?? 30_000
+  const deadlineAt = opts.deadlineAt ?? Number.POSITIVE_INFINITY
+  const needs = opts.redraftNeedsMs ?? 25_000
   const c = opts.checklist
+  const flagged = (d: ChecklistDecision) => d.missing.length + d.unverified.length
 
   const first = await generateContractDocument(opts)
   if (!first.ok) return { ...first, checklist: null, checklistLog: null }
@@ -539,7 +575,7 @@ export async function generateEmploymentWithChecklist(opts: {
     const t0 = now()
     reportCalls++
     try {
-      const reply = await opts.reportCall(CHECKLIST_REPORT_SYSTEM_PROMPT, buildChecklistReportUserPrompt(c, draftText(doc)))
+      const reply = await opts.reportCall(CHECKLIST_REPORT_SYSTEM_PROMPT, buildChecklistReportUserPrompt(c, draftText(doc)), opts.signal)
       tokensUsed += reply.tokensUsed
       costUsd += reply.costUsd
       let parsed: unknown
@@ -549,7 +585,7 @@ export async function generateEmploymentWithChecklist(opts: {
         reportFailed = true
         return null
       }
-      return decideChecklist(parsed, c, doc)
+      return decideChecklist(parsed, c, doc, opts.givenValues)
     } catch {
       reportFailed = true
       return null
@@ -564,29 +600,38 @@ export async function generateEmploymentWithChecklist(opts: {
   let redrafted = false
   let redraftSkipped: ChecklistLog["redraft_skipped"] = null
 
-  if (firstDecision && firstDecision.missing.length) {
-    if (now() - started > budget) {
+  if (firstDecision && flagged(firstDecision) > 0) {
+    if (deadlineAt - now() < needs || opts.signal?.aborted) {
       redraftSkipped = "time_budget"
     } else {
       const t0 = now()
-      const second = await generateContractDocument({
-        ...opts,
-        userPrompt: buildRedraftPrompt(opts.userPrompt, first.document, c, firstDecision.missing),
-      })
+      let second: ContractGenerationResult | null = null
+      try {
+        second = await generateContractDocument({
+          ...opts,
+          maxAttempts: 1,
+          userPrompt: buildRedraftPrompt(opts.userPrompt, first.document, c, firstDecision.missing, firstDecision.unverified),
+        })
+      } catch {
+        // The deadline (or the API) cut the redraft off: the first draft stands.
+        redraftSkipped = "deadline"
+      }
       redraftMs = now() - t0
-      tokensUsed += second.tokensUsed
-      costUsd += second.costUsd
-      attempts.push(...second.attempts.map((a) => ({ ...a, attempt: a.attempt + first.attempts.length })))
-      if (!second.ok) {
-        redraftSkipped = "validation_failed"
-      } else {
-        const secondDecision = await report(second.document)
-        if (secondDecision && secondDecision.missing.length <= firstDecision.missing.length) {
-          document = second.document
-          decision = secondDecision
-          redrafted = true
+      if (second) {
+        tokensUsed += second.tokensUsed
+        costUsd += second.costUsd
+        attempts.push(...second.attempts.map((a) => ({ ...a, attempt: a.attempt + first.attempts.length })))
+        if (!second.ok) {
+          redraftSkipped = "validation_failed"
         } else {
-          redraftSkipped = "not_better"
+          const secondDecision = await report(second.document)
+          if (secondDecision && flagged(secondDecision) <= flagged(firstDecision)) {
+            document = second.document
+            decision = secondDecision
+            redrafted = true
+          } else {
+            redraftSkipped = !secondDecision && opts.signal?.aborted ? "deadline" : "not_better"
+          }
         }
       }
     }
@@ -606,6 +651,8 @@ export async function generateEmploymentWithChecklist(opts: {
       jurisdiction: c.jurisdiction,
       missing_first: firstDecision?.missing ?? [],
       missing_final: decision?.missing ?? [],
+      unverified_first: firstDecision?.unverified ?? [],
+      unverified_final: decision?.unverified ?? [],
       outcomes,
       redrafted,
       redraft_skipped: redraftSkipped,

@@ -25,6 +25,8 @@ export function ContractChecklistPanel({ result }: { result: ContractChecklistRe
   const blank = by("blank")
   const ref = by("by_reference")
   const stated = by("stated")
+  const unverified = by("unverified")
+  const flagged = missing.length > 0 || unverified.length > 0
 
   const line = (i: ChecklistItemResult, extra?: string) => (
     <li key={i.id} className="leading-snug">
@@ -33,7 +35,7 @@ export function ContractChecklistPanel({ result }: { result: ContractChecklistRe
     </li>
   )
 
-  if (!missing.length && !blank.length && !ref.length) {
+  if (!flagged && !blank.length && !ref.length) {
     return (
       <div className="rounded-md border border-emerald-300 bg-emerald-50 p-3 text-sm dark:border-emerald-800 dark:bg-emerald-950/40" role="status">
         {t("contractForm.checklist.allStated", { ...vars, stated: stated.length })}
@@ -44,14 +46,14 @@ export function ContractChecklistPanel({ result }: { result: ContractChecklistRe
   return (
     <div
       className={`space-y-3 rounded-md border p-4 text-sm ${
-        missing.length ? "border-amber-300 bg-amber-50 dark:border-amber-700 dark:bg-amber-950/40" : "bg-muted/30"
+        flagged ? "border-amber-300 bg-amber-50 dark:border-amber-700 dark:bg-amber-950/40" : "bg-muted/30"
       }`}
       role="status"
     >
       <div>
         <p className="font-medium">{t("contractForm.checklist.title", vars)}</p>
         <p className="text-muted-foreground">
-          {missing.length
+          {flagged
             ? t("contractForm.checklist.lead", vars)
             : t("contractForm.checklist.allPresent", { ...vars, stated: stated.length, blank: blank.length, ref: ref.length })}
         </p>
@@ -65,6 +67,25 @@ export function ContractChecklistPanel({ result }: { result: ContractChecklistRe
             {missing.map((i) =>
               line(i, i.curable && result.cure ? t("contractForm.checklist.missingCurable", { where: result.cure.where }) : t("contractForm.checklist.missingNotCurable")),
             )}
+          </ul>
+        </div>
+      ) : null}
+
+      {unverified.length ? (
+        <div>
+          <p className="font-medium">{t("contractForm.checklist.unverifiedHeading")}</p>
+          <p className="text-muted-foreground">{t("contractForm.checklist.unverifiedNote")}</p>
+          <ul className="ml-4 list-disc space-y-1">
+            {unverified.map((i) => (
+              <li key={i.id} className="leading-snug">
+                <span className="font-medium">{i.point}</span> — «{i.words}»
+                {i.quote ? (
+                  <span className="block text-muted-foreground">
+                    {t("contractForm.checklist.inContract")}: “{i.quote}”
+                  </span>
+                ) : null}
+              </li>
+            ))}
           </ul>
         </div>
       ) : null}

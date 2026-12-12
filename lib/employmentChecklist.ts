@@ -27,6 +27,7 @@
  */
 
 import { foldForQuote } from "./claimKindDerivation"
+import { cyrillicToLatin } from "./serbianTransliteration"
 import type { ContractDocument } from "./contractDocument"
 
 export type ReferenceKind = "law" | "collective_agreement" | "employer_act" | "other"
@@ -49,8 +50,13 @@ export type CureRule = {
   /** Paragraph of the content article that allows the cure, e.g. "st. 2". */
   where: string
   kinds: ReferenceKind[]
-  /** "article": FBiH (odgovarajući član) and RS (одредбе) — the article itself, not only the act. */
-  mustName: "act" | "article"
+  /**
+   * "kind": SI 31(2) — "stranki lahko sklicujeta na veljavne zakone, kolektivne pogodbe oziroma splošne
+   *   akte delodajalca": a reference to that kind of act is enough, no particular act need be named.
+   * "act": SR (naznačiti akt) and HR (uputiti na odgovarajući … koji uređuje ta pitanja) — the act itself.
+   * "article": FBiH (odgovarajući član) and RS (одредбе) — the article itself, not only the act.
+   */
+  mustName: "kind" | "act" | "article"
   /** For the drafting prompt: what the contract writes in place of the item. */
   instruction: string
 }
@@ -266,9 +272,9 @@ export const EMPLOYMENT_CHECKLISTS: Record<string, Checklist> = {
     cure: {
       where: "odst. 2",
       kinds: ["law", "collective_agreement", "employer_act"],
-      mustName: "act",
+      mustName: "kind",
       instruction:
-        "For alineje 7, 9, 10 and 11 ONLY, instead of stating them the contract may refer to the collective agreement or the employer's general act that governs them, named by its kind. A generic \"in accordance with the law\" does not count. Every other alineja must be stated in the contract.",
+        "For alineje 7, 9, 10 and 11 ONLY, instead of stating them the contract may refer to the applicable laws, the collective agreements or the employer's general acts that govern them (odst. 2); no particular act need be named. Every other alineja must be stated in the contract.",
     },
     items: [
       it("si31.1", "1. odst., 1. alineja", "podatke o pogodbenih strankah z navedbo njunega prebivališča oziroma sedeža"),
@@ -323,18 +329,36 @@ export function buildChecklistPromptBlock(c: Checklist): string {
 }
 
 /** The user prompt for the one redraft: the original request, the draft, and the items it omits. */
-export function buildRedraftPrompt(userPrompt: string, previousDocument: ContractDocument, c: Checklist, missing: string[]): string {
+export function buildRedraftPrompt(
+  userPrompt: string,
+  previousDocument: ContractDocument,
+  c: Checklist,
+  missing: string[],
+  unverified: string[] = [],
+): string {
   const items = c.items.filter((i) => missing.includes(i.id))
+  const invented = c.items.filter((i) => unverified.includes(i.id))
   return [
     userPrompt,
     "",
     "Your previous contract was:",
     JSON.stringify(previousDocument).slice(0, 20000),
     "",
-    `It omits these items that ${c.actLabel}, ${c.articleLabel} requires:`,
-    ...items.map((i) => `${itemLine(i)}${i.curable && c.cure ? " (may be replaced by a reference, as the REQUIRED CONTENT rules say)" : ""}`),
-    "",
-    "Return the complete contract as the same JSON object. Add each listed item where it belongs (write {{blank}} where its value is not given) and keep everything else.",
+    ...(items.length
+      ? [
+          `It omits these items that ${c.actLabel}, ${c.articleLabel} requires:`,
+          ...items.map((i) => `${itemLine(i)}${i.curable && c.cure ? " (may be replaced by a reference, as the REQUIRED CONTENT rules say)" : ""}`),
+          "",
+        ]
+      : []),
+    ...(invented.length
+      ? [
+          "For these items it states a value that is not in the details given above. Replace each such value with {{blank}}, unless the value is in the details:",
+          ...invented.map(itemLine),
+          "",
+        ]
+      : []),
+    "Return the complete contract as the same JSON object. Add each omitted item where it belongs (write {{blank}} where its value is not given) and keep everything else.",
   ].join("\n")
 }
 
@@ -368,7 +392,7 @@ export const CHECKLIST_REPORT_SYSTEM_PROMPT = [
   "- A clause that only says the item is met, fulfilled, applies or will be set, without giving its value (e.g. \"the employee meets the required qualifications\"), does not carry the item: report it \"absent\".",
   "- \"quote\": copy, character for character, the sentence or clause of the CONTRACT that carries the item. No ellipsis, no paraphrase, no translation, no text from the item list. Empty string when absent.",
   "- \"stated\": the clause gives the item's value; {{date:…}}, {{amount:…}} and {{courtVenue}} are values the user gave, so a clause with them is stated. \"blank\": the clause carries the item but its value is the placeholder {{blank}}. \"by_reference\": instead of the value, the clause refers to another act for it. \"absent\": no clause carries the item.",
-  "- \"reference\" only with by_reference, otherwise null: the kind of act referred to (\"employer_act\" = the employer's work rulebook or other general act), and whether the clause names that act (\"act\"), names a specific article or provision of it (\"article\", also when the article number is {{blank}}), or neither (\"none\", e.g. \"in accordance with the law\").",
+  "- \"reference\" only with by_reference, otherwise null: the kind of act referred to (\"employer_act\" = the employer's work rulebook or other general act; where the clause refers to several kinds joined by \"or\", the first of them), and whether the clause names that act (\"act\"), names a specific article or provision of it (\"article\", also when the article number is {{blank}}), or neither (\"none\", e.g. \"in accordance with the law\").",
   "- \"term\": whether the contract is concluded for a fixed or an indefinite period, with the clause that says so.",
 ].join("\n")
 
@@ -376,7 +400,12 @@ export function buildChecklistReportUserPrompt(c: Checklist, text: string): stri
   return [`ITEMS (${c.actLabel}, ${c.articleLabel}):`, ...c.items.map(itemLine), "", "CONTRACT:", text].join("\n")
 }
 
-export type ItemOutcome = "stated" | "blank" | "by_reference" | "missing" | "not_applicable"
+/**
+ * "unverified": the clause is there and states a value, but the value is neither a placeholder nor
+ * one of the details the user typed — the model supplied it (seen live 2026-12-12: "puno radno vreme",
+ * a job description nobody gave). Named to the lawyer to check; asked to be blanked in the redraft.
+ */
+export type ItemOutcome = "stated" | "blank" | "by_reference" | "missing" | "not_applicable" | "unverified"
 
 export type ChecklistItemResult = {
   id: string
@@ -386,11 +415,14 @@ export type ChecklistItemResult = {
   outcome: ItemOutcome
   /** by_reference with the article number left {{blank}} for the lawyer. */
   articleToFill?: boolean
+  /** unverified only: the contract's clause, so the lawyer sees the value to check. */
+  quote?: string
 }
 
 export type ChecklistDecision = {
   items: ChecklistItemResult[]
   missing: string[]
+  unverified: string[]
   term: "fixed" | "indefinite" | "unclear"
 }
 
@@ -420,10 +452,40 @@ export function quoteInText(quote: unknown, foldedText: string): boolean {
   })
 }
 
+/** Words for the provenance check: Latin, lower case, and ijekavian folded to ekavian ("vrijeme" = "vreme"). */
+const valueWords = (s: string): string[] =>
+  (cyrillicToLatin(s.normalize("NFC")).toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).map((w) => w.replace(/ije/g, "e").replace(/je/g, "e"))
+
+/** A word of the user's value against a word of the contract: digits and short words exactly, longer words by stem (case endings). */
+function wordFromValue(v: string, w: string): boolean {
+  if (/^\p{N}+$/u.test(v) || v.length <= 4) return w === v
+  const stem = v.slice(0, Math.max(4, v.length - 2))
+  return w.startsWith(stem) && w.length <= v.length + 4
+}
+
+/**
+ * True when a stated clause carries a placeholder or one of the user's own values: every word (3+
+ * letters, or a number) of one given value appears in the clause, allowing case endings
+ * ("Komercijalista" → "komercijaliste") and Cyrillic for Latin. This compares the user's own entries,
+ * not legal prose, and only decides whether a stated value came from them.
+ */
+export function valueFromDetails(quote: string, given: string[]): boolean {
+  if (PLACEHOLDER.test(quote)) return true
+  const words = valueWords(quote)
+  return given.some((g) => {
+    const vw = valueWords(g).filter((w) => w.length >= 3 || /^\p{N}+$/u.test(w))
+    return vw.length > 0 && vw.every((v) => words.some((w) => wordFromValue(v, w)))
+  })
+}
+
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v)
 
-/** The program decides each item from the model's report and the draft; the model's verdict is not read. */
-export function decideChecklist(report: unknown, c: Checklist, draft: ContractDocument): ChecklistDecision {
+/**
+ * The program decides each item from the model's report and the draft; the model's verdict is not read.
+ * With `given` (the details the user typed), a stated value that is neither a placeholder nor one of
+ * them is "unverified".
+ */
+export function decideChecklist(report: unknown, c: Checklist, draft: ContractDocument, given?: string[]): ChecklistDecision {
   const folded = foldForQuote(draftText(draft))
   const r = isObj(report) ? report : {}
   const termRaw = isObj(r.term) ? r.term : {}
@@ -444,12 +506,16 @@ export function decideChecklist(report: unknown, c: Checklist, draft: ContractDo
     const quote = e.quote as string
     // Stated or blank is the program's call, from the quote: the model labels any placeholder "blank",
     // but {{date:…}} and {{amount:…}} are the user's values. Only {{blank}} is a line to fill in.
-    if (e.status === "stated" || e.status === "blank") return { ...base, outcome: BLANK.test(quote) ? "blank" : "stated" }
+    if (e.status === "stated" || e.status === "blank") {
+      if (BLANK.test(quote)) return { ...base, outcome: "blank" }
+      if (given && !valueFromDetails(quote, given)) return { ...base, outcome: "unverified", quote }
+      return { ...base, outcome: "stated" }
+    }
     if (e.status === "by_reference") {
       const ref = isObj(e.reference) ? e.reference : {}
       const kindOk = c.cure !== null && c.cure.kinds.includes(ref.kind as ReferenceKind)
       const names = ref.names === "article" ? 2 : ref.names === "act" ? 1 : 0
-      const needed = c.cure?.mustName === "article" ? 2 : 1
+      const needed = c.cure?.mustName === "article" ? 2 : c.cure?.mustName === "act" ? 1 : 0
       if (i.curable && kindOk && names >= needed) {
         return BLANK.test(quote) ? { ...base, outcome: "by_reference", articleToFill: true } : { ...base, outcome: "by_reference" }
       }
@@ -457,7 +523,12 @@ export function decideChecklist(report: unknown, c: Checklist, draft: ContractDo
     }
     return { ...base, outcome: "missing" }
   })
-  return { items, missing: items.filter((x) => x.outcome === "missing").map((x) => x.id), term }
+  return {
+    items,
+    missing: items.filter((x) => x.outcome === "missing").map((x) => x.id),
+    unverified: items.filter((x) => x.outcome === "unverified").map((x) => x.id),
+    term,
+  }
 }
 
 /** What the response carries for the wizard's panel. */
@@ -466,12 +537,14 @@ export type ContractChecklistResult = {
   actLabel: string
   articleLabel: string
   /** null: the article allows no cure. */
-  cure: { where: string; points: string[]; mustName: "act" | "article" } | null
+  cure: { where: string; points: string[]; mustName: "kind" | "act" | "article" } | null
   /** false: the report could not be read; nothing was decided. */
   checked: boolean
   redrafted: boolean
   items: ChecklistItemResult[]
   missing: string[]
+  /** Stated values that are not in the user's details: for the lawyer to check. */
+  unverified: string[]
 }
 
 export function checklistResult(c: Checklist, decision: ChecklistDecision | null, redrafted: boolean): ContractChecklistResult {
@@ -484,5 +557,6 @@ export function checklistResult(c: Checklist, decision: ChecklistDecision | null
     redrafted,
     items: decision?.items ?? [],
     missing: decision?.missing ?? [],
+    unverified: decision?.unverified ?? [],
   }
 }

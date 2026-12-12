@@ -51,6 +51,8 @@ import { resolveRequestUiLanguage } from "@/lib/resolve-request-language"
 import { UI_LANGUAGE_CHOSEN_COOKIE, UI_LANGUAGE_COOKIE } from "@/lib/resolve-initial-language"
 
 export const maxDuration = 60
+/** Employment checklist: model calls are aborted this long after the request started. */
+const CONTRACT_DEADLINE_MS = 55_000
 
 type FeatureType =
   | "contract_generation"
@@ -118,6 +120,8 @@ interface AiRequestBody {
     forbidNet?: boolean
     /** Employment in the wizard: the content checklist runs and the employer's rulebook may be named. */
     allowEmployerActs?: boolean
+    /** Content checklist: the details the user typed, to tell their values from the model's. */
+    givenValues?: string[]
     reflex?: "ekavian" | "ijekavian" | null
     reflexAllow?: string[]
     variety?: "serbian" | "bosnian" | "croatian" | "montenegrin" | null
@@ -150,6 +154,9 @@ function readContractSpec(body: AiRequestBody): AiRequestBody["contract"] | null
     optionalDateKeys,
     forbidNet: c.forbidNet === true,
     allowEmployerActs: c.allowEmployerActs === true,
+    givenValues: Array.isArray(c.givenValues)
+      ? c.givenValues.filter((v): v is string => typeof v === "string").map((v) => v.slice(0, 300)).slice(0, 60)
+      : [],
     reflex: c.reflex === "ekavian" || c.reflex === "ijekavian" ? c.reflex : null,
     reflexAllow: Array.isArray(c.reflexAllow)
       ? c.reflexAllow.filter((w): w is string => typeof w === "string").slice(0, 500)
@@ -593,10 +600,19 @@ export async function POST(req: NextRequest) {
           : null
       let checklistLog: EmploymentGenerationResult["checklistLog"] = null
       if (checklist) {
+        // Every model call is cut at 55 s after the request started (maxDuration is 60): what is
+        // left covers the response, the log write and a cold start. The redraft starts only with
+        // enough time left for one attempt and its report.
+        const deadlineAt = requestStarted + CONTRACT_DEADLINE_MS
+        const signal = AbortSignal.timeout(Math.max(1, deadlineAt - Date.now()))
         const employment = await generateEmploymentWithChecklist({
           ...contractOpts,
-          reportCall: (s, u) => callAI({ systemPrompt: s, userPrompt: u, maxTokens: 4000, jsonMode: true }),
+          call: (s, u, sig) => callAI({ systemPrompt: s, userPrompt: u, maxTokens: 8000, jsonMode: true, signal: sig }),
+          reportCall: (s, u, sig) => callAI({ systemPrompt: s, userPrompt: u, maxTokens: 4000, jsonMode: true, signal: sig }),
           checklist,
+          givenValues: contractSpec.givenValues ?? [],
+          signal,
+          deadlineAt,
         })
         contractResult = employment
         contractChecklist = employment.checklist

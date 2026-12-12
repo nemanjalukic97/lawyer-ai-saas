@@ -47,6 +47,7 @@ export async function requestContractDocument(opts: {
         optionalDateKeys: prepared.validation.optionalDateKeys ?? [],
         forbidNet: prepared.validation.forbidNet === true,
         ...(prepared.validation.allowEmployerActs ? { allowEmployerActs: true } : {}),
+        ...(prepared.givenValues?.length ? { givenValues: prepared.givenValues } : {}),
         reflex: prepared.validation.reflex ?? null,
         reflexAllow: prepared.validation.reflexAllow ?? [],
         variety: prepared.validation.variety ?? null,
