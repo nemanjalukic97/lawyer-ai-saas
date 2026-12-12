@@ -317,7 +317,11 @@ export function prepareContractRequest(input: ContractGenerationInput): Prepared
       ? `- EXCEPTION for this employment contract: where the REQUIRED CONTENT rules allow an item to be replaced by a reference, you may name, by its kind, the employer's own work rulebook (e.g. "Pravilnik o radu poslodavca") or the collective agreement that applies. Never name any other regulation and never write an article number of a law; where an article of the employer's act or collective agreement must be named, write its number as {{blank}}.`
       : "",
     "- No defined-term parentheticals such as \"(u daljem tekstu: …)\".",
-    "- Do not use bracketed placeholders like [NAME]; if information is missing, use a neutral formulation.",
+    checklist
+      ? // A "neutral formulation" of working time is "full-time": the checklist's first drafts invented
+        // terms 7 of 7 (2026-12-12) while this line asked for one. With the checklist, missing is {{blank}}.
+        "- Do not use bracketed placeholders like [NAME]; if information is missing, write {{blank}}."
+      : "- Do not use bracketed placeholders like [NAME]; if information is missing, use a neutral formulation.",
   ]
 
   const user: string[] = [
@@ -370,13 +374,22 @@ export function prepareContractRequest(input: ContractGenerationInput): Prepared
     amounts: rendered,
     dates,
     fixed,
-    ...(checklist ? { givenValues: givenValueList(input.placeOfSigning, input.details) } : {}),
+    ...(checklist ? { givenValues: givenValueList(input.placeOfSigning, input.details, input.additionalInstructions) } : {}),
   }
 }
 
-/** The details the user typed, trimmed and bounded, for the checklist's provenance check. */
-export function givenValueList(place: string, details: Array<{ label: string; value: string }>): string[] {
-  return [place, ...details.map((d) => d.value)]
+/**
+ * The details the user typed, trimmed and bounded, for the checklist's provenance check. The lawyer's
+ * additional instructions count too, phrase by phrase ("Probni rad 3 mjeseca, …"): a clause they asked
+ * for is theirs, not the model's.
+ */
+export function givenValueList(
+  place: string,
+  details: Array<{ label: string; value: string }>,
+  additionalInstructions?: string | null,
+): string[] {
+  const phrases = (additionalInstructions ?? "").split(/[.;,\n]+/)
+  return [place, ...details.map((d) => d.value), ...phrases]
     .map((v) => (typeof v === "string" ? v.trim() : ""))
     .filter((v) => v.length > 0 && !/\{\{/.test(v))
     .map((v) => v.slice(0, 300))

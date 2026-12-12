@@ -44,6 +44,12 @@ export type ChecklistItem = {
   curable: boolean
   /** Applies only to a fixed-term or only to an indefinite contract. */
   appliesWhen?: "fixed_term" | "indefinite"
+  /**
+   * The item's own words name the act that sets its value (Brčko l: "druge podatke u vezi s uslovima
+   * rada utvrđenim općim aktom poslodavca"), so a faithful clause names that act too. Such a clause
+   * with {{blank}} for the conditions is a blank, not a reference — unless it points to an article.
+   */
+  namesAct?: true
 }
 
 export type CureRule = {
@@ -228,7 +234,7 @@ export const EMPLOYMENT_CHECKLISTS: Record<string, Checklist> = {
       it("bd24.i", "st. 1 tačka i", "naknadi plate"),
       it("bd24.j", "st. 1 tačka j", "trajanju godišnjeg odmora"),
       it("bd24.k", "st. 1 tačka k", "otkaznom roku"),
-      it("bd24.l", "st. 1 tačka l", "druge podatke u vezi s uslovima rada utvrđenim općim aktom poslodavca"),
+      { ...it("bd24.l", "st. 1 tačka l", "druge podatke u vezi s uslovima rada utvrđenim općim aktom poslodavca"), namesAct: true },
     ],
   },
   montenegro: {
@@ -301,6 +307,22 @@ export const EMPLOYMENT_CHECKLISTS: Record<string, Checklist> = {
   },
 }
 
+/**
+ * Items about the parties' names, seats and residences. Only these may be carried by the parties block
+ * at the head of the contract (an article that says "navedena u uvodu" points there). Any other item
+ * quoted only from the parties block is missing: a party line holds the user's values and would
+ * otherwise pass the provenance check for, say, working hours.
+ */
+export const PARTY_ITEM_IDS: ReadonlySet<string> = new Set([
+  "sr33.1", "sr33.2a", "sr33.2b",
+  "hr15.1a", "hr15.1b",
+  "fb24.a", "fb24.b1", "fb24.b2",
+  "rs35.1", "rs35.2a", "rs35.2c",
+  "bd24.a", "bd24.b1", "bd24.b2",
+  "me31.1", "me31.2a", "me31.2b",
+  "si31.1",
+])
+
 export function employmentChecklist(jurisdiction: string | null | undefined): Checklist | null {
   if (!jurisdiction || !Object.prototype.hasOwnProperty.call(EMPLOYMENT_CHECKLISTS, jurisdiction)) return null
   return EMPLOYMENT_CHECKLISTS[jurisdiction]
@@ -315,13 +337,45 @@ function itemLine(i: ChecklistItem): string {
 /* Drafting                                                            */
 /* ------------------------------------------------------------------ */
 
+/**
+ * The rule the program enforces, said on the item itself: whether a reference may stand in for it
+ * here, and what that reference must name. Brčko l ("…utvrđenim općim aktom poslodavca") was drafted
+ * as a reference while the rule sat in one line at the end of the block, and the redraft kept it.
+ */
+export function referenceRule(i: ChecklistItem, c: Checklist): string {
+  if (i.namesAct && (!i.curable || !c.cure)) {
+    return "the item names the act that sets these conditions, but a reference to that act does NOT satisfy it: write the conditions themselves, or {{blank}} where they go"
+  }
+  if (!i.curable || !c.cure) {
+    return "a reference to another act does NOT satisfy this item in this jurisdiction: write the value, or {{blank}} where it goes"
+  }
+  switch (c.cure.mustName) {
+    case "article":
+      return c.jurisdiction === "bih_rs"
+        ? "may be replaced by a reference only if it names the PROVISIONS of the employer's general act or collective agreement that govern it, with the article number written as {{blank}}; naming the act alone does not satisfy it"
+        : "may be replaced by a reference only if it names the corresponding ARTICLE of the collective agreement or the employer's work rulebook, with the article number written as {{blank}}; naming the act alone does not satisfy it"
+    case "act":
+      return "may be replaced by a reference only if it names the act that governs it (the employer's work rulebook or the collective agreement, by its kind); \"in accordance with the law\" does not satisfy it"
+    case "kind":
+      return "may be replaced by a reference to the applicable laws, the collective agreements or the employer's general acts; no particular act need be named"
+  }
+}
+
+function draftItemLine(i: ChecklistItem, c: Checklist): string {
+  return `${itemLine(i)} — ${referenceRule(i, c)}`
+}
+
 /** Appended to the drafting system prompt: the items as the article enumerates them. */
 export function buildChecklistPromptBlock(c: Checklist): string {
   return [
     `REQUIRED CONTENT — STRICT (${c.actLabel}, ${c.articleLabel}): the law requires the employment contract to contain each item below. The items are quoted from the act; write them in the contract's own language.`,
-    ...c.items.map(itemLine),
+    ...c.items.map((i) => draftItemLine(i, c)),
     "- Cover every item in the contract. Where the details give no value for an item, still include the item and write {{blank}} where its value goes. Never invent a value and never leave an item out.",
     "- Never write that a requirement is met, fulfilled, applies or will be set (e.g. \"the employee meets the required qualifications\") in place of the item's value: give the value, or write {{blank}} where it goes.",
+    "VALUES — STRICT: state as a value ONLY what the Details, the lawyer's additional instructions, the placeholders or the parties give. Everything else is written as {{blank}}:",
+    "- do not write a job description from the job title; do not assume full-time or part-time, a number of hours or a schedule; do not state a qualification, annual leave, notice period, pay component, pay date or collective agreement that the details do not give;",
+    "- a {{blank}} the lawyer fills in is correct; a plausible or customary value is wrong, however reasonable it looks;",
+    "- every value the Details do give is stated in full where it belongs, never replaced by {{blank}}.",
     c.cure
       ? `- ${c.cure.instruction}`
       : `- This article allows no item to be replaced by a reference to another act: state every item in the contract itself.`,
@@ -347,14 +401,15 @@ export function buildRedraftPrompt(
     ...(items.length
       ? [
           `It omits these items that ${c.actLabel}, ${c.articleLabel} requires:`,
-          ...items.map((i) => `${itemLine(i)}${i.curable && c.cure ? " (may be replaced by a reference, as the REQUIRED CONTENT rules say)" : ""}`),
+          "(A reference to another act in place of an item that does not allow one, or one that names less than the item requires, counts as omitting it: replace that sentence, do not keep it.)",
+          ...items.map((i) => draftItemLine(i, c)),
           "",
         ]
       : []),
     ...(invented.length
       ? [
           "For these items it states a value that is not in the details given above. Replace each such value with {{blank}}, unless the value is in the details:",
-          ...invented.map(itemLine),
+          ...invented.map((i) => draftItemLine(i, c)),
           "",
         ]
       : []),
@@ -394,6 +449,7 @@ export const CHECKLIST_REPORT_SYSTEM_PROMPT = [
   "- \"stated\": the clause gives the item's value; {{date:…}}, {{amount:…}} and {{courtVenue}} are values the user gave, so a clause with them is stated. \"blank\": the clause carries the item but its value is the placeholder {{blank}}. \"by_reference\": instead of the value, the clause refers to another act for it. \"absent\": no clause carries the item.",
   "- \"reference\" only with by_reference, otherwise null: the kind of act referred to (\"employer_act\" = the employer's work rulebook or other general act; where the clause refers to several kinds joined by \"or\", the first of them), and whether the clause names that act (\"act\"), names a specific article or provision of it (\"article\", also when the article number is {{blank}}), or neither (\"none\", e.g. \"in accordance with the law\").",
   "- \"term\": whether the contract is concluded for a fixed or an indefinite period, with the clause that says so.",
+  "- Parties: for an item about a party's name, seat or residence, where the articles only refer to the parties given at the head of the contract (e.g. \"stated in the introduction\"), quote that party's entry from the head of the contract (the line with its role, name and address) and report it stated. For any other item, never quote the head of the contract.",
 ].join("\n")
 
 export function buildChecklistReportUserPrompt(c: Checklist, text: string): string {
@@ -428,6 +484,8 @@ export type ChecklistDecision = {
 
 const PLACEHOLDER = /\{\{[^}]*\}\}/
 const BLANK = /\{\{\s*blank\s*\}\}/i
+/** An article pointer: čl., član, članom, članak, člen, and the Cyrillic члан. */
+const ARTICLE_WORD = /(^|[^\p{L}])(čl|cl|чл)(an|en|ан)?\p{L}*\.?(?=[^\p{L}]|$)/iu
 
 /**
  * True when the quote is in the folded text with letters on neither side of the match: a quote that
@@ -487,6 +545,8 @@ const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 
  */
 export function decideChecklist(report: unknown, c: Checklist, draft: ContractDocument, given?: string[]): ChecklistDecision {
   const folded = foldForQuote(draftText(draft))
+  // The contract without its head (title and parties): where every non-party item must be found.
+  const foldedBody = foldForQuote(draftText({ ...draft, title: "", parties: [] }))
   const r = isObj(report) ? report : {}
   const termRaw = isObj(r.term) ? r.term : {}
   const term: ChecklistDecision["term"] =
@@ -503,6 +563,9 @@ export function decideChecklist(report: unknown, c: Checklist, draft: ContractDo
     }
     const e = reported.get(i.id)
     if (!e || !quoteInText(e.quote, folded)) return { ...base, outcome: "missing" }
+    // Found only in the head of the contract: that carries the parties' names and addresses and
+    // nothing else, so it counts for a party item only (and then still needs the user's value).
+    if (!PARTY_ITEM_IDS.has(i.id) && !quoteInText(e.quote, foldedBody)) return { ...base, outcome: "missing" }
     const quote = e.quote as string
     // Stated or blank is the program's call, from the quote: the model labels any placeholder "blank",
     // but {{date:…}} and {{amount:…}} are the user's values. Only {{blank}} is a line to fill in.
@@ -519,6 +582,10 @@ export function decideChecklist(report: unknown, c: Checklist, draft: ContractDo
       if (i.curable && kindOk && names >= needed) {
         return BLANK.test(quote) ? { ...base, outcome: "by_reference", articleToFill: true } : { ...base, outcome: "by_reference" }
       }
+      // An item whose own words name the act (Brčko l): "…utvrđene su općim aktom poslodavca: {{blank}}"
+      // is the item with its value left to fill in. A blank article number ("članom {{blank}}") is
+      // still a reference, which this item does not allow.
+      if (i.namesAct && BLANK.test(quote) && !ARTICLE_WORD.test(quote)) return { ...base, outcome: "blank" }
       return { ...base, outcome: "missing" }
     }
     return { ...base, outcome: "missing" }
