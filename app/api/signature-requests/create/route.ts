@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server"
-import { getSubscriptionContextForUser } from "@/app/dashboard/lib/getEntitlementPlan"
-import { getMaxActiveSignatureRequests } from "@/app/dashboard/lib/entitlements"
+import { getSubscriptionContextForUser } from "@/app/(app)/dashboard/lib/getEntitlementPlan"
+import { getMaxActiveSignatureRequests } from "@/app/(app)/dashboard/lib/entitlements"
 import { getSiteUrl } from "@/lib/site-url"
 import { sendSignatureRequestEmail } from "@/lib/email/signatureEmails"
 

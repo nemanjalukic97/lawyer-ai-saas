@@ -1,4 +1,4 @@
-import { getEntitlementPlanForUser } from "@/app/dashboard/lib/getEntitlementPlan"
+import { getEntitlementPlanForUser } from "@/app/(app)/dashboard/lib/getEntitlementPlan"
 import { createClient } from "@/lib/supabase/server"
 
 type RouteContext = {
