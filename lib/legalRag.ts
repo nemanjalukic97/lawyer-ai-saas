@@ -3595,9 +3595,24 @@ export function formatContextBlock(chunks: LegalChunk[]): string {
  * article: the letter is kept. One letter, glued to the number or after one
  * dot, and not followed by another letter or digit. "133. c" (dot, space) is
  * read as 133: it cannot be told from "čl. 133. i 134.".
+ *
+ * The article word is matched as a whole word in its inflected forms too
+ * ("prema članu 376", "člena 352", "u skladu sa članom 376", "члану 26"): the
+ * word must be followed by a space and a number, so "članova", "članci" or the
+ * word alone never match. "čl. 387–393" also captures the range end (group 2).
  */
 const ARTICLE_REFERENCE =
-  /(?<![\p{L}\p{N}])(?:Članak|Članka|Članku|Člankom|Član|Člen|Čl\.|Члан|Чл\.|Art\.|Article|Artikkel)\s+(\d+(?:\.?\p{L}(?![\p{L}\p{N}]))?)/giu
+  /(?<![\p{L}\p{N}])(?:Članak|Članka|Članku|Člankom|Članu|Člana|Članom|Član|Členu|Člena|Člen|Čl\.|Члану|Члана|Чланом|Члан|Чл\.|Art\.|Article|Artikkel)\s+(\d+(?:\.?\p{L}(?![\p{L}\p{N}]))?)(?:\.?\s*[–—-]\s*(\d+)(?![\p{L}\p{N}]))?/giu
+
+/**
+ * Slovenian writes the number first: "352. člen", "v 352. členu", "7.a člen"
+ * (articleCitationLabel prints this form, so it can arrive through a quoted
+ * source). Not after a digit or dot, so "15.11.2022. člen" is no citation; not
+ * before a number, so in a numbered list "1. Člen 3" only 3 is read (by
+ * ARTICLE_REFERENCE).
+ */
+const ARTICLE_REFERENCE_NUMBER_FIRST =
+  /(?<![\p{L}\p{N}.])(\d+(?:\.\p{L}(?!\p{L})|\p{L}?\.))\s*(?:člen|člena|členu)(?![\p{L}\p{N}])(?!\s+\d)/giu
 
 /** Serbian Cyrillic → Latin for a single article letter, so "180в" and "180v" compare equal. */
 const CYRILLIC_ARTICLE_LETTER: Record<string, string> = {
@@ -3606,10 +3621,28 @@ const CYRILLIC_ARTICLE_LETTER: Record<string, string> = {
   ћ: "ć", у: "u", ф: "f", х: "h", ц: "c", ч: "č", ш: "š",
 }
 
-export function extractArticleReferences(text: string): string[] {
+/**
+ * Article numbers cited in an answer. A range "čl. 387–393" asserts every
+ * article in it and reads 387 through 393 (both ends plain numbers, end above
+ * start); expandRanges: false reads only its first number, for measurement.
+ */
+export function extractArticleReferences(
+  text: string,
+  options: { expandRanges?: boolean } = {},
+): string[] {
+  const expandRanges = options.expandRanges ?? true
   const matches: string[] = []
   for (const match of text.matchAll(ARTICLE_REFERENCE)) {
     const value = (match[1] ?? "").trim()
+    if (!value) continue
+    matches.push(value)
+    const end = match[2]
+    if (expandRanges && end && /^\d+$/.test(value) && Number(end) > Number(value)) {
+      for (let n = Number(value) + 1; n <= Number(end); n++) matches.push(String(n))
+    }
+  }
+  for (const match of text.matchAll(ARTICLE_REFERENCE_NUMBER_FIRST)) {
+    const value = (match[1] ?? "").trim().replace(/\.$/, "")
     if (value) matches.push(value)
   }
 
