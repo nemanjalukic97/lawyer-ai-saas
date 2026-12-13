@@ -8,6 +8,7 @@ import {
   summarizeAreaInferenceForLog,
   summarizeMatchChannelsForLog,
   legislationChunkPreview,
+  extractArticleReferences,
   type LegalChunk,
   type CaseLawContextResult,
   type RagStageTiming,
@@ -23,7 +24,7 @@ import {
   summarizeLimitationFacts,
   type LimitationFacts,
 } from "@/lib/predictionLimitation"
-import { fetchLimitationAnchor, governingSpec, isLimitationClaimKind } from "@/lib/limitationAnchor"
+import { fetchLimitationAnchor, fetchLimitationTermChunks, governingSpec, isLimitationClaimKind } from "@/lib/limitationAnchor"
 import { contractRetrievalPlan, type ContractRetrievalPlan } from "@/lib/contractAnchor"
 import { employmentChecklist } from "@/lib/employmentChecklist"
 import { readWireRoleDates } from "@/lib/limitationDates"
@@ -191,6 +192,33 @@ function statuteTimingForLog(timing: RagStageTiming | undefined) {
   }
 }
 
+/**
+ * Adds limitation anchor rows whose article is in `articles` to the sources, once per
+ * law and article, so the answer may cite them and validation accepts them.
+ */
+function pushAnchorSources(sources: RagMetadata["sources"], chunks: LegalChunk[], articles: Set<string>) {
+  const have = new Set(sources.map((s) => `${s.law_name_local}\u0000${s.article_num}`))
+  for (const c of chunks) {
+    const key = `${c.law_name_local}\u0000${c.article_num}`
+    if (!articles.has(c.article_num) || have.has(key)) continue
+    have.add(key)
+    const sliced = legislationChunkPreview(c)
+    sources.push({
+      law_name_local: c.law_name_local,
+      jurisdiction: c.jurisdiction,
+      article_num: c.article_num,
+      paragraph_num: c.paragraph_num,
+      excerpt: false,
+      is_excerpt: c.is_excerpt,
+      text_preview: sliced.preview,
+      previewIsLocal: sliced.fromLocal,
+      unofficialConsolidation: isUnofficialConsolidation(c.jurisdiction, c.law_name_local),
+      similarity: 0,
+      retrievalChannel: "anchor",
+    })
+  }
+}
+
 export async function POST(req: NextRequest) {
   const requestStarted = Date.now()
   const supabase = await createClient()
@@ -313,6 +341,8 @@ export async function POST(req: NextRequest) {
     // case_prediction only: dates, elapsed time and limitation periods computed by the program.
     let limitationFacts: LimitationFacts | null = null
     let limitationAnchorMs: number | null = null
+    // case_prediction only: the suspension and interruption articles the program's limitation sentence cites.
+    let limitationTermChunks: LegalChunk[] = []
 
     if (JURISDICTION_FEATURES.has(featureType) && ragJurisdiction) {
       try {
@@ -504,33 +534,19 @@ export async function POST(req: NextRequest) {
           if (featureType === "case_prediction") {
             // Periods come from the obligations act's limitation section, not from retrieval.
             const anchorStarted = Date.now()
-            const anchor = await fetchLimitationAnchor(ragJurisdiction)
+            const [anchor, termChunks] = await Promise.all([
+              fetchLimitationAnchor(ragJurisdiction),
+              fetchLimitationTermChunks(ragJurisdiction),
+            ])
             limitationAnchorMs = Date.now() - anchorStarted
+            limitationTermChunks = termChunks
             // The user's claim kind, when given, fixes the governing article; anything else is ignored.
             const claim = isLimitationClaimKind(body.limitationClaim) ? body.limitationClaim : null
             limitationFacts = buildLimitationFacts(userPrompt, anchor, new Date(), governingSpec(ragJurisdiction ?? "", claim), ragJurisdiction ?? null, readWireRoleDates(body.limitationDates, userPrompt))
             finalSystemPrompt += `\n\n${formatLimitationFactsBlock(limitationFacts)}`
             // The anchor articles the facts list are sources the answer may cite.
             const periodArticles = new Set(limitationFacts.periods.map((p) => p.article))
-            const have = new Set(ragMetadata.sources.map((s) => `${s.law_name_local}\u0000${s.article_num}`))
-            for (const c of anchor?.chunks ?? []) {
-              if (!periodArticles.has(c.article_num) || have.has(`${c.law_name_local}\u0000${c.article_num}`)) continue
-              have.add(`${c.law_name_local}\u0000${c.article_num}`)
-              const sliced = legislationChunkPreview(c)
-              ragMetadata.sources.push({
-                law_name_local: c.law_name_local,
-                jurisdiction: c.jurisdiction,
-                article_num: c.article_num,
-                paragraph_num: c.paragraph_num,
-                excerpt: false,
-                is_excerpt: c.is_excerpt,
-                text_preview: sliced.preview,
-                previewIsLocal: sliced.fromLocal,
-                unofficialConsolidation: isUnofficialConsolidation(c.jurisdiction, c.law_name_local),
-                similarity: 0,
-                retrievalChannel: "anchor",
-              })
-            }
+            pushAnchorSources(ragMetadata.sources, anchor?.chunks ?? [], periodArticles)
           }
 
           if (process.env.NODE_ENV !== "production") {
@@ -680,6 +696,12 @@ export async function POST(req: NextRequest) {
       .replace(/\*\*(.*?)\*\*/gs, "$1")
       .replace(/\*(.*?)\*/gs, "$1")
       .replace(/(^|\n)#{1,6}\s+/g, "$1")
+
+    if (featureType === "case_prediction" && limitationTermChunks.length > 0 && content) {
+      // The program's limitation sentence cites suspension and interruption as ranges
+      // ("čl. 387–393"): the articles the answer cites are sources, like the period articles.
+      pushAnchorSources(ragMetadata.sources, limitationTermChunks, new Set(extractArticleReferences(content)))
+    }
 
     if (ragMetadata.chunksRetrieved > 0 && content) {
       const chunksForValidation: LegalChunk[] = ragMetadata.sources.map((s) => ({
