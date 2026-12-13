@@ -18,6 +18,7 @@
  */
 import type { LegalChunk } from "./legalRag"
 import { supabaseAdmin } from "./supabase/admin"
+import { LIMITATION_ARTICLES } from "./limitationTerms"
 
 export type LimitationAnchorConfig = { jurisdiction: string; law: string; from: number; to: number }
 
@@ -47,22 +48,34 @@ export function anchorArticleNumbers(cfg: LimitationAnchorConfig): string[] {
   return out
 }
 
-/** The section's rows, ordered by article. Null when the jurisdiction has no anchor in the corpus. */
-export async function fetchLimitationAnchor(jurisdiction: string): Promise<LimitationAnchor | null> {
-  const cfg = LIMITATION_ANCHORS[jurisdiction]
-  if (!cfg) return null
+/**
+ * The articles the program's own limitation sentence cites outside the period section
+ * (lib/limitationTerms.ts): the invocation article ("čl. 360 st. 3"), the waiver after expiry
+ * ("čl. 366"), and every article of the suspension and interruption ranges ("čl. 387–393").
+ */
+export function limitationTermArticleNumbers(jurisdiction: string): string[] {
+  const terms = LIMITATION_ARTICLES[jurisdiction]
+  if (!terms) return []
+  const out: string[] = [terms.invoke, terms.waiver]
+  for (const [from, to] of [terms.suspension, terms.interruption]) {
+    for (let n = Number(from); n <= Number(to); n++) out.push(String(n))
+  }
+  return out
+}
+
+/** Rows of the anchor act with the given article numbers, ordered by article. */
+async function fetchAnchorActRows(
+  cfg: LimitationAnchorConfig,
+  articles: string[],
+): Promise<{ chunks: LegalChunk[]; error: string | null }> {
   // legal_articles is not in the generated Database type; same pattern as legalRag's untyped tables.
   const { data, error } = await supabaseAdmin
     .from("legal_articles" as never)
     .select("id, jurisdiction, law_name, law_name_local, law_category, article_num, paragraph_num, is_excerpt, text, text_local, source_url")
     .eq("jurisdiction", cfg.jurisdiction)
     .eq("law_name_local", cfg.law)
-    .in("article_num", anchorArticleNumbers(cfg))
-  if (error || !data?.length) {
-    // eslint-disable-next-line no-console
-    console.error("[prediction] limitation anchor unavailable", { jurisdiction, error: error?.message ?? "no rows" })
-    return null
-  }
+    .in("article_num", articles)
+  if (error || !data?.length) return { chunks: [], error: error?.message ?? "no rows" }
   const chunks: LegalChunk[] = (data as unknown as Array<Record<string, unknown>>)
     .map((r) => ({
       id: String(r.id),
@@ -79,5 +92,34 @@ export async function fetchLimitationAnchor(jurisdiction: string): Promise<Limit
       similarity: 0,
     }))
     .sort((a, b) => Number(a.article_num) - Number(b.article_num) || String(a.paragraph_num ?? "").localeCompare(String(b.paragraph_num ?? "")))
+  return { chunks, error: null }
+}
+
+/** The section's rows, ordered by article. Null when the jurisdiction has no anchor in the corpus. */
+export async function fetchLimitationAnchor(jurisdiction: string): Promise<LimitationAnchor | null> {
+  const cfg = LIMITATION_ANCHORS[jurisdiction]
+  if (!cfg) return null
+  const { chunks, error } = await fetchAnchorActRows(cfg, anchorArticleNumbers(cfg))
+  if (error) {
+    // eslint-disable-next-line no-console
+    console.error("[prediction] limitation anchor unavailable", { jurisdiction, error })
+    return null
+  }
   return { law: cfg.law, chunks }
+}
+
+/**
+ * The invocation, waiver, suspension and interruption articles of the anchor act. Kept apart from the anchor:
+ * limitationPeriods reads periods from every anchor row. Empty when unavailable.
+ */
+export async function fetchLimitationTermChunks(jurisdiction: string): Promise<LegalChunk[]> {
+  const cfg = LIMITATION_ANCHORS[jurisdiction]
+  const articles = limitationTermArticleNumbers(jurisdiction)
+  if (!cfg || articles.length === 0) return []
+  const { chunks, error } = await fetchAnchorActRows(cfg, articles)
+  if (error) {
+    // eslint-disable-next-line no-console
+    console.error("[prediction] limitation term articles unavailable", { jurisdiction, error })
+  }
+  return chunks
 }

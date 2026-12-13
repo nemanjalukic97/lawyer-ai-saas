@@ -149,6 +149,55 @@ test("a dot and a space before a letter is not a lettered article", async () => 
   assert.deepEqual(extractArticleReferences("Члан 12Стабилна вредност"), ["12"])
 })
 
+test("the inflected article word is read, as a whole word, with a number", async () => {
+  const { extractArticleReferences } = await import("./legalRag")
+  assert.deepEqual(extractArticleReferences("Prema članu 376 Zakona o obligacionim odnosima"), ["376"])
+  assert.deepEqual(extractArticleReferences("primeni člana 376 Zakona"), ["376"])
+  assert.deepEqual(extractArticleReferences("u skladu sa članom 376 Zakona"), ["376"])
+  assert.deepEqual(extractArticleReferences("u skladu sa Članom 320 Zakona o obveznim odnosima"), ["320"])
+  assert.deepEqual(extractArticleReferences("Prema članu 371. Zakona"), ["371"])
+  assert.deepEqual(extractArticleReferences("po členu 352 Obligacijskega zakonika"), ["352"])
+  assert.deepEqual(extractArticleReferences("določbe člena 352 OZ"), ["352"])
+  assert.deepEqual(extractArticleReferences("члану 26 Закона"), ["26"])
+  assert.deepEqual(extractArticleReferences("из члана 26"), ["26"])
+  assert.deepEqual(extractArticleReferences("са чланом 26"), ["26"])
+  assert.deepEqual(extractArticleReferences("члана 180а"), ["180а"])
+})
+
+test("words that only begin like the article word, or carry no number, are not citations", async () => {
+  const { extractArticleReferences } = await import("./legalRag")
+  assert.deepEqual(extractArticleReferences("između članova 3 društva"), [])
+  assert.deepEqual(extractArticleReferences("među članovima 2 uprave"), [])
+  assert.deepEqual(extractArticleReferences("zakonski članci 5 puta"), [])
+  assert.deepEqual(extractArticleReferences("v pridobljenih členih 4"), [])
+  assert.deepEqual(extractArticleReferences("odgovornosti svakog člana, što"), [])
+  assert.deepEqual(extractArticleReferences("na član o zastarjelosti uklonjeni su"), [])
+  assert.deepEqual(extractArticleReferences("primjena ovog člana je u skladu"), [])
+  assert.deepEqual(extractArticleReferences("na člen o zastaranju"), [])
+  assert.deepEqual(extractArticleReferences("sučlana 4"), [])
+})
+
+test("Slovenian number-first citations are read; dates and list numbers are not", async () => {
+  const { extractArticleReferences } = await import("./legalRag")
+  assert.deepEqual(extractArticleReferences("352. člen Obligacijskega zakonika"), ["352"])
+  assert.deepEqual(extractArticleReferences("v 352. členu OZ"), ["352"])
+  assert.deepEqual(extractArticleReferences("na podlagi 352. člena"), ["352"])
+  assert.deepEqual(extractArticleReferences("7.a člen ZPP"), ["7.a"])
+  assert.deepEqual(extractArticleReferences("1. Člen 3 - Trajanje pogodbe"), ["3"])
+  assert.deepEqual(extractArticleReferences("od 15.11.2022. člen"), [])
+})
+
+test("a range reads every article in it; without expansion only its first", async () => {
+  const { extractArticleReferences } = await import("./legalRag")
+  assert.deepEqual(extractArticleReferences("prekid zastarijevanja (čl. 387–393)"), ["387", "388", "389", "390", "391", "392", "393"])
+  assert.deepEqual(extractArticleReferences("(čl. 387–393)", { expandRanges: false }), ["387"])
+  assert.deepEqual(extractArticleReferences("čl. 240 - 242"), ["240", "241", "242"])
+  assert.deepEqual(extractArticleReferences("čl. 240.—242."), ["240", "241", "242"])
+  assert.deepEqual(extractArticleReferences("čl. 393–387"), ["393"])
+  assert.deepEqual(extractArticleReferences("čl. 133c–135"), ["133c"])
+  assert.deepEqual(extractArticleReferences("RIZIČNE KLAUZULE: 1. Član 3 - Trajanje ugovora"), ["3"])
+})
+
 test("133.c is not 133: the citation validates only against its own lettered row", async () => {
   const { validateCitations } = await import("./legalRag")
   const law = "Zakon o parničnom postupku"
