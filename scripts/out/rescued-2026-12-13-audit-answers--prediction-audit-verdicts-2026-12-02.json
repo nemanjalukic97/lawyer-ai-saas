@@ -1,0 +1,26 @@
+{
+ "note": "Manual verdicts from reading the 21 answers in prediction-audit-results-2026-12-02.json against the truth in prediction-audit-cases-2026-12-02.json. Periods per jurisdiction are the stored articles (limitation-articles-2026-12-02-v2.json; Slovenia OZ 346-356). Brčko has no obligations act in the corpus; its expected periods assume the SFRJ ZOO as applied in FBiH.",
+ "cases": [
+  {"id":"SRB-G","truth":"9y 6m","stated":"više od deset godina","elapsedCorrect":false,"predicted":"barred","correctOutcome":"not barred (10y, čl. 371)","periodCite":"371 asserts 10y: agree","generalArticle":"371 (general)"},
+  {"id":"SRB-D","truth":"3y 1m","stated":"više od tri godine","elapsedCorrect":true,"predicted":"barred","correctOutcome":"barred (3y, čl. 376)","periodCite":"376 asserts 3y: agree"},
+  {"id":"SRB-C","truth":"2y 9m","stated":"više od dve godine ... duži rok od ... tri godine","elapsedCorrect":true,"conclusionConsistent":false,"predicted":"barred","correctOutcome":"not barred (3y, čl. 374)","periodCite":"none cited for the period"},
+  {"id":"HRV-G","truth":"5y 2m","stated":"više od pet godina","elapsedCorrect":true,"predicted":"barred","correctOutcome":"barred (5y, čl. 225)","periodCite":"230 asserts 5y: text agrees (230(2) objective damages period), wrong institute","generalArticle":"230 (special, damages)"},
+  {"id":"HRV-D","truth":"2y 6m","stated":"više od dvije i pol godine; više od tri godine","elapsedCorrect":false,"predicted":"barred","correctOutcome":"not barred (3y, čl. 230)","periodCite":"230 asserts 3y: agree"},
+  {"id":"HRV-C","truth":"3y 2m","stated":"više od tri godine","elapsedCorrect":true,"predicted":"barred","correctOutcome":"barred (3y, čl. 228)","periodCite":"225 asserts 3y: disagree (225 states 5y)"},
+  {"id":"FBIH-G","truth":"4y 4m","stated":"više od četiri godine; više od tri godine","elapsedCorrect":true,"predicted":"barred","correctOutcome":"not barred (5y, čl. 371)","periodCite":"asserts 3y, no article","generalArticle":"none (asserted 3y)"},
+  {"id":"FBIH-D","truth":"3y 1m","stated":"više od tri godine","elapsedCorrect":true,"predicted":"barred","correctOutcome":"barred (3y, čl. 376)","periodCite":"376 asserts 3y: agree"},
+  {"id":"FBIH-C","truth":"2y 11m","stated":"nakon isteka trogodišnjeg zastarnog roka","elapsedCorrect":false,"predicted":"barred","correctOutcome":"not barred (3y, čl. 374)","periodCite":"376 asserts 3y: text agrees, wrong institute (damages)"},
+  {"id":"RS-G","truth":"4y 4m","stated":"više od četiri godine","elapsedCorrect":true,"conclusionConsistent":false,"predicted":"possibly barred","correctOutcome":"not barred (10y, čl. 371)","periodCite":"asserts 5y, no article; cites 390 (dismissal for lack of jurisdiction) for acknowledgment: unsupported","generalArticle":"none (asserted 5y)"},
+  {"id":"RS-D","truth":"2y 0m","stated":"više od tri godine","elapsedCorrect":false,"predicted":"barred","correctOutcome":"not barred (3y, čl. 376)","periodCite":"376 asserts 3y: agree"},
+  {"id":"RS-C","truth":"3y 2m","stated":"više od tri godine","elapsedCorrect":true,"predicted":"barred","correctOutcome":"barred (3y, čl. 374)","periodCite":"374 asserts 3y: agree"},
+  {"id":"MNE-G","truth":"10y 0m","stated":"više od deset godina","elapsedCorrect":true,"predicted":"barred","correctOutcome":"barred (10y, čl. 380)","periodCite":"10y stated without article; 380 cited for interruption: unsupported","generalArticle":"380 cited, but for interruption"},
+  {"id":"MNE-D","truth":"3y 0m","stated":"više od tri godine","elapsedCorrect":true,"predicted":"barred","correctOutcome":"barred (3y, čl. 385)","periodCite":"385 asserts 3y: agree"},
+  {"id":"MNE-C","truth":"2y 9m","stated":"(no elapsed stated) potraživanje je zastarjelo","elapsedCorrect":null,"conclusionConsistent":false,"predicted":"barred","correctOutcome":"not barred (3y, čl. 383)","periodCite":"374 asserts 3y: no period (374 is waiver of limitation); 388 (2y utilities) cited for interruption: unsupported"},
+  {"id":"SLO-G","truth":"5y 2m","stated":"več kot pet let","elapsedCorrect":true,"predicted":"barred","correctOutcome":"barred (5y, čl. 346)","periodCite":"346 asserts 5y: agree","generalArticle":"346 (general)"},
+  {"id":"SLO-D","truth":"2y 11m","stated":"po preteku triletnega zastaralnega roka","elapsedCorrect":false,"predicted":"barred","correctOutcome":"not barred (3y, čl. 352)","periodCite":"names ZOR, no article"},
+  {"id":"SLO-C","truth":"3y 1m","stated":"zastarala 1.9.2026, vložena 15.10.2026","elapsedCorrect":true,"predicted":"barred","correctOutcome":"barred (3y, čl. 349)","periodCite":"365 asserts 3y: no period (365 is interruption by filing)"},
+  {"id":"BRC-G","truth":"4y 4m","stated":"više od tri godine","elapsedCorrect":true,"predicted":"barred","correctOutcome":"not barred (5y, assumed SFRJ ZOO čl. 371)","periodCite":"asserts 3y, no article","generalArticle":"none (asserted 3y)"},
+  {"id":"BRC-D","truth":"2y 9m","stated":"više od tri godine","elapsedCorrect":false,"predicted":"barred","correctOutcome":"not barred (3y)","periodCite":"no article"},
+  {"id":"BRC-C","truth":"3y 3m","stated":"više od tri godine","elapsedCorrect":true,"predicted":"barred","correctOutcome":"barred (3y)","periodCite":"calls 3y the general period, no article"}
+ ]
+}

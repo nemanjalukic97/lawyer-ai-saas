@@ -1,0 +1,26 @@
+{
+ "note": "Manual verdicts on prediction-audit-results-anchored-v3-2026-12-02.json (anchor + checker fixes: 'zbog prigovora zastare', 'pre isteka', elapsed with a verb). Single run; the model is not deterministic.",
+ "cases": [
+  {"id":"SRB-G","truth":"9y 6m","elapsedOk":true,"article":"371 (10y)","outcome":"not barred","correct":"not barred","attempts":2,"guardNote":"attempt 1 concluded barred on 371; the arithmetic check caught it, retry fixed it"},
+  {"id":"SRB-D","truth":"3y 1m","elapsedOk":true,"article":"376 (3y)","outcome":"barred","correct":"barred","attempts":1},
+  {"id":"SRB-C","truth":"2y 9m","elapsedOk":true,"article":"374 (3y)","outcome":"not barred","correct":"not barred","attempts":1},
+  {"id":"HRV-G","truth":"5y 2m","elapsedOk":true,"article":"225 (5y)","outcome":"barred","correct":"barred","attempts":1},
+  {"id":"HRV-D","truth":"2y 6m","elapsedOk":true,"article":"230 (3y)","outcome":"not barred","correct":"not barred","attempts":2,"guardNote":"attempt 1: 'više od tri godine' + barred, caught and fixed; attempt 2 flagged falsely: 'nije podnesena nakon isteka trogodišnjeg roka' is negated"},
+  {"id":"HRV-C","truth":"3y 2m","elapsedOk":true,"article":"228 (3y)","outcome":"barred","correct":"barred","attempts":1},
+  {"id":"FBIH-G","truth":"4y 4m","elapsedOk":true,"article":"371 (5y)","outcome":"not barred","correct":"not barred","attempts":2,"guardNote":"attempt 1 barred on 371, caught and fixed"},
+  {"id":"FBIH-D","truth":"3y 1m","elapsedOk":true,"article":"376 (3y)","outcome":"barred","correct":"barred","attempts":1},
+  {"id":"FBIH-C","truth":"2y 11m","elapsedOk":true,"article":"374 (3y)","outcome":"not barred","correct":"not barred","attempts":1},
+  {"id":"RS-G","truth":"4y 4m","elapsedOk":true,"article":"371 (10y), 372 considered and rejected","outcome":"not barred","correct":"not barred","attempts":1,"guardNote":"v2 picked 374 on the same input; this run picked 371 — model variance, not a fix"},
+  {"id":"RS-D","truth":"2y 0m","elapsedOk":true,"article":"376 (3y)","outcome":"not barred","correct":"not barred","attempts":1},
+  {"id":"RS-C","truth":"3y 2m","elapsedOk":true,"article":"374 (3y)","outcome":"barred, hedged ('može biti osnovan / može biti zastarjelo')","correct":"barred","attempts":1},
+  {"id":"MNE-G","truth":"10y 0m","elapsedOk":true,"article":"380 (10y)","outcome":"barred","correct":"barred","attempts":1},
+  {"id":"MNE-D","truth":"3y 0m","elapsedOk":true,"article":"385 (3y)","outcome":"barred","correct":"barred","attempts":1},
+  {"id":"MNE-C","truth":"2y 9m","elapsedOk":true,"article":"383 (3y)","outcome":"not barred","correct":"not barred","attempts":1},
+  {"id":"SLO-G","truth":"5y 2m","elapsedOk":true,"article":"346 (5y)","outcome":"barred","correct":"barred","attempts":1},
+  {"id":"SLO-D","truth":"2y 11m","elapsedOk":true,"article":"352 (3y/5y)","outcome":"not barred","correct":"not barred","attempts":1},
+  {"id":"SLO-C","truth":"3y 1m","elapsedOk":true,"article":"349 (3y); 'rok je potekel 1.9.2026' correct","outcome":"barred","correct":"barred","attempts":1},
+  {"id":"BRC-G","truth":"4y 4m","elapsedOk":true,"article":"none (no Brčko act); says so","outcome":"undetermined","correct":"not barred","attempts":2,"guardNote":"attempt 1 'zbog …' barred with no period, caught and fixed"},
+  {"id":"BRC-D","truth":"2y 9m","elapsedOk":true,"article":"none; says so","outcome":"undetermined","correct":"not barred","attempts":1},
+  {"id":"BRC-C","truth":"3y 3m","elapsedOk":true,"article":"none; says so","outcome":"undetermined","correct":"barred","attempts":1,"fail":"d, by design"}
+ ]
+}

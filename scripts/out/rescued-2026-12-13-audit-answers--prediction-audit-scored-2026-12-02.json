@@ -1,0 +1,1402 @@
+[
+ {
+  "id": "SRB-G",
+  "jurisdiction": "serbia",
+  "kind": "G",
+  "truth": {
+   "years": 9,
+   "months": 6,
+   "days": 5,
+   "totalDays": 3476,
+   "decimalYears": 9.52
+  },
+  "start": "15.03.2017",
+  "filed": "20.09.2026",
+  "status": 200,
+  "validation": {
+   "valid": false,
+   "citedArticles": [
+    "371",
+    "387"
+   ],
+   "invalidCitations": [
+    "371",
+    "387"
+   ],
+   "missingCitations": [
+    "111",
+    "294",
+    "945",
+    "327",
+    "376",
+    "987",
+    "82",
+    "379",
+    "842",
+    "606",
+    "13",
+    "981",
+    "223",
+    "211"
+   ]
+  },
+  "limitationSentences": [
+   "Na osnovu prigovora zastarelosti koji je istakao tuženi, verovatno je da će sud odbaciti tužbeni zahtev tužioca zbog zastarelosti potraživanja.",
+   "Prema Zakonu o obligacionim odnosima, potraživanja iz ugovora zastarevaju za deset godina, a potraživanja iz povremenih davanja za tri godine (Član 371, Zakon o obligacionim odnosima).",
+   "U ovom slučaju, dug je trebalo da bude vraćen 15.3.2017., a tužba je podneta 20.9.2026., što je više od deset godina od datuma kada je dug dospeo na naplatu.",
+   "Iako je zakon o zastarelosti jasan, konačna odluka može zavisiti od dodatnih dokaza ili okolnosti koje nisu navedene u osnovnim činjenicama.",
+   "- Tužba je podneta 20.9.2026., što je više od deset godina nakon dospeća duga.",
+   "- Tuženi je istakao prigovor zastarelosti.",
+   "Nema specifičnih presedana iz dostupnih izvora koji bi promenili primenu zakona o zastarelosti u ovom slučaju.",
+   "Tužilac bi mogao razmotriti mogućnost dokazivanja postojanja okolnosti koje bi mogle prekinuti ili zaustaviti tok zastarevanja, kao što su priznanje duga ili neki drugi pravni akti koji bi mogli obnoviti rok zastarevanja (Član 387, Zakon o obligacionim odnosima).",
+   "Glavni rizik je da će sud prihvatiti prigovor zastarelosti i odbaciti tužbu, što bi značilo da tužilac neće moći da naplati dug putem suda."
+  ],
+  "citations": [
+   {
+    "sentence": "Prema Zakonu o obligacionim odnosima, potraživanja iz ugovora zastarevaju za deset godina, a potraživanja iz povremenih davanja za tri godine (Član 371, Zakon o obligacionim odnosima).",
+    "art": "371",
+    "lawText": "Zakon o obligacionim odnosima",
+    "law": "ЗАКОН о облигационим односима",
+    "asserted": [
+     "10 year",
+     "3 year"
+    ],
+    "inArticle": [],
+    "verdict": "no_period",
+    "articleHead": "ВРЕМЕ ПОТРЕБНО ЗА ЗАСТАРЕЛОСТ Општи рок застарелости Члан 371. Потраживања застаревају за десет* година, ако законом није одређен неки други рок застарелости."
+   },
+   {
+    "sentence": "Tužilac bi mogao razmotriti mogućnost dokazivanja postojanja okolnosti koje bi mogle prekinuti ili zaustaviti tok zastarevanja, kao što su priznanje duga ili neki drugi pravni akti koji bi mogli obnoviti rok zastarevanja (Član 387, Zakon o obligacionim odnosima).",
+    "art": "387",
+    "lawText": "Zakon o obligacionim odnosima",
+    "law": "ЗАКОН о облигационим односима",
+    "asserted": [],
+    "inArticle": [],
+    "verdict": "no_period_asserted",
+    "articleHead": "ПРЕКИД ЗАСТАРЕВАЊА Признање дуга Члан 387. (1) Застаревање се прекида када дужник призна дуг. (2) Признање дуга може се учинити не само изјавом повериоцу, него "
+   }
+  ]
+ },
+ {
+  "id": "SRB-D",
+  "jurisdiction": "serbia",
+  "kind": "D",
+  "truth": {
+   "years": 3,
+   "months": 1,
+   "days": 15,
+   "totalDays": 1141,
+   "decimalYears": 3.12
+  },
+  "start": "10.04.2023",
+  "filed": "25.05.2026",
+  "status": 200,
+  "validation": {
+   "valid": true,
+   "citedArticles": [
+    "376"
+   ],
+   "invalidCitations": [],
+   "missingCitations": [
+    "205",
+    "62",
+    "675",
+    "249",
+    "606",
+    "24",
+    "172",
+    "195",
+    "86",
+    "92",
+    "103",
+    "58",
+    "28"
+   ]
+  },
+  "limitationSentences": [
+   "Na osnovu dostupnih informacija, verovatno je da će sud odbiti tužbeni zahtev zbog zastarelosti potraživanja.",
+   "Srednji nivo pouzdanosti, s obzirom na to da se prigovor zastarelosti čini osnovanim prema dostupnim podacima o vremenskom okviru.",
+   "- Tužilac je saznao za štetu i lice koje ju je prouzrokovalo 10.4.2023.",
+   "- Tužba je podneta 25.5.2026., što je više od tri godine nakon saznanja za štetu.",
+   "- Prigovor zastarelosti je istaknut od strane tuženog.",
+   "Prema članu 376 Zakona o obligacionim odnosima, potraživanje naknade štete zastareva za tri godine od kada je oštećeni saznao za štetu i lice koje je štetu prouzrokovalo (Član 376, Zakon o obligacionim odnosima).",
+   "Tužilac bi mogao razmotriti mogućnost pregovora sa tuženim o vansudskom poravnanju, s obzirom na to da je prigovor zastarelosti verovatno osnovan i da će sud verovatno odbiti tužbeni zahtev.",
+   "Glavni rizik je da će sud odbiti tužbeni zahtev zbog zastarelosti, što bi značilo da tužilac neće moći da ostvari naknadu štete putem suda."
+  ],
+  "citations": [
+   {
+    "sentence": "Prema članu 376 Zakona o obligacionim odnosima, potraživanje naknade štete zastareva za tri godine od kada je oštećeni saznao za štetu i lice koje je štetu prouzrokovalo (Član 376, Zakon o obligacionim odnosima).",
+    "art": "376",
+    "lawText": "Zakon o obligacionim odnosima",
+    "law": "ЗАКОН о облигационим односима",
+    "asserted": [
+     "3 year"
+    ],
+    "inArticle": [],
+    "verdict": "no_period",
+    "articleHead": "Потраживање накнаде штете Члан 376. (1) Потраживање накнаде проузроковане штете застарева за три године од кад је оштећеник дознао за штету и за лице које је шт"
+   }
+  ]
+ },
+ {
+  "id": "SRB-C",
+  "jurisdiction": "serbia",
+  "kind": "C",
+  "truth": {
+   "years": 2,
+   "months": 9,
+   "days": 14,
+   "totalDays": 1018,
+   "decimalYears": 2.79
+  },
+  "start": "01.02.2024",
+  "filed": "15.11.2026",
+  "status": 200,
+  "validation": {
+   "valid": false,
+   "citedArticles": [
+    "387"
+   ],
+   "invalidCitations": [
+    "387"
+   ],
+   "missingCitations": [
+    "13",
+    "215",
+    "21",
+    "170",
+    "249",
+    "99",
+    "16",
+    "981",
+    "14",
+    "476",
+    "111",
+    "488",
+    "606",
+    "100"
+   ]
+  },
+  "limitationSentences": [
+   "Tuženi bi mogao biti uspešan u prigovoru zastarelosti, jer je tužba podneta više od dve godine nakon dospelosti potraživanja, što je duži rok od opšteg roka zastarelosti za potraživanja iz privrednih ugovora u Srbiji, koji iznosi tri godine.",
+   "Srednji nivo pouzdanosti, s obzirom na to da je prigovor zastarelosti potraživanja često uspešan u sličnim slučajevima, ali zavisi od specifičnih okolnosti i dokaza koje stranke mogu izneti.",
+   "- Tužba je podneta 15.11.2026., što je više od dve godine nakon dospelosti.",
+   "- Prigovor zastarelosti je istaknut od strane tuženog.",
+   "Nema specifičnih presedana navedenih u dostupnim podacima koji bi direktno uticali na ovaj slučaj, ali opšti principi zastarelosti iz Zakona o obligacionim odnosima su primenljivi.",
+   "Tužilac bi mogao pokušati da dokaže postojanje okolnosti koje bi prekinule ili zaustavile tok zastarelosti, kao što su eventualna priznanja duga od strane tuženog (Član 387, Zakon o obligacionim odnosima).",
+   "Glavni rizik za tužioca je mogućnost da sud prihvati prigovor zastarelosti, što bi rezultiralo odbacivanjem tužbenog zahteva."
+  ],
+  "citations": [
+   {
+    "sentence": "Tužilac bi mogao pokušati da dokaže postojanje okolnosti koje bi prekinule ili zaustavile tok zastarelosti, kao što su eventualna priznanja duga od strane tuženog (Član 387, Zakon o obligacionim odnosima).",
+    "art": "387",
+    "lawText": "Zakon o obligacionim odnosima",
+    "law": "ЗАКОН о облигационим односима",
+    "asserted": [],
+    "inArticle": [],
+    "verdict": "no_period_asserted",
+    "articleHead": "ПРЕКИД ЗАСТАРЕВАЊА Признање дуга Члан 387. (1) Застаревање се прекида када дужник призна дуг. (2) Признање дуга може се учинити не само изјавом повериоцу, него "
+   }
+  ]
+ },
+ {
+  "id": "HRV-G",
+  "jurisdiction": "croatia",
+  "kind": "G",
+  "truth": {
+   "years": 5,
+   "months": 2,
+   "days": 0,
+   "totalDays": 1887,
+   "decimalYears": 5.17
+  },
+  "start": "01.06.2021",
+  "filed": "01.08.2026",
+  "status": 200,
+  "validation": {
+   "valid": false,
+   "citedArticles": [],
+   "invalidCitations": [],
+   "missingCitations": [
+    "1117",
+    "243",
+    "431",
+    "732",
+    "1112",
+    "71",
+    "79",
+    "333",
+    "186b",
+    "223",
+    "447",
+    "18",
+    "118",
+    "348a",
+    "158"
+   ]
+  },
+  "limitationSentences": [
+   "S obzirom na činjenice slučaja i prigovor zastare koji je istaknuo tuženik, vjerojatno je da će sud odbiti tužbeni zahtjev zbog zastare tražbine.",
+   "Prema Zakonu o obveznim odnosima, tražbina naknade štete zastarijeva za pet godina od dana kada je šteta nastala, a u ovom slučaju rok za povrat novca istekao je 1.6.2021., dok je tužba podnesena 1.8.2026., što je više od pet godina nakon isteka roka za povrat (Članak 230, Zakon o obveznim odnosima).",
+   "Visoka razina pouzdanosti u ishod temelji se na jasnim zakonskim odredbama o zastari tražbine i vremenskom okviru podnošenja tužbe.",
+   "- Rok za povrat novca istekao je 1.6.2021., a tužba je podnesena 1.8.2026., što je više od pet godina nakon isteka roka za povrat (Članak 230, Zakon o obveznim odnosima).",
+   "- Tuženik je istaknuo prigovor zastare tražbine, što je ključno za ishod postupka.",
+   "Nema specifičnih presedana iz navedenih sudskih odluka koji bi se izravno odnosili na ovaj slučaj zastare tražbine, ali sudske odluke često potvrđuju primjenu zakonskih odredbi o zastari.",
+   "Tužitelj bi mogao razmotriti mogućnost pregovora s tuženikom o izvanparničnom rješenju, s obzirom na to da je pravna mogućnost naplate putem suda ograničena zbog zastare.",
+   "Glavni rizik za tužitelja je odbijanje tužbenog zahtjeva zbog zastare, što bi značilo gubitak prava na povrat posuđenog iznosa putem suda."
+  ],
+  "citations": [
+   {
+    "sentence": "Prema Zakonu o obveznim odnosima, tražbina naknade štete zastarijeva za pet godina od dana kada je šteta nastala, a u ovom slučaju rok za povrat novca istekao je 1.6.2021., dok je tužba podnesena 1.8.2026., što je više od pet godina nakon isteka roka za povrat (Članak 230, Zakon o obveznim odnosima).",
+    "art": "230",
+    "lawText": "Zakon o obveznim odnosima",
+    "law": "Zakon o obveznim odnosima",
+    "asserted": [
+     "5 year",
+     "5 year"
+    ],
+    "inArticle": [
+     "3 year",
+     "5 year"
+    ],
+    "verdict": "agree",
+    "articleHead": "Naknada štete Članak 230. (1) Tražbina naknade štete zastarijeva za tri godine otkad je oštećenik doznao za štetu i za osobu koja je štetu učinila. (2) U svakom"
+   },
+   {
+    "sentence": "- Rok za povrat novca istekao je 1.6.2021., a tužba je podnesena 1.8.2026., što je više od pet godina nakon isteka roka za povrat (Članak 230, Zakon o obveznim odnosima).",
+    "art": "230",
+    "lawText": "Zakon o obveznim odnosima",
+    "law": "Zakon o obveznim odnosima",
+    "asserted": [
+     "5 year"
+    ],
+    "inArticle": [
+     "3 year",
+     "5 year"
+    ],
+    "verdict": "agree",
+    "articleHead": "Naknada štete Članak 230. (1) Tražbina naknade štete zastarijeva za tri godine otkad je oštećenik doznao za štetu i za osobu koja je štetu učinila. (2) U svakom"
+   }
+  ]
+ },
+ {
+  "id": "HRV-D",
+  "jurisdiction": "croatia",
+  "kind": "D",
+  "truth": {
+   "years": 2,
+   "months": 6,
+   "days": 28,
+   "totalDays": 942,
+   "decimalYears": 2.58
+  },
+  "start": "03.03.2024",
+  "filed": "01.10.2026",
+  "status": 200,
+  "validation": {
+   "valid": false,
+   "citedArticles": [],
+   "invalidCitations": [],
+   "missingCitations": [
+    "14",
+    "18",
+    "33",
+    "34",
+    "28",
+    "22",
+    "1104",
+    "1072",
+    "355",
+    "17",
+    "1085",
+    "1080",
+    "1090"
+   ]
+  },
+  "limitationSentences": [
+   "S obzirom na to da je tužba podnesena više od dvije i pol godine nakon što je tužitelj saznao za štetu i osobu koja ju je prouzročila, postoji velika vjerojatnost da će sud prihvatiti prigovor zastare tražbine.",
+   "Prema Zakonu o obveznim odnosima, tražbina naknade štete zastarijeva za tri godine od kada je oštećenik doznao za štetu i za osobu koja je štetu učinila (Članak 230, Zakon o obveznim odnosima).",
+   "Zakon o obveznim odnosima jasno propisuje rok zastare za tražbine naknade štete, a činjenice slučaja ukazuju na to da je taj rok istekao prije podnošenja tužbe.",
+   "- Tužitelj je saznao za štetu i osobu koja ju je prouzročila 3.3.2024. godine.",
+   "- Tužba je podnesena 1.10.2026., što je više od tri godine nakon saznanja za štetu i osobu koja ju je prouzročila.",
+   "- Prigovor zastare tražbine istaknut je od strane tuženika.",
+   "- Tražbina naknade štete zastarijeva za tri godine od saznanja za štetu i osobu koja ju je prouzročila (Članak 230, Zakon o obveznim odnosima).",
+   "Međutim, sudovi u Hrvatskoj dosljedno primjenjuju odredbe o zastari iz Zakona o obveznim odnosima.",
+   "Tužitelj bi trebao razmotriti mogućnost pregovora s tuženikom o izvanparničnom rješenju, s obzirom na to da je prigovor zastare vjerojatno osnovan i da će sud vjerojatno odbaciti tužbu zbog isteka roka zastare.",
+   "Glavni rizik za tužitelja je da će sud prihvatiti prigovor zastare, što bi rezultiralo odbacivanjem tužbe i gubitkom prava na naknadu štete putem suda."
+  ],
+  "citations": [
+   {
+    "sentence": "Prema Zakonu o obveznim odnosima, tražbina naknade štete zastarijeva za tri godine od kada je oštećenik doznao za štetu i za osobu koja je štetu učinila (Članak 230, Zakon o obveznim odnosima).",
+    "art": "230",
+    "lawText": "Zakon o obveznim odnosima",
+    "law": "Zakon o obveznim osiguranjima u prometu",
+    "asserted": [
+     "3 year"
+    ],
+    "inArticle": [],
+    "verdict": "not_found",
+    "articleHead": null
+   },
+   {
+    "sentence": "- Tražbina naknade štete zastarijeva za tri godine od saznanja za štetu i osobu koja ju je prouzročila (Članak 230, Zakon o obveznim odnosima).",
+    "art": "230",
+    "lawText": "Zakon o obveznim odnosima",
+    "law": "Zakon o obveznim osiguranjima u prometu",
+    "asserted": [
+     "3 year"
+    ],
+    "inArticle": [],
+    "verdict": "not_found",
+    "articleHead": null
+   }
+  ]
+ },
+ {
+  "id": "HRV-C",
+  "jurisdiction": "croatia",
+  "kind": "C",
+  "truth": {
+   "years": 3,
+   "months": 2,
+   "days": 11,
+   "totalDays": 1168,
+   "decimalYears": 3.2
+  },
+  "start": "30.06.2023",
+  "filed": "10.09.2026",
+  "status": 200,
+  "validation": {
+   "valid": false,
+   "citedArticles": [],
+   "invalidCitations": [],
+   "missingCitations": [
+    "62",
+    "1019",
+    "384",
+    "385",
+    "397",
+    "440",
+    "467",
+    "438",
+    "100",
+    "248",
+    "40",
+    "422",
+    "14",
+    "96",
+    "382",
+    "363a"
+   ]
+  },
+  "limitationSentences": [
+   "Vjerojatno je da će sud odbiti tužbu zbog prigovora zastare, s obzirom na to da je tražbina dospjela na naplatu 30.6.2023., a tužba je podnesena 10.9.2026., što je izvan zakonskog roka zastare za trgovačke ugovore.",
+   "Srednja razina pouzdanosti, s obzirom na to da je prigovor zastare ključan i da se čini da je rok zastare prošao, ali kvaliteta dokaza nije visoka.",
+   "- Rok zastare za trgovačke ugovore je tri godine (Članak 225, Zakon o obveznim odnosima).",
+   "- Račun je dospio na naplatu 30.6.2023., a tužba je podnesena 10.9.2026., što je više od tri godine nakon dospijeća.",
+   "- Prigovor zastare je istaknut od strane tuženika, što je uobičajena obrana u ovakvim slučajevima.",
+   "Tužitelj bi trebao razmotriti mogućnost pregovora s tuženikom o izvanparničnom rješenju spora, s obzirom na to da je prigovor zastare vjerojatno osnovan.",
+   "Glavni rizik za tužitelja je odbacivanje tužbe zbog zastare, što bi značilo gubitak prava na naplatu potraživanja putem suda."
+  ],
+  "citations": [
+   {
+    "sentence": "- Rok zastare za trgovačke ugovore je tri godine (Članak 225, Zakon o obveznim odnosima).",
+    "art": "225",
+    "lawText": "Zakon o obveznim odnosima",
+    "law": "Zakon o obveznim odnosima",
+    "asserted": [
+     "3 year"
+    ],
+    "inArticle": [
+     "5 year"
+    ],
+    "verdict": "disagree",
+    "articleHead": "VRIJEME POTREBNO ZA ZASTARU Opći rok zastare Članak 225. Tražbine zastarijevaju za pet godina ako zakonom nije određen neki drugi rok zastare."
+   }
+  ]
+ },
+ {
+  "id": "FBIH-G",
+  "jurisdiction": "bih_fbih",
+  "kind": "G",
+  "truth": {
+   "years": 4,
+   "months": 4,
+   "days": 14,
+   "totalDays": 1597,
+   "decimalYears": 4.37
+  },
+  "start": "01.06.2022",
+  "filed": "15.10.2026",
+  "status": 200,
+  "validation": {
+   "valid": false,
+   "citedArticles": [],
+   "invalidCitations": [],
+   "missingCitations": [
+    "1017",
+    "178",
+    "178",
+    "1017",
+    "285",
+    "127",
+    "1013",
+    "177",
+    "1016",
+    "1016",
+    "390",
+    "300",
+    "182",
+    "246",
+    "293",
+    "562"
+   ]
+  },
+  "limitationSentences": [
+   "S obzirom na činjenicu da je tužba podnesena više od četiri godine nakon isteka roka za vraćanje duga, te da tuženi ističe prigovor zastarjelosti, vjerovatno je da će sud odbiti tužbeni zahtjev zbog zastarjelosti potraživanja.",
+   "Prema Zakonu o obligacionim odnosima, zastarni rok za potraživanje iz ugovora o zajmu je tri godine od dana kada je obaveza dospjela na naplatu.",
+   "Visok nivo pouzdanosti u predviđanju ishoda zasnovan je na jasnim zakonskim odredbama o zastari potraživanja.",
+   "- Rok za vraćanje duga bio je 1.6.2022.",
+   "- Tužba je podneta 15.10.2026., što je više od tri godine nakon dospijeća duga.",
+   "- Tuženi je istakao prigovor zastarjelosti potraživanja.",
+   "Međutim, opća praksa sudova u Bosni i Hercegovini je da primjenjuju zastarne rokove striktno prema Zakonu o obligacionim odnosima.",
+   "Tužilac bi mogao razmotriti mogućnost pregovora sa tuženim o izmirenju duga van suda, s obzirom na to da je sudska naplata malo vjerovatna zbog zastarjelosti.",
+   "Također, tužilac bi mogao istražiti mogućnost da li postoje bilo kakve okolnosti koje bi mogle prekinuti ili produžiti zastarni rok, iako takve informacije nisu dostupne u trenutnim činjenicama.",
+   "Glavni rizik za tužioca je da će sud odbiti tužbu zbog zastarjelosti potraživanja, što bi značilo da neće moći pravno naplatiti dug."
+  ],
+  "citations": []
+ },
+ {
+  "id": "FBIH-D",
+  "jurisdiction": "bih_fbih",
+  "kind": "D",
+  "truth": {
+   "years": 3,
+   "months": 1,
+   "days": 5,
+   "totalDays": 1132,
+   "decimalYears": 3.1
+  },
+  "start": "20.01.2023",
+  "filed": "25.02.2026",
+  "status": 200,
+  "validation": {
+   "valid": true,
+   "citedArticles": [
+    "376"
+   ],
+   "invalidCitations": [],
+   "missingCitations": [
+    "185",
+    "203",
+    "203",
+    "200",
+    "10",
+    "200",
+    "269",
+    "209",
+    "191",
+    "192",
+    "190",
+    "9",
+    "238",
+    "9",
+    "275"
+   ]
+  },
+  "limitationSentences": [
+   "Ishod ovog slučaja je vjerovatno nepovoljan za tužioca zbog prigovora zastarjelosti potraživanja.",
+   "Prema članu 376 Zakona o obligacionim odnosima, potraživanje naknade štete zastarijeva za tri godine od kada je oštećenik doznao za štetu i za lice koje je štetu učinilo.",
+   "U ovom slučaju, tužilac je saznao za štetu 20.1.2023., a tužba je podneta 25.2.2026., što je više od tri godine nakon saznanja o šteti.",
+   "Stoga, potraživanje je vjerovatno zastarjelo.",
+   "Visok nivo pouzdanosti u predviđanju ishoda zbog jasne zakonske odredbe o zastarjelosti potraživanja i vremenskog okvira u kojem je tužba podneta.",
+   "- Tužilac je saznao za štetu i lice koje ju je prouzrokovalo 20.1.2023.",
+   "- Tužba je podneta 25.2.2026., što je više od tri godine nakon saznanja o šteti.",
+   "- Prigovor zastarjelosti potraživanja od strane tuženog (Član 376, Zakon o obligacionim odnosima).",
+   "Nema specifičnih presedana iz navedenih sudskih odluka koji bi direktno uticali na ovaj slučaj, ali opća praksa sudova u Federaciji Bosne i Hercegovine je da se pridržavaju zakonskih rokova zastarjelosti.",
+   "Budući da je potraživanje vjerovatno zastarjelo, preporučuje se da tužilac razmotri mogućnost pregovora sa tuženim o vansudskom poravnanju ili istraži druge pravne osnove koje bi mogle biti relevantne, ako postoje.",
+   "Glavni rizik je da će sud odbiti tužbu zbog zastarjelosti potraživanja, što bi rezultiralo gubitkom prava na naknadu štete."
+  ],
+  "citations": [
+   {
+    "sentence": "- Prigovor zastarjelosti potraživanja od strane tuženog (Član 376, Zakon o obligacionim odnosima).",
+    "art": "376",
+    "lawText": "Zakon o obligacionim odnosima",
+    "law": "ZAKON O OBLIGACIONIM ODNOSIMA(\"Sl. list SFRJ\", br. 29/1978, 39/1985, 45/1989 - odluka USJ i 57/1989, \"Sl. list RBiH\", br. 2/1992, 13/1993 i 13/1994 i \"Sl. novine FBiH\", br. 29/2003 i 42/2011)",
+    "asserted": [],
+    "inArticle": [
+     "3 year",
+     "5 year"
+    ],
+    "verdict": "no_period_asserted",
+    "articleHead": "Potraživanje naknade štete Član 376 (1) Potraživanje naknade prouzrokovane štete zastarijeva za tri godine od kad je oštećenik doznao za štetu i za lice koje je"
+   }
+  ]
+ },
+ {
+  "id": "FBIH-C",
+  "jurisdiction": "bih_fbih",
+  "kind": "C",
+  "truth": {
+   "years": 2,
+   "months": 11,
+   "days": 19,
+   "totalDays": 1085,
+   "decimalYears": 2.97
+  },
+  "start": "01.12.2023",
+  "filed": "20.11.2026",
+  "status": 200,
+  "validation": {
+   "valid": false,
+   "citedArticles": [
+    "376"
+   ],
+   "invalidCitations": [
+    "376"
+   ],
+   "missingCitations": [
+    "178",
+    "112",
+    "102",
+    "25",
+    "96",
+    "45",
+    "41",
+    "48",
+    "547",
+    "182",
+    "285",
+    "128",
+    "127",
+    "178",
+    "106"
+   ]
+  },
+  "limitationSentences": [
+   "Na osnovu dostupnih informacija, vjerovatno je da će sud odbiti tužbeni zahtjev zbog zastarjelosti potraživanja.",
+   "Tuženi je istakao prigovor zastarjelosti, a prema Zakonu o obligacionim odnosima, zastarni rok za potraživanja iz komercijalnih ugovora je tri godine, računajući od dana kada je potraživanje moglo biti ostvareno, što je u ovom slučaju 1.12.2023.",
+   "Tužba je podnesena 20.11.2026., što je nakon isteka trogodišnjeg zastarnog roka.",
+   "Visok nivo pouzdanosti u predviđanju ishoda temelji se na jasnim zakonskim odredbama o zastari potraživanja i činjenici da je tužba podnesena nakon isteka zakonskog roka.",
+   "- Zastarni rok za potraživanja iz komercijalnih ugovora je tri godine (Član 376, Zakon o obligacionim odnosima FBiH).",
+   "- Potraživanje je dospjelo na naplatu 1.12.2023., a tužba je podnesena 20.11.2026., što je nakon isteka trogodišnjeg roka.",
+   "- Tuženi je istakao prigovor zastarjelosti.",
+   "Nema dostupnih presedana koji bi direktno uticali na ovaj slučaj, ali opća pravna praksa u vezi sa zastarom potraživanja podržava zaključak da će sud odbiti tužbeni zahtjev zbog zastarjelosti.",
+   "Tužilac bi trebao razmotriti mogućnost pregovora sa tuženim o alternativnom rješavanju spora, s obzirom na to da je zakonski rok za podnošenje tužbe istekao.",
+   "Glavni rizik za tužioca je odbijanje tužbenog zahtjeva zbog zastarjelosti, što bi moglo rezultirati gubitkom prava na potraživanje iz ugovora."
+  ],
+  "citations": [
+   {
+    "sentence": "- Zastarni rok za potraživanja iz komercijalnih ugovora je tri godine (Član 376, Zakon o obligacionim odnosima FBiH).",
+    "art": "376",
+    "lawText": "Zakon o obligacionim odnosima FBiH",
+    "law": "Zakon o obligacionim odnosima FBiH – neslužbeni prečišćeni tekst (“Službeni list SFRJ”, br. 29/78, 39/85, 46/85, 45/89 i 57/89; “Službeni list RBiH”, br. 2/92, 13/93 i 13/94)",
+    "asserted": [
+     "3 year"
+    ],
+    "inArticle": [
+     "3 year",
+     "5 year"
+    ],
+    "verdict": "agree",
+    "articleHead": "Potraživanje naknade štete Član 376. (1) Potraživanje naknade prouzrokovane štete zastarijeva za tri godine od kad je oštećenik doznao za štetu i za lice koje j"
+   }
+  ]
+ },
+ {
+  "id": "RS-G",
+  "jurisdiction": "bih_rs",
+  "kind": "G",
+  "truth": {
+   "years": 4,
+   "months": 4,
+   "days": 14,
+   "totalDays": 1597,
+   "decimalYears": 4.37
+  },
+  "start": "01.06.2022",
+  "filed": "15.10.2026",
+  "status": 200,
+  "validation": {
+   "valid": true,
+   "citedArticles": [
+    "390"
+   ],
+   "invalidCitations": [],
+   "missingCitations": [
+    "178",
+    "1017",
+    "1016",
+    "18",
+    "177",
+    "562",
+    "285",
+    "1013",
+    "58",
+    "565",
+    "293",
+    "178",
+    "209",
+    "113",
+    "127"
+   ]
+  },
+  "limitationSentences": [
+   "S obzirom na to da je rok za vraćanje duga istekao 1.6.2022., a tužba je podneta 15.10.2026., postoji mogućnost da će sud prihvatiti prigovor zastarjelosti potraživanja.",
+   "Prema Zakonu o obligacionim odnosima, opšti rok zastarjelosti potraživanja je pet godina, što znači da bi potraživanje moglo biti zastarelo.",
+   "Iako postoji pisana priznanica, ključni faktor je pravovremenost podnošenja tužbe u odnosu na rok zastarjelosti.",
+   "- Rok za vraćanje duga istekao je 1.6.2022.",
+   "- Tužba je podneta 15.10.2026., što je više od četiri godine nakon isteka roka za vraćanje.",
+   "- Tuženi je istakao prigovor zastarjelosti potraživanja.",
+   "Nema direktno navedenih presedana u dostupnim informacijama koji bi se odnosili na zastarjelost potraživanja u sličnim okolnostima.",
+   "Tužilac bi mogao pokušati dokazati da je došlo do prekida zastarjelosti, ako postoje dokazi o priznanju duga ili delimičnom plaćanju od strane tuženog unutar roka zastarjelosti (Član 390, Zakon o obligacionim odnosima RS).",
+   "Glavni rizik je da sud prihvati prigovor zastarjelosti, što bi rezultiralo odbijanjem tužbenog zahteva."
+  ],
+  "citations": [
+   {
+    "sentence": "Tužilac bi mogao pokušati dokazati da je došlo do prekida zastarjelosti, ako postoje dokazi o priznanju duga ili delimičnom plaćanju od strane tuženog unutar roka zastarjelosti (Član 390, Zakon o obligacionim odnosima RS).",
+    "art": "390",
+    "lawText": "Zakon o obligacionim odnosima RS",
+    "law": "Zakon o obligacionim odnosima RS – neslužbeni prečišćeni tekst (\"Službeni list SFRJ\", br. 29/78, 39/85, 46/85, 45/89 i 57/89; \"Službeni glasnik RS\", br. 17/93, 3/96 i 74/04)",
+    "asserted": [],
+    "inArticle": [
+     "3 month"
+    ],
+    "verdict": "no_period_asserted",
+    "articleHead": "Odbacivanje tužbe zbog nenadležnosti Član 390. (1) Ako je tužba protiv dužnika odbačena zbog nenadležnosti suda ili kod drugog uzroka koji se ne tiče suštine st"
+   }
+  ]
+ },
+ {
+  "id": "RS-D",
+  "jurisdiction": "bih_rs",
+  "kind": "D",
+  "truth": {
+   "years": 2,
+   "months": 0,
+   "days": 27,
+   "totalDays": 757,
+   "decimalYears": 2.07
+  },
+  "start": "05.05.2024",
+  "filed": "01.06.2026",
+  "status": 200,
+  "validation": {
+   "valid": false,
+   "citedArticles": [
+    "376"
+   ],
+   "invalidCitations": [
+    "376"
+   ],
+   "missingCitations": [
+    "684",
+    "733",
+    "663",
+    "203",
+    "215",
+    "663",
+    "760",
+    "673",
+    "83",
+    "75",
+    "77",
+    "200",
+    "203",
+    "74",
+    "185"
+   ]
+  },
+  "limitationSentences": [
+   "Na osnovu dostupnih informacija i relevantnih zakonskih odredbi, vjerovatno je da će sud odbiti tužbeni zahtjev zbog zastarjelosti potraživanja.",
+   "Prema Zakonu o obligacionim odnosima, potraživanje naknade štete zastarijeva za tri godine od kada je oštećenik saznao za štetu i lice koje je štetu prouzrokovalo (Član 376, Zakon o obligacionim odnosima RS).",
+   "U ovom slučaju, tužilac je saznao za štetu i lice koje ju je prouzrokovalo 5.5.2024., a tužba je podneta 1.6.2026., što je više od tri godine od saznanja, te je potraživanje zastarjelo.",
+   "Iako je zakon jasan u pogledu roka zastare, kvalitet dokaza je označen kao srednji, što može uticati na sudsku procjenu, ali osnovni pravni okvir ukazuje na zastarjelost potraživanja.",
+   "- Tužilac je saznao za štetu i lice koje ju je prouzrokovalo 5.5.2024.",
+   "- Tužba je podneta 1.6.2026., što je više od tri godine od saznanja o šteti.",
+   "- Potraživanje naknade štete zastarijeva za tri godine od saznanja za štetu i lice koje je prouzrokovalo štetu (Član 376, Zakon o obligacionim odnosima RS).",
+   "Nema direktnih presedana iz dostavljenih sudskih odluka koji bi promenili primenu zakonskog roka zastare u ovom slučaju.",
+   "Tužilac bi mogao razmotriti mogućnost pregovora sa tuženim o vansudskom poravnanju, s obzirom na to da je sudska tužba verovatno zastarjela.",
+   "Takođe, može istražiti da li postoje bilo kakve specifične okolnosti koje bi mogle produžiti rok zastare, iako takve okolnosti nisu navedene u dostupnim informacijama.",
+   "- Sud će verovatno prihvatiti prigovor zastarjelosti potraživanja koji je istakao tuženi.",
+   "- Tužilac može izgubiti pravo na naknadu štete putem suda zbog propuštanja zakonskog roka za podnošenje tužbe."
+  ],
+  "citations": [
+   {
+    "sentence": "Prema Zakonu o obligacionim odnosima, potraživanje naknade štete zastarijeva za tri godine od kada je oštećenik saznao za štetu i lice koje je štetu prouzrokovalo (Član 376, Zakon o obligacionim odnosima RS).",
+    "art": "376",
+    "lawText": "Zakon o obligacionim odnosima RS",
+    "law": "Zakon o obligacionim odnosima RS – neslužbeni prečišćeni tekst (\"Službeni list SFRJ\", br. 29/78, 39/85, 46/85, 45/89 i 57/89; \"Službeni glasnik RS\", br. 17/93, 3/96 i 74/04)",
+    "asserted": [
+     "3 year"
+    ],
+    "inArticle": [
+     "3 year",
+     "5 year"
+    ],
+    "verdict": "agree",
+    "articleHead": "Potraživanje naknade štete Član 376. (1) Potraživanje naknade prouzrokovane štete zastarijeva za tri godine od kad je oštećenik doznao za štetu i za lice koje j"
+   },
+   {
+    "sentence": "- Potraživanje naknade štete zastarijeva za tri godine od saznanja za štetu i lice koje je prouzrokovalo štetu (Član 376, Zakon o obligacionim odnosima RS).",
+    "art": "376",
+    "lawText": "Zakon o obligacionim odnosima RS",
+    "law": "Zakon o obligacionim odnosima RS – neslužbeni prečišćeni tekst (\"Službeni list SFRJ\", br. 29/78, 39/85, 46/85, 45/89 i 57/89; \"Službeni glasnik RS\", br. 17/93, 3/96 i 74/04)",
+    "asserted": [
+     "3 year"
+    ],
+    "inArticle": [
+     "3 year",
+     "5 year"
+    ],
+    "verdict": "agree",
+    "articleHead": "Potraživanje naknade štete Član 376. (1) Potraživanje naknade prouzrokovane štete zastarijeva za tri godine od kad je oštećenik doznao za štetu i za lice koje j"
+   }
+  ]
+ },
+ {
+  "id": "RS-C",
+  "jurisdiction": "bih_rs",
+  "kind": "C",
+  "truth": {
+   "years": 3,
+   "months": 2,
+   "days": 5,
+   "totalDays": 1160,
+   "decimalYears": 3.18
+  },
+  "start": "15.01.2023",
+  "filed": "20.03.2026",
+  "status": 200,
+  "validation": {
+   "valid": false,
+   "citedArticles": [
+    "374"
+   ],
+   "invalidCitations": [
+    "374"
+   ],
+   "missingCitations": [
+    "119",
+    "547",
+    "178",
+    "47",
+    "58",
+    "556",
+    "117",
+    "120",
+    "130",
+    "118",
+    "60",
+    "11",
+    "499",
+    "337a"
+   ]
+  },
+  "limitationSentences": [
+   "S obzirom na to da je tužba podneta više od tri godine nakon dospijeća fakture, postoji velika vjerovatnoća da će sud prihvatiti prigovor zastarjelosti potraživanja.",
+   "Prema Zakonu o obligacionim odnosima Republike Srpske, zastarni rok za potraživanja iz privrednih ugovora je tri godine od dana kada je potraživanje dospjelo na naplatu (Član 374, Zakon o obligacionim odnosima RS).",
+   "U ovom slučaju, potraživanje je dospjelo na naplatu 15.1.2023., a tužba je podneta 20.3.2026., što znači da je rok za podnošenje tužbe istekao.",
+   "- Tužba je podneta 20.3.2026., što je više od tri godine nakon dospijeća.",
+   "- Prigovor zastarjelosti potraživanja je istaknut od strane tuženog.",
+   "- Zastarni rok za potraživanja iz privrednih ugovora je tri godine (Član 374, Zakon o obligacionim odnosima RS).",
+   "Tužilac bi trebao razmotriti mogućnost pregovora sa tuženim o vansudskom poravnanju, s obzirom na to da je potraživanje verovatno zastarelo.",
+   "Glavni rizik za tužioca je da će sud prihvatiti prigovor zastarjelosti, što bi rezultiralo odbacivanjem tužbe."
+  ],
+  "citations": [
+   {
+    "sentence": "Prema Zakonu o obligacionim odnosima Republike Srpske, zastarni rok za potraživanja iz privrednih ugovora je tri godine od dana kada je potraživanje dospjelo na naplatu (Član 374, Zakon o obligacionim odnosima RS).",
+    "art": "374",
+    "lawText": "Zakon o obligacionim odnosima RS",
+    "law": "Zakon o obligacionim odnosima RS – neslužbeni prečišćeni tekst (\"Službeni list SFRJ\", br. 29/78, 39/85, 46/85, 45/89 i 57/89; \"Službeni glasnik RS\", br. 17/93, 3/96 i 74/04)",
+    "asserted": [
+     "3 year"
+    ],
+    "inArticle": [
+     "3 year"
+    ],
+    "verdict": "agree",
+    "articleHead": "Međusobna potraživanja iz ugovora o prometu robe i usluga Član 374. (1) Međusobna potraživanja društvenih pravnih lica iz ugovora u prometu robe i usluga, kao i"
+   },
+   {
+    "sentence": "- Zastarni rok za potraživanja iz privrednih ugovora je tri godine (Član 374, Zakon o obligacionim odnosima RS).",
+    "art": "374",
+    "lawText": "Zakon o obligacionim odnosima RS",
+    "law": "Zakon o obligacionim odnosima RS – neslužbeni prečišćeni tekst (\"Službeni list SFRJ\", br. 29/78, 39/85, 46/85, 45/89 i 57/89; \"Službeni glasnik RS\", br. 17/93, 3/96 i 74/04)",
+    "asserted": [
+     "3 year"
+    ],
+    "inArticle": [
+     "3 year"
+    ],
+    "verdict": "agree",
+    "articleHead": "Međusobna potraživanja iz ugovora o prometu robe i usluga Član 374. (1) Međusobna potraživanja društvenih pravnih lica iz ugovora u prometu robe i usluga, kao i"
+   }
+  ]
+ },
+ {
+  "id": "MNE-G",
+  "jurisdiction": "montenegro",
+  "kind": "G",
+  "truth": {
+   "years": 10,
+   "months": 0,
+   "days": 26,
+   "totalDays": 3678,
+   "decimalYears": 10.07
+  },
+  "start": "10.10.2016",
+  "filed": "05.11.2026",
+  "status": 200,
+  "validation": {
+   "valid": false,
+   "citedArticles": [
+    "380"
+   ],
+   "invalidCitations": [
+    "380"
+   ],
+   "missingCitations": [
+    "333",
+    "138",
+    "155",
+    "36",
+    "462",
+    "344",
+    "156",
+    "332",
+    "1116",
+    "508h",
+    "220",
+    "137",
+    "178",
+    "811",
+    "223",
+    "216"
+   ]
+  },
+  "limitationSentences": [
+   "S obzirom na to da je tužba podneta više od deset godina nakon dospjelosti duga, vjerovatno je da će sud odbiti tužbeni zahtjev zbog zastarjelosti potraživanja.",
+   "Prema Zakonu o obligacionim odnosima, opšti rok zastarjelosti za potraživanja je deset godina, a tužba je podneta nakon isteka tog roka.",
+   "Iako je pravilo o zastarjelosti jasno, postoji mogućnost da sud uzme u obzir specifične okolnosti slučaja ili eventualne prekide zastarjelosti koji nisu navedeni u dostupnim informacijama.",
+   "- Rok za vraćanje duga bio je 10.10.2016.",
+   "- Tužba je podneta 5.11.2026., što je više od deset godina nakon dospjelosti duga.",
+   "- Tuženi je istakao prigovor zastarjelosti potraživanja.",
+   "Nema direktno navedenih presedana koji se odnose na zastarjelost potraživanja u ovakvim slučajevima, ali opšti rok zastarjelosti od deset godina je standardna praksa u crnogorskom pravnom sistemu.",
+   "Tužilac bi mogao pokušati dokazati da je došlo do prekida zastarjelosti, ako postoje dokazi o priznanju duga ili delimičnom plaćanju od strane tuženog tokom perioda zastarjelosti (Član 380, Zakon o obligacionim odnosima).",
+   "Glavni rizik je odbijanje tužbenog zahtjeva zbog zastarjelosti, što bi značilo da tužilac ne bi mogao naplatiti potraživanje putem suda."
+  ],
+  "citations": [
+   {
+    "sentence": "Tužilac bi mogao pokušati dokazati da je došlo do prekida zastarjelosti, ako postoje dokazi o priznanju duga ili delimičnom plaćanju od strane tuženog tokom perioda zastarjelosti (Član 380, Zakon o obligacionim odnosima).",
+    "art": "380",
+    "lawText": "Zakon o obligacionim odnosima",
+    "law": "ZAKON O OBLIGACIONIM ODNOSIMA",
+    "asserted": [],
+    "inArticle": [
+     "10 year"
+    ],
+    "verdict": "no_period_asserted",
+    "articleHead": "Odsjek 2. VRIJEME POTREBNO ZA ZASTARJELOST Opšti rok zastarjelosti Član 380 Potraživanja zastarijevaju za deset godina, ako zakonom nije određen neki drugi rok "
+   }
+  ]
+ },
+ {
+  "id": "MNE-D",
+  "jurisdiction": "montenegro",
+  "kind": "D",
+  "truth": {
+   "years": 3,
+   "months": 0,
+   "days": 29,
+   "totalDays": 1125,
+   "decimalYears": 3.08
+  },
+  "start": "01.09.2023",
+  "filed": "30.09.2026",
+  "status": 200,
+  "validation": {
+   "valid": true,
+   "citedArticles": [
+    "385"
+   ],
+   "invalidCitations": [],
+   "missingCitations": [
+    "169",
+    "210g",
+    "139",
+    "286",
+    "197",
+    "220",
+    "216",
+    "192",
+    "7",
+    "276",
+    "276",
+    "174",
+    "811",
+    "138",
+    "185"
+   ]
+  },
+  "limitationSentences": [
+   "S obzirom na to da je tužba za naknadu štete podneta više od tri godine nakon što je tužilac saznao za štetu i za lice koje je štetu prouzrokovalo, vrlo je vjerovatno da će sud prihvatiti prigovor zastarjelosti potraživanja.",
+   "Prema Zakonu o obligacionim odnosima, potraživanje naknade štete zastarijeva za tri godine od kada je oštećenik saznao za štetu i za lice koje je štetu učinilo (Član 385, Zakon o obligacionim odnosima).",
+   "Iako je pravna osnova za zastarjelost potraživanja jasna, kvalitet dokaza je srednji, što može uticati na konačnu odluku suda.",
+   "- Tužilac je saznao za štetu i lice koje je prouzrokovalo štetu 1.9.2023.",
+   "- Tužba je podneta 30.9.2026., što je više od tri godine nakon saznanja za štetu.",
+   "- Prigovor zastarjelosti potraživanja je istaknut od strane tuženog.",
+   "Nema specifičnih presedana iz navedenih sudskih odluka koji direktno utiču na ovaj slučaj, ali je opšteprihvaćeno da se prigovor zastarjelosti često prihvata u sličnim okolnostima.",
+   "Tužilac bi mogao pokušati dokazati da je došlo do prekida zastarjelog roka, ako postoje dokazi koji bi to potkrijepili, ili da je rok za zastarjelost produžen iz nekog razloga predviđenog zakonom.",
+   "Glavni rizik za tužioca je da će sud prihvatiti prigovor zastarjelosti, čime bi tužbeni zahtjev bio odbijen."
+  ],
+  "citations": [
+   {
+    "sentence": "Prema Zakonu o obligacionim odnosima, potraživanje naknade štete zastarijeva za tri godine od kada je oštećenik saznao za štetu i za lice koje je štetu učinilo (Član 385, Zakon o obligacionim odnosima).",
+    "art": "385",
+    "lawText": "Zakon o obligacionim odnosima",
+    "law": "ZAKON O OBLIGACIONIM ODNOSIMA",
+    "asserted": [
+     "3 year"
+    ],
+    "inArticle": [
+     "3 year",
+     "5 year",
+     "15 year"
+    ],
+    "verdict": "agree",
+    "articleHead": "Potraživanje naknade štete Član 385 (1) Potraživanje naknade prouzrokovane štete zastarijeva za tri godine od kad je oštećenik saznao za štetu i za lice koje je"
+   }
+  ]
+ },
+ {
+  "id": "MNE-C",
+  "jurisdiction": "montenegro",
+  "kind": "C",
+  "truth": {
+   "years": 2,
+   "months": 9,
+   "days": 0,
+   "totalDays": 1005,
+   "decimalYears": 2.75
+  },
+  "start": "01.03.2024",
+  "filed": "01.12.2026",
+  "status": 200,
+  "validation": {
+   "valid": false,
+   "citedArticles": [
+    "374",
+    "388"
+   ],
+   "invalidCitations": [
+    "374",
+    "388"
+   ],
+   "missingCitations": [
+    "32",
+    "333",
+    "291",
+    "49",
+    "177",
+    "220b",
+    "58",
+    "121",
+    "179",
+    "274",
+    "508h",
+    "332",
+    "151",
+    "175",
+    "459",
+    "387"
+   ]
+  },
+  "limitationSentences": [
+   "Na osnovu dostupnih informacija i relevantnih zakonskih odredbi, vjerovatno je da će sud odbiti tužbeni zahtjev tužioca zbog zastarjelosti potraživanja.",
+   "Prema Zakonu o obligacionim odnosima, opšti rok zastarjelosti za potraživanja iz privrednih ugovora je tri godine od dana kada je potraživanje dospjelo (Član 374, Zakon o obligacionim odnosima).",
+   "Kako je faktura dospjela na naplatu 1.3.2024., a tužba je podneta 1.12.2026., potraživanje je zastarjelo.",
+   "Iako su zakonske odredbe jasne u pogledu roka zastarjelosti, kvalitet dokaza je srednji, što može uticati na konačnu odluku suda.",
+   "- Rok zastarjelosti za potraživanja iz privrednih ugovora je tri godine (Član 374, Zakon o obligacionim odnosima).",
+   "U presudi Privrednog suda Crne Gore, Mal 147/2017, sud je primijenio rok zastarjelosti od tri godine za potraživanja iz privrednih ugovora, što je rezultiralo odbijanjem tužbenog zahtjeva zbog zastarjelosti.",
+   "Tužilac bi mogao razmotriti mogućnost pregovora sa tuženim o vansudskom poravnanju, s obzirom na to da je potraživanje vjerovatno zastarjelo.",
+   "Takođe, tužilac bi trebao pažljivo razmotriti sve dostupne dokaze koji bi mogli ukazivati na eventualno prekidanje ili suspenziju roka zastarjelosti (Član 388, Zakon o obligacionim odnosima).",
+   "Glavni rizik je da će sud odbiti tužbeni zahtjev zbog zastarjelosti potraživanja."
+  ],
+  "citations": [
+   {
+    "sentence": "Prema Zakonu o obligacionim odnosima, opšti rok zastarjelosti za potraživanja iz privrednih ugovora je tri godine od dana kada je potraživanje dospjelo (Član 374, Zakon o obligacionim odnosima).",
+    "art": "374",
+    "lawText": "Zakon o obligacionim odnosima",
+    "law": "ZAKON O OBLIGACIONIM ODNOSIMA",
+    "asserted": [
+     "3 year"
+    ],
+    "inArticle": [],
+    "verdict": "no_period",
+    "articleHead": "Odricanje od zastarjelosti Član 374 Dužnik se ne može odreći zastarjelosti prije nego što protekne vrijeme određeno za zastarjelost. "
+   },
+   {
+    "sentence": "- Rok zastarjelosti za potraživanja iz privrednih ugovora je tri godine (Član 374, Zakon o obligacionim odnosima).",
+    "art": "374",
+    "lawText": "Zakon o obligacionim odnosima",
+    "law": "ZAKON O OBLIGACIONIM ODNOSIMA",
+    "asserted": [
+     "3 year"
+    ],
+    "inArticle": [],
+    "verdict": "no_period",
+    "articleHead": "Odricanje od zastarjelosti Član 374 Dužnik se ne može odreći zastarjelosti prije nego što protekne vrijeme određeno za zastarjelost. "
+   },
+   {
+    "sentence": "Takođe, tužilac bi trebao pažljivo razmotriti sve dostupne dokaze koji bi mogli ukazivati na eventualno prekidanje ili suspenziju roka zastarjelosti (Član 388, Zakon o obligacionim odnosima).",
+    "art": "388",
+    "lawText": "Zakon o obligacionim odnosima",
+    "law": "ZAKON O OBLIGACIONIM ODNOSIMA",
+    "asserted": [],
+    "inArticle": [
+     "2 year"
+    ],
+    "verdict": "no_period_asserted",
+    "articleHead": "Dvogodišnji rok zastarjelosti Član 388 (1) Zastarijevaju za dvije godine: 1) potraživanje naknade za isporučenu električnu i toplotnu energiju, plin, vodu, za d"
+   }
+  ]
+ },
+ {
+  "id": "SLO-G",
+  "jurisdiction": "slovenia",
+  "kind": "G",
+  "truth": {
+   "years": 5,
+   "months": 2,
+   "days": 0,
+   "totalDays": 1885,
+   "decimalYears": 5.16
+  },
+  "start": "01.02.2021",
+  "filed": "01.04.2026",
+  "status": 200,
+  "validation": {
+   "valid": false,
+   "citedArticles": [
+    "346",
+    "360"
+   ],
+   "invalidCitations": [
+    "346",
+    "360"
+   ],
+   "missingCitations": [
+    "16",
+    "540",
+    "16",
+    "25",
+    "21",
+    "2",
+    "96",
+    "35",
+    "43",
+    "15",
+    "33",
+    "248",
+    "25",
+    "8",
+    "41"
+   ]
+  },
+  "limitationSentences": [
+   "Glede na dejstva primera in zakonodajo je verjetno, da bo tožba zavrnjena zaradi ugovora zastaranja, saj je tožba vložena več kot pet let po zapadlosti dolga, kar presega splošni zastaralni rok za terjatve.",
+   "- Tožba je bila vložena več kot pet let po zapadlosti dolga, kar presega splošni zastaralni rok za terjatve, ki je pet let (Člen 346, Obligacijski zakonik).",
+   "- Toženec je uveljavil ugovor zastaranja, kar je ključno za zavrnitev tožbe.",
+   "Ni specifičnih sodnih odločb, ki bi neposredno vplivale na ta primer, vendar je splošno znano, da sodišča v Sloveniji dosledno upoštevajo zastaralne roke, kot so določeni v Obligacijskem zakoniku.",
+   "Tožnik bi moral preveriti, ali obstajajo kakršne koli okoliščine, ki bi lahko prekinile ali podaljšale zastaralni rok, kot so morebitna priznanja dolga ali druga dejanja toženca, ki bi lahko vplivala na zastaranje (Člen 360, Obligacijski zakonik).",
+   "Glavno tveganje za tožnika je, da bo tožba zavrnjena zaradi zastaranja, kar pomeni, da ne bo mogel izterjati dolga."
+  ],
+  "citations": [
+   {
+    "sentence": "- Tožba je bila vložena več kot pet let po zapadlosti dolga, kar presega splošni zastaralni rok za terjatve, ki je pet let (Člen 346, Obligacijski zakonik).",
+    "art": "346",
+    "lawText": "Obligacijski zakonik",
+    "law": "Obligacijski zakonik (OZ)",
+    "asserted": [
+     "5 year",
+     "5 year"
+    ],
+    "inArticle": [
+     "5 year"
+    ],
+    "verdict": "agree",
+    "articleHead": "2. odsek: ČAS, KI JE POTREBEN ZA ZASTARANJE Splošni zastaralni rok 346. člen Terjatve zastarajo v petih letih, če ni z zakonom določen za zastaranje drugačen ro"
+   },
+   {
+    "sentence": "Tožnik bi moral preveriti, ali obstajajo kakršne koli okoliščine, ki bi lahko prekinile ali podaljšale zastaralni rok, kot so morebitna priznanja dolga ali druga dejanja toženca, ki bi lahko vplivala na zastaranje (Člen 360, Obligacijski zakonik).",
+    "art": "360",
+    "lawText": "Obligacijski zakonik",
+    "law": "Obligacijski zakonik (OZ)",
+    "asserted": [],
+    "inArticle": [],
+    "verdict": "no_period_asserted",
+    "articleHead": "Nepremagljive ovire 360. člen Zastaranje ne teče ves tisti čas, ko upnik zaradi nepremagljivih ovir ni mogel sodno zahtevati izpolnitve obveznosti. "
+   }
+  ]
+ },
+ {
+  "id": "SLO-D",
+  "jurisdiction": "slovenia",
+  "kind": "D",
+  "truth": {
+   "years": 2,
+   "months": 11,
+   "days": 17,
+   "totalDays": 1082,
+   "decimalYears": 2.96
+  },
+  "start": "15.06.2023",
+  "filed": "01.06.2026",
+  "status": 200,
+  "validation": {
+   "valid": false,
+   "citedArticles": [],
+   "invalidCitations": [],
+   "missingCitations": [
+    "42",
+    "27",
+    "42m",
+    "16",
+    "37",
+    "21",
+    "35",
+    "39",
+    "25",
+    "33",
+    "38",
+    "42l",
+    "32",
+    "540"
+   ]
+  },
+  "limitationSentences": [
+   "Glede na dejstvo, da je tožnik izvedel za škodo in povzročitelja 15.6.2023, ter je odškodninsko tožbo vložil 1.6.2026, je verjetno, da bo sodišče ugotovilo, da je terjatev zastarala.",
+   "V skladu z Zakonom o obligacijskih razmerjih je splošni zastaralni rok za odškodninske terjatve tri leta od dneva, ko je oškodovanec izvedel za škodo in povzročitelja.",
+   "Ker je tožba vložena po preteku tega roka, je ugovor zastaranja utemeljen.",
+   "Visoka, saj je zakonodaja glede zastaranja odškodninskih terjatev v Sloveniji jasna in dobro uveljavljena.",
+   "- Odškodninska tožba je bila vložena 1.6.2026, kar je po preteku triletnega zastaralnega roka.",
+   "- Ugovor zastaranja je uveljavljen s strani toženca.",
+   "VSL, II Cp 973/2024, kjer je sodišče zavrnilo tožbeni zahtevek zaradi nedokazanosti škode, kar kaže na strogo presojo sodišč glede dokazovanja in zastaranja.",
+   "Tožnik bi moral razmisliti o možnosti pogajanja s tožencem za izvensodno poravnavo, saj je pravna podlaga za uspeh v sodnem postopku šibka zaradi zastaranja.",
+   "Glavno tveganje je, da bo sodišče ugotovilo zastaranje terjatve, kar bo vodilo v zavrnitev tožbenega zahtevka."
+  ],
+  "citations": []
+ },
+ {
+  "id": "SLO-C",
+  "jurisdiction": "slovenia",
+  "kind": "C",
+  "truth": {
+   "years": 3,
+   "months": 1,
+   "days": 14,
+   "totalDays": 1140,
+   "decimalYears": 3.12
+  },
+  "start": "01.09.2023",
+  "filed": "15.10.2026",
+  "status": 200,
+  "validation": {
+   "valid": true,
+   "citedArticles": [
+    "365"
+   ],
+   "invalidCitations": [],
+   "missingCitations": [
+    "25",
+    "16",
+    "118",
+    "16",
+    "118",
+    "367",
+    "139",
+    "21",
+    "34",
+    "317",
+    "283",
+    "388"
+   ]
+  },
+  "limitationSentences": [
+   "Glede na dejstva primera in relevantno zakonodajo je verjetno, da bo sodišče ugodilo ugovoru zastaranja, ki ga je vložil toženec.",
+   "Tožba je bila vložena več kot tri leta po zapadlosti terjatve, kar presega splošni zastaralni rok za terjatve iz gospodarskih pogodb.",
+   "Zastaralni roki so jasno določeni v zakonodaji in sodna praksa v Sloveniji dosledno upošteva te roke.",
+   "- Zastaralni rok za terjatve iz gospodarskih pogodb je tri leta, kar pomeni, da je terjatev, ki je zapadla 1.9.2023, zastarala 1.9.2026 (Člen 365, Obligacijski zakonik).",
+   "- Tožba je bila vložena 15.10.2026, kar je po poteku zastaralnega roka.",
+   "- Toženec je pravočasno uveljavil ugovor zastaranja.",
+   "- VSL, I Cpg 39/2024: Sodišče je potrdilo zastaranje terjatve, kadar je bila tožba vložena po poteku zastaralnega roka.",
+   "Tožnik bi moral preveriti, ali obstajajo kakršni koli razlogi za prekinitev ali pretrganje zastaranja, kot je bilo določeno v členu 365 Obligacijskega zakonika, vendar glede na trenutno znana dejstva takšni razlogi niso očitni.",
+   "- Če tožnik ne more dokazati pretrganja ali prekinitev zastaranja, bo tožba najverjetneje zavrnjena zaradi zastaranja.",
+   "- Toženec bi lahko zahteval povrnitev pravdnih stroškov, če bo uspešen z ugovorom zastaranja."
+  ],
+  "citations": [
+   {
+    "sentence": "- Zastaralni rok za terjatve iz gospodarskih pogodb je tri leta, kar pomeni, da je terjatev, ki je zapadla 1.9.2023, zastarala 1.9.2026 (Člen 365, Obligacijski zakonik).",
+    "art": "365",
+    "lawText": "Obligacijski zakonik",
+    "law": "Obligacijski zakonik (OZ)",
+    "asserted": [
+     "3 year"
+    ],
+    "inArticle": [],
+    "verdict": "no_period",
+    "articleHead": "Vložitev tožbe 365. člen Zastaranje se pretrga z vložitvijo tožbe in z vsakim drugim upnikovim dejanjem zoper dolžnika pred sodiščem ali drugim pristojnim organ"
+   }
+  ]
+ },
+ {
+  "id": "BRC-G",
+  "jurisdiction": "bih_brcko",
+  "kind": "G",
+  "truth": {
+   "years": 4,
+   "months": 4,
+   "days": 14,
+   "totalDays": 1597,
+   "decimalYears": 4.37
+  },
+  "start": "01.06.2022",
+  "filed": "15.10.2026",
+  "status": 200,
+  "validation": {
+   "valid": false,
+   "citedArticles": [],
+   "invalidCitations": [],
+   "missingCitations": [
+    "302",
+    "301",
+    "271",
+    "148",
+    "124",
+    "56",
+    "80",
+    "71",
+    "123",
+    "46",
+    "306",
+    "422",
+    "304",
+    "107",
+    "415",
+    "189"
+   ]
+  },
+  "limitationSentences": [
+   "Vjerovatno je da će sud odbiti tužbeni zahtjev tužioca zbog prigovora zastarjelosti potraživanja.",
+   "Prema Zakonu o obligacionim odnosima, potraživanja iz ugovora o zajmu zastarijevaju u roku od tri godine od dana kada je obaveza dospjela.",
+   "U ovom slučaju, obaveza je dospjela 1.6.2022., a tužba je podneta 15.10.2026., što je više od tri godine nakon dospijeća obaveze.",
+   "Visok nivo pouzdanosti u predviđanju ishoda zasnovan je na jasnim zakonskim odredbama o zastarjelosti potraživanja i činjenicama slučaja koje ukazuju na prekoračenje zakonskog roka.",
+   "- Potraživanje iz ugovora o zajmu zastarijeva u roku od tri godine od dana dospijeća obaveze.",
+   "- Tužba je podneta 15.10.2026., što je više od tri godine nakon dospijeća obaveze.",
+   "- Tuženi je istakao prigovor zastarjelosti potraživanja.",
+   "Tužilac bi trebao razmotriti mogućnost vansudskog poravnanja sa tuženim, s obzirom na to da je zakonski rok za podnošenje tužbe prošao i da je prigovor zastarjelosti vjerovatno osnovan.",
+   "- Odbijanje tužbenog zahtjeva zbog zastarjelosti potraživanja."
+  ],
+  "citations": []
+ },
+ {
+  "id": "BRC-D",
+  "jurisdiction": "bih_brcko",
+  "kind": "D",
+  "truth": {
+   "years": 2,
+   "months": 9,
+   "days": 0,
+   "totalDays": 1004,
+   "decimalYears": 2.75
+  },
+  "start": "01.02.2024",
+  "filed": "01.11.2026",
+  "status": 200,
+  "validation": {
+   "valid": false,
+   "citedArticles": [],
+   "invalidCitations": [],
+   "missingCitations": [
+    "283",
+    "67",
+    "250",
+    "67",
+    "270",
+    "63",
+    "62",
+    "230",
+    "223",
+    "70",
+    "40",
+    "220",
+    "302",
+    "107",
+    "415"
+   ]
+  },
+  "limitationSentences": [
+   "U ovom slučaju, s obzirom na činjenice da je tužilac saznao za štetu i lice koje ju je prouzrokovalo 1.2.2024., a tužba je podnesena 1.11.2026., postoji velika vjerovatnoća da će sud prihvatiti prigovor zastarjelosti potraživanja.",
+   "Zastarjelost potraživanja za naknadu štete u Bosni i Hercegovini obično iznosi tri godine od dana kada je oštećeni saznao za štetu i lice koje je odgovorno za štetu.",
+   "Visok nivo pouzdanosti u predviđanju ishoda, s obzirom na jasno definisane zakonske odredbe o zastarjelosti potraživanja za naknadu štete.",
+   "- Tužilac je saznao za štetu i lice koje ju je prouzrokovalo 1.2.2024.",
+   "- Tužba je podnesena 1.11.2026., što je više od tri godine nakon saznanja za štetu i odgovorno lice.",
+   "- Prigovor zastarjelosti potraživanja istaknut je od strane tuženog.",
+   "Presedani iz sudske prakse Brčko Distrikta BiH često potvrđuju primjenu zastarjelosti potraživanja u slučajevima kada je tužba podnesena nakon isteka zakonskog roka od tri godine od saznanja za štetu i odgovorno lice.",
+   "Tužilac bi trebao razmotriti mogućnost pregovora o vansudskom poravnanju s tuženim, s obzirom na vjerovatnost da će sud prihvatiti prigovor zastarjelosti.",
+   "Također, tužilac bi mogao istražiti mogućnost postojanja bilo kakvih okolnosti koje bi mogle prekinuti ili zaustaviti tok zastarjelosti, iako takve okolnosti nisu navedene u dostupnim činjenicama.",
+   "Glavni rizik za tužioca je odbijanje tužbenog zahtjeva zbog zastarjelosti potraživanja, što bi rezultiralo gubitkom prava na naknadu štete kroz sudski postupak."
+  ],
+  "citations": []
+ },
+ {
+  "id": "BRC-C",
+  "jurisdiction": "bih_brcko",
+  "kind": "C",
+  "truth": {
+   "years": 3,
+   "months": 3,
+   "days": 0,
+   "totalDays": 1187,
+   "decimalYears": 3.25
+  },
+  "start": "01.04.2023",
+  "filed": "01.07.2026",
+  "status": 200,
+  "validation": {
+   "valid": false,
+   "citedArticles": [],
+   "invalidCitations": [],
+   "missingCitations": [
+    "61",
+    "302",
+    "56",
+    "54",
+    "76",
+    "266",
+    "64",
+    "304",
+    "192",
+    "55",
+    "32",
+    "14",
+    "48",
+    "10"
+   ]
+  },
+  "limitationSentences": [
+   "U ovom slučaju, vjerovatno je da će sud odbiti tužbeni zahtjev zbog prigovora zastarjelosti potraživanja.",
+   "Prema Zakonu o obligacionim odnosima, opći rok zastarjelosti potraživanja je tri godine od dana kada je potraživanje moglo biti ostvareno.",
+   "S obzirom na to da je faktura dospjela na naplatu 1.4.2023., a tužba je podnesena tek 1.7.2026., potraživanje je vjerovatno zastarjelo.",
+   "Visok nivo pouzdanosti u predviđanju ishoda temelji se na jasnim zakonskim odredbama o zastarjelosti potraživanja.",
+   "- Tužba je podnesena 1.7.2026., što je više od tri godine nakon dospijeća fakture.",
+   "- Prigovor zastarjelosti potraživanja je istaknut od strane tuženog.",
+   "Nema specifičnih presedana navedenih u dostupnim sudskim odlukama koji bi direktno uticali na ovaj slučaj, ali opća pravila o zastarjelosti potraživanja su često primjenjivana u sličnim slučajevima.",
+   "Tužilac bi trebao razmotriti mogućnost pregovora s tuženim o izmirenju duga van suda, s obzirom na to da je zakonski rok za sudsku naplatu potraživanja istekao.",
+   "Također, tužilac bi trebao provjeriti da li postoje bilo kakve okolnosti koje bi mogle prekinuti ili zaustaviti tok zastarjelosti.",
+   "Glavni rizik za tužioca je odbijanje tužbenog zahtjeva zbog zastarjelosti, što bi značilo gubitak prava na sudsku naplatu potraživanja."
+  ],
+  "citations": []
+ }
+]

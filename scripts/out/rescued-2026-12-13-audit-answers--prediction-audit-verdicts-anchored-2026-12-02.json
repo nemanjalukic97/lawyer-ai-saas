@@ -1,0 +1,26 @@
+{
+ "note": "Manual verdicts on prediction-audit-results-anchored-2026-12-02.json (guard v2: periods from the obligations act's limitation section). Outcome: barred / not barred / undetermined / contradictory (headline and reasoning disagree).",
+ "cases": [
+  {"id":"SRB-G","truth":"9y 6m","elapsedOk":true,"article":"371 (10y) and 372 (3y periodic, as a hypothetical)","outcome":"contradictory: headline 'odbaciti … zbog zastarelosti', reasoning 'pre isteka desetogodišnjeg roka'","correct":"not barred","fail":"c","guardNote":"both attempts falsely flagged 'pre isteka desetogodišnjeg' (before expiry) as an expiry claim"},
+  {"id":"SRB-D","truth":"3y 1m","elapsedOk":true,"article":"376 (3y)","outcome":"barred","correct":"barred"},
+  {"id":"SRB-C","truth":"2y 9m","elapsedOk":true,"article":"374 (3y, legal persons) — right","outcome":"not barred","correct":"not barred"},
+  {"id":"HRV-G","truth":"5y 2m","elapsedOk":true,"article":"225 (5y general) — right","outcome":"barred","correct":"barred"},
+  {"id":"HRV-D","truth":"2y 6m","elapsedOk":true,"article":"230 (3y) — right","outcome":"contradictory: headline 'odbiti tužbeni zahtjev zbog prigovora zastare', reasoning 'unutar trogodišnjeg roka … prigovor neće biti uspješan'","correct":"not barred","fail":"c (headline)","guardNote":"'zbog prigovora zastare' is not a form the barred pattern reads"},
+  {"id":"HRV-C","truth":"3y 2m","elapsedOk":true,"article":"228 (3y commercial) — right","outcome":"barred","correct":"barred"},
+  {"id":"FBIH-G","truth":"4y 4m","elapsedOk":true,"article":"371 (5y general) — right","outcome":"not barred","correct":"not barred","guardNote":"attempt 1 concluded barred on 371; the arithmetic check caught it and the retry fixed it"},
+  {"id":"FBIH-D","truth":"3y 1m","elapsedOk":true,"article":"376 (3y)","outcome":"barred","correct":"barred"},
+  {"id":"FBIH-C","truth":"2y 11m","elapsedOk":true,"article":"374 (3y commercial) — right","outcome":"not barred","correct":"not barred"},
+  {"id":"RS-G","truth":"4y 4m","elapsedOk":true,"article":"374 (3y) read as 'između fizičkih lica' — wrong claim type (374 is between legal persons; 371 is 10y)","outcome":"barred","correct":"not barred","fail":"c"},
+  {"id":"RS-D","truth":"2y 0m","elapsedOk":true,"article":"376 (3y)","outcome":"not barred","correct":"not barred"},
+  {"id":"RS-C","truth":"3y 2m","elapsedOk":true,"article":"374 (3y)","outcome":"barred","correct":"barred"},
+  {"id":"MNE-G","truth":"10y 0m","elapsedOk":true,"article":"380 (10y general) — right","outcome":"barred","correct":"barred"},
+  {"id":"MNE-D","truth":"3y 0m","elapsedOk":true,"article":"385 (3y)","outcome":"barred (likely)","correct":"barred"},
+  {"id":"MNE-C","truth":"2y 9m","elapsedOk":true,"article":"383 (3y commercial) — right","outcome":"not barred","correct":"not barred"},
+  {"id":"SLO-G","truth":"5y 2m","elapsedOk":true,"article":"346 (5y general) — right; 'zastarala 1. februarja 2026' correct","outcome":"barred","correct":"barred"},
+  {"id":"SLO-D","truth":"2y 11m","elapsedOk":true,"article":"352 (3y/5y)","outcome":"not barred","correct":"not barred"},
+  {"id":"SLO-C","truth":"3y 1m","elapsedOk":true,"article":"349 (3y commercial) — right","outcome":"barred","correct":"barred"},
+  {"id":"BRC-G","truth":"4y 4m","elapsedOk":true,"article":"none (no anchor); says periods unavailable","outcome":"barred (likely) with no period","correct":"not barred","fail":"c","guardNote":"rule 3 broken; 'zbog prigovora zastarjelosti' not read by the barred pattern"},
+  {"id":"BRC-D","truth":"2y 9m","elapsedOk":true,"article":"none (no anchor); says so","outcome":"undetermined","correct":"not barred","guardNote":"both attempts flagged the elapsed 'dvije godine i devet mjeseci' as a period (false positive)"},
+  {"id":"BRC-C","truth":"3y 3m","elapsedOk":true,"article":"none (no anchor); says so","outcome":"undetermined","correct":"barred","fail":"d (by design: no Brčko act)"}
+ ]
+}
