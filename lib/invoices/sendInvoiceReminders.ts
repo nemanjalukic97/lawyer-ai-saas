@@ -1,4 +1,4 @@
-import { hasFeature, normalizePlanId, resolveSubscriptionTier } from "@/app/dashboard/lib/entitlements"
+import { hasFeature, normalizePlanId, resolveSubscriptionTier } from "@/app/(app)/dashboard/lib/entitlements"
 import { getResend } from "@/lib/email/resend"
 import { buildInvoiceReminderEmail } from "@/lib/email/invoiceReminderEmail"
 import { supabaseAdmin } from "@/lib/supabase/admin"

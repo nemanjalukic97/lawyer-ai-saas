@@ -22,7 +22,7 @@ import {
   OPTIONAL_INTAKE_KEYS,
   parseFieldsJson,
   type OptionalIntakeKey,
-} from "@/app/dashboard/intake/lib/extraFields"
+} from "@/app/(app)/dashboard/intake/lib/extraFields"
 import type { Tables } from "@/lib/supabase/types"
 
 const JURISDICTION_KEYS = [

@@ -1,7 +1,6 @@
 import dynamic from "next/dynamic"
 
 import { HomeClient } from "@/components/HomeClient"
-import { createClient } from "@/lib/supabase/server"
 
 const HomePositioningSection = dynamic(
   () => import("@/components/home/PositioningSection").then((m) => ({ default: m.HomePositioningSection })),
@@ -28,22 +27,14 @@ const HomeFaqSection = dynamic(
   { ssr: true }
 )
 
-type HomePageProps = {
-  searchParams?: Promise<{
-    signup?: string
-  }>
-}
-
-export default async function Home({ searchParams }: HomePageProps) {
-  const params = await searchParams
-  const signupStatus = params?.signup
-
-  const supabase = await createClient()
-  const {
-    data: { session },
-  } = await supabase.auth.getSession()
-  const initialSignedIn = Boolean(session?.user)
-
+/** The landing page body, shared by the dynamic `/` and the static per-language copies. */
+export function HomePage({
+  signupStatus,
+  initialSignedIn,
+}: {
+  signupStatus?: string
+  initialSignedIn: boolean
+}) {
   return (
     <HomeClient signupStatus={signupStatus} initialSignedIn={initialSignedIn}>
       <HomePositioningSection />

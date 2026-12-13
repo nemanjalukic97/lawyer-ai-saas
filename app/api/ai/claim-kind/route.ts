@@ -13,7 +13,7 @@
 import { NextRequest } from "next/server"
 import { callAI } from "@/lib/openai"
 import { createClient } from "@/lib/supabase/server"
-import { getSubscriptionContextForUser } from "@/app/dashboard/lib/getEntitlementPlan"
+import { getSubscriptionContextForUser } from "@/app/(app)/dashboard/lib/getEntitlementPlan"
 import type { TablesInsert } from "@/lib/supabase/types"
 import {
   CLAIM_KIND_MIN_FACTS,

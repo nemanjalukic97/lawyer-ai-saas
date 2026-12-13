@@ -17,32 +17,32 @@ type Allow = { file: string; line: string; why: string }
 
 const ALLOW: Allow[] = [
   {
-    file: "app/dashboard/research/ResearchPageClient.tsx",
+    file: "app/(app)/dashboard/research/ResearchPageClient.tsx",
     line: "law_name_local: string",
     why: "search result type. The card title is researchStatuteTitle.",
   },
   {
-    file: "app/dashboard/research/ResearchPageClient.tsx",
+    file: "app/(app)/dashboard/research/ResearchPageClient.tsx",
     line: "law_name_local?: string | null",
     why: "argument type of researchStatuteTitle.",
   },
   {
-    file: "app/dashboard/research/ResearchPageClient.tsx",
+    file: "app/(app)/dashboard/research/ResearchPageClient.tsx",
     line: "if (!first?.law_name_local) return null",
     why: "implementing-act lookup needs a stored statute before it can match a group.",
   },
   {
-    file: "app/dashboard/research/ResearchPageClient.tsx",
+    file: "app/(app)/dashboard/research/ResearchPageClient.tsx",
     line: "item.statute === first.law_name_local &&",
     why: "group match against the stored statute. The printed child names go through normaliseLawName.",
   },
   {
-    file: "app/dashboard/research/ResearchPageClient.tsx",
+    file: "app/(app)/dashboard/research/ResearchPageClient.tsx",
     line: "const local = item.law_name_local",
     why: "researchStatuteTitle passes a non-blank value to normaliseLawName and otherwise falls back to law_name.",
   },
   {
-    file: "app/dashboard/research/ResearchPageClient.tsx",
+    file: "app/(app)/dashboard/research/ResearchPageClient.tsx",
     line: "{isUnofficialConsolidation(r.jurisdiction, r.law_name_local) ? (",
     why: "caption match is the stored Породични закон and Закон о раду, not the display title.",
   },
@@ -382,7 +382,7 @@ test("the citation format token is not a column read", () => {
 
 test("the five display sites and the child-name alias call the display normaliser", () => {
   const research = readFileSync(
-    path.join(ROOT, "app/dashboard/research/ResearchPageClient.tsx"),
+    path.join(ROOT, "app/(app)/dashboard/research/ResearchPageClient.tsx"),
     "utf8",
   )
   const panel = readFileSync(path.join(ROOT, "components/RagSourcesPanel.tsx"), "utf8")

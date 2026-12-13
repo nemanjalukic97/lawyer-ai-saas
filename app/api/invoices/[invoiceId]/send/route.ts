@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server"
 
-import { getEntitlementPlanForUser } from "@/app/dashboard/lib/getEntitlementPlan"
-import { hasFeature } from "@/app/dashboard/lib/entitlements"
+import { getEntitlementPlanForUser } from "@/app/(app)/dashboard/lib/getEntitlementPlan"
+import { hasFeature } from "@/app/(app)/dashboard/lib/entitlements"
 import { getResend } from "@/lib/email/resend"
 import { generateInvoicePdfBuffer } from "@/lib/pdf/invoicePdf"
 import { createClient } from "@/lib/supabase/server"

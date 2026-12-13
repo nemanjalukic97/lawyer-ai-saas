@@ -3,8 +3,8 @@ import { NextRequest } from "next/server"
 export const maxDuration = 60
 
 import { createClient } from "@/lib/supabase/server"
-import { getSubscriptionContextForUser } from "@/app/dashboard/lib/getEntitlementPlan"
-import { PLAN_ENTITLEMENTS } from "@/app/dashboard/lib/entitlements"
+import { getSubscriptionContextForUser } from "@/app/(app)/dashboard/lib/getEntitlementPlan"
+import { PLAN_ENTITLEMENTS } from "@/app/(app)/dashboard/lib/entitlements"
 import {
   abandonedArmsForTiming,
   compareLegalChunks,
