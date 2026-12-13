@@ -43,11 +43,12 @@ jobs:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          JURISDICTIONS: ${{ github.event.inputs.jurisdictions || 'all' }}
         run: |
-          node scripts/sync-legal-corpus.mjs --jurisdictions=${{ github.event.inputs.jurisdictions || 'all' }}
+          node scripts/sync-legal-corpus.mjs --jurisdictions="$JURISDICTIONS"
 
       - name: Notify on failure
-        if: failure()
+        if: failure() || cancelled()
         env:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
         run: |
