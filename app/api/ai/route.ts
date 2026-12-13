@@ -341,7 +341,7 @@ export async function POST(req: NextRequest) {
     // case_prediction only: dates, elapsed time and limitation periods computed by the program.
     let limitationFacts: LimitationFacts | null = null
     let limitationAnchorMs: number | null = null
-    // case_prediction only: the suspension and interruption articles the program's limitation sentence cites.
+    // case_prediction only: the invocation, waiver, suspension and interruption articles the program's limitation sentence cites.
     let limitationTermChunks: LegalChunk[] = []
 
     if (JURISDICTION_FEATURES.has(featureType) && ragJurisdiction) {
@@ -698,8 +698,9 @@ export async function POST(req: NextRequest) {
       .replace(/(^|\n)#{1,6}\s+/g, "$1")
 
     if (featureType === "case_prediction" && limitationTermChunks.length > 0 && content) {
-      // The program's limitation sentence cites suspension and interruption as ranges
-      // ("čl. 387–393"): the articles the answer cites are sources, like the period articles.
+      // The program's limitation sentence cites the invocation article ("čl. 360 st. 3"), the
+      // waiver ("čl. 366") and suspension and interruption as ranges ("čl. 387–393"): the ones
+      // the answer cites are sources, like the period articles.
       pushAnchorSources(ragMetadata.sources, limitationTermChunks, new Set(extractArticleReferences(content)))
     }
 

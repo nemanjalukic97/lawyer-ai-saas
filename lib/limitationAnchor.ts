@@ -49,13 +49,14 @@ export function anchorArticleNumbers(cfg: LimitationAnchorConfig): string[] {
 }
 
 /**
- * The suspension and interruption articles the program's own limitation sentence cites as ranges
- * ("prekid zastarijevanja (čl. 387–393)", lib/limitationTerms.ts), every article of each range.
+ * The articles the program's own limitation sentence cites outside the period section
+ * (lib/limitationTerms.ts): the invocation article ("čl. 360 st. 3"), the waiver after expiry
+ * ("čl. 366"), and every article of the suspension and interruption ranges ("čl. 387–393").
  */
 export function limitationTermArticleNumbers(jurisdiction: string): string[] {
   const terms = LIMITATION_ARTICLES[jurisdiction]
   if (!terms) return []
-  const out: string[] = []
+  const out: string[] = [terms.invoke, terms.waiver]
   for (const [from, to] of [terms.suspension, terms.interruption]) {
     for (let n = Number(from); n <= Number(to); n++) out.push(String(n))
   }
@@ -108,7 +109,7 @@ export async function fetchLimitationAnchor(jurisdiction: string): Promise<Limit
 }
 
 /**
- * The suspension and interruption articles of the anchor act. Kept apart from the anchor:
+ * The invocation, waiver, suspension and interruption articles of the anchor act. Kept apart from the anchor:
  * limitationPeriods reads periods from every anchor row. Empty when unavailable.
  */
 export async function fetchLimitationTermChunks(jurisdiction: string): Promise<LegalChunk[]> {
