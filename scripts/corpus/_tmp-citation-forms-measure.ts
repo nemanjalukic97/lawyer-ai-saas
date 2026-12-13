@@ -29,7 +29,9 @@ function loadAnswers(): Answer[] {
     const d = JSON.parse(fs.readFileSync(path.join(DIR, f), "utf8"))
     for (const r of Array.isArray(d?.results) ? d.results : []) {
       const s = r?.rag?.sources
-      if (typeof r?.content === "string" && Array.isArray(s) && s.length && !meta.has(r.content)) meta.set(r.content, { sources: s, mode: r.rag.answerMode ?? null })
+      // the four earliest runs stored sources without article_num: those cannot be validated
+      const usable = Array.isArray(s) && s.length > 0 && s.every((x: any) => typeof x?.article_num === "string")
+      if (typeof r?.content === "string" && usable && !meta.has(r.content)) meta.set(r.content, { sources: s, mode: r.rag.answerMode ?? null })
     }
   }
   const out: Answer[] = deduped.map((a) => ({ jur: a.jur, src: a.file, text: a.text, sources: meta.get(a.text)?.sources ?? null, mode: meta.get(a.text)?.mode ?? null }))
