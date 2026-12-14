@@ -33,8 +33,10 @@ if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
 from _download_refresh import (
     apply_refresh_write,
+    cap_filename,
     emit_sync_stats,
     init_counters,
+    is_capped_name,
     print_sync_summary,
     record_refresh_status,
 )
@@ -132,7 +134,7 @@ def sanitize_filename(raw: str) -> str:
 def law_filename(title: str, url: str) -> str:
     short = hashlib.sha256(url.encode("utf-8")).hexdigest()[:8]
     stem = slugify(title, short)
-    return sanitize_filename(f"{stem}.txt")
+    return cap_filename(sanitize_filename(f"{stem}.txt"), url)
 
 
 class PoliteSession(requests.Session):
@@ -192,6 +194,8 @@ def save_log(path: Path, rows: list[dict]) -> None:
 
 def unique_target_path(directory: Path, filename: str, url: str) -> Path:
     p = directory / filename
+    if is_capped_name(filename, url):
+        return p  # already unique by its url hash; a second suffix would break the cap
     if not p.exists():
         return p
     short = hashlib.sha256(url.encode("utf-8")).hexdigest()[:8]
@@ -794,6 +798,24 @@ def run_from_json(args: argparse.Namespace) -> int:
     return 0 if counters.get("failed", 0) == 0 else 1
 
 
+def load_only_acts(path: str | None) -> set[str]:
+    """ELI urls selected by --only-acts (Croatian entries only)."""
+    if not path:
+        return set()
+    p = Path(path)
+    if not p.is_absolute():
+        p = repo_root() / p
+    raw = json.loads(p.read_text(encoding="utf-8"))
+    urls = {
+        _canonical_eli_url(str(item["url"]))
+        for item in raw
+        if item.get("jurisdiction") == "croatia" and item.get("url")
+    }
+    if not urls:
+        raise SystemExit(f"--only-acts {p}: no Croatian url entries")
+    return urls
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Download Croatian laws as .txt from narodne-novine.nn.hr."
@@ -825,7 +847,17 @@ def main() -> int:
             "index filters. Writes to downloads/croatia-core-statutes/."
         ),
     )
+    parser.add_argument(
+        "--only-acts",
+        metavar="PATH",
+        help=(
+            "Index mode, but fetch only the laws listed in a JSON array of "
+            '{"jurisdiction": "croatia", "url": <ELI>} objects. Every other law '
+            "is skipped before any fetch."
+        ),
+    )
     args = parser.parse_args()
+    only_urls = load_only_acts(args.only_acts)
 
     if args.from_json:
         return run_from_json(args)
@@ -898,6 +930,8 @@ def main() -> int:
             for stub in stubs:
                 if law_budget is not None and law_budget <= 0:
                     break
+                if args.only_acts and stub.url not in only_urls:
+                    continue
                 try:
                     process_law(
                         session,

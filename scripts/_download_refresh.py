@@ -20,6 +20,47 @@ def sha256_file(path: Path) -> str:
     return sha256_bytes(path.read_bytes())
 
 
+# Files are written as "<name>.partial" first (8 bytes more), and a filename
+# may be at most 255 bytes, so a final name may be at most 247 bytes.
+MAX_FILENAME_BYTES = 247
+
+
+def collision_suffix(url: str) -> str:
+    """The suffix unique_target_path already uses: "__" + sha256(url)[:8]."""
+    return "__" + hashlib.sha256(url.encode("utf-8")).hexdigest()[:8]
+
+
+def is_capped_name(filename: str, url: str) -> bool:
+    return filename.endswith(collision_suffix(url) + ".txt") and (
+        len(filename.encode("utf-8")) <= MAX_FILENAME_BYTES
+    )
+
+
+def cap_filename(filename: str, url: str, limit: int = MAX_FILENAME_BYTES) -> str:
+    """
+    Return filename unchanged when it fits in `limit` UTF-8 bytes.
+
+    Otherwise cut the stem on a character boundary and append the collision
+    suffix of the act's stable url, so the name is unique and the same on
+    every run. Only names over the limit ever change.
+    """
+    if len(filename.encode("utf-8")) <= limit:
+        return filename
+    stem = filename[:-4] if filename.lower().endswith(".txt") else filename
+    tail = collision_suffix(url) + ".txt"
+    budget = limit - len(tail.encode("utf-8"))
+    kept: list[str] = []
+    used = 0
+    for ch in stem:
+        size = len(ch.encode("utf-8"))
+        if used + size > budget:
+            break
+        kept.append(ch)
+        used += size
+    cut = "".join(kept).rstrip("-_. ")
+    return f"{cut}{tail}"
+
+
 def init_counters(*, force_refresh: bool) -> dict[str, int]:
     if force_refresh:
         return {"new": 0, "updated": 0, "unchanged": 0, "failed": 0}
