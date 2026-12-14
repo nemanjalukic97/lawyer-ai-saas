@@ -257,19 +257,19 @@ const ALLOW: Allow[] = [
     why: "resolved parent is a stored name.",
   },
   {
-    file: "lib/legalActParent.ts",
-    line: '.select("law_name_local")',
-    why: "name list for parent matching.",
+    file: "lib/legalActParent.names.test.ts",
+    line: 'return { jurisdiction, law_name_local: name, article_num: "1", text_local: opening }',
+    why: "test fixture of an ingested article.",
   },
   {
-    file: "lib/legalActParent.ts",
-    line: "const page = (data ?? []) as Array<{ law_name_local: string }>",
-    why: "page type of the stored names.",
+    file: "lib/legalActParent.names.test.ts",
+    line: "const rows = inserted.flat() as Array<{ child_law_name_local: string; parent_law_name_local: string | null }>",
+    why: "test reads the inserted citation rows.",
   },
   {
-    file: "lib/legalActParent.ts",
-    line: "const name = row.law_name_local",
-    why: "parent-match fold input. That fold is legalActParentParse, not the display title.",
+    file: "lib/legalActParent.names.test.ts",
+    line: "const byChild = new Map(rows.map((r) => [r.child_law_name_local, r.parent_law_name_local]))",
+    why: "test compares stored names, not display titles.",
   },
   {
     file: "lib/limitationAnchor.ts",

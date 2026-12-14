@@ -266,27 +266,22 @@ async function lawNamesForJurisdiction(
   if (cached) return cached
   const map = new Map<string, string[]>()
   const seen = new Set<string>()
-  let from = 0
-  for (;;) {
-    const { data, error } = await supabaseAdmin
-      .from("legal_articles")
-      .select("law_name_local")
-      .eq("jurisdiction", jurisdiction)
-      .order("id")
-      .range(from, from + 999)
-    if (error) throw new Error(error.message || "legal_articles_names_failed")
-    const page = (data ?? []) as Array<{ law_name_local: string }>
-    for (const row of page) {
-      const name = row.law_name_local
-      if (seen.has(name)) continue
-      seen.add(name)
-      const key = normaliseLawName(name)
-      const list = map.get(key) ?? []
-      list.push(name)
-      map.set(key, list)
-    }
-    if (page.length < 1000) break
-    from += 1000
+  // One call for the distinct stored titles (supabase/migrations/
+  // 20261214120000_legal_law_names.sql). Reading every article row by
+  // offset hit the service_role statement timeout on Serbia.
+  const { data, error } = await supabaseAdmin.rpc(
+    "legal_law_names" as never,
+    { p_jurisdiction: jurisdiction } as never,
+  )
+  if (error) throw new Error(error.message || "legal_articles_names_failed")
+  const names = (data ?? []) as unknown as string[]
+  for (const name of names) {
+    if (seen.has(name)) continue
+    seen.add(name)
+    const key = normaliseLawName(name)
+    const list = map.get(key) ?? []
+    list.push(name)
+    map.set(key, list)
   }
   lawsCache.set(jurisdiction, map)
   return map
