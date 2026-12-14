@@ -468,6 +468,16 @@ def _text_of(el: Tag | None) -> str:
     return " ".join(el.get_text("\n", strip=True).split())
 
 
+def _is_bare_act_type(title: str, stub: ActStub) -> bool:
+    """True when a page title names only the kind of act ("Zakon", "ОДЛУКУ")."""
+    t = " ".join(title.split()).strip()
+    if not t:
+        return True
+    if len(t.split()) == 1:
+        return True
+    return bool(stub.act_type) and t.casefold() == " ".join(stub.act_type.split()).casefold()
+
+
 def parse_act_html(html: str, stub: ActStub, public_url: str) -> ParsedAct:
     if html.startswith("\ufeff"):
         html = html[1:]
@@ -480,6 +490,10 @@ def parse_act_html(html: str, stub: ActStub, public_url: str) -> ParsedAct:
         parts = [_text_of(p) for p in soup.select("p.odluka-zakon")]
         title = " ".join(p for p in parts if p).strip()
     if not title:
+        title = stub.title
+    # Some pages carry only the act type in <title>; the catalog listing has the
+    # full title (the one the filename is built from).
+    if _is_bare_act_type(title, stub) and len(stub.title.strip()) > len(title.strip()):
         title = stub.title
 
     publication = _text_of(soup.select_one("p.centar"))

@@ -88,6 +88,57 @@ def test_existing_names_never_change() -> None:
         assert cap_filename(name, URL) == name
 
 
+def _serbian_downloader():
+    import importlib.util
+
+    path = Path(__file__).resolve().parent / "download-serbia-laws.py"
+    spec = importlib.util.spec_from_file_location("download_serbia_laws", path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["download_serbia_laws"] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _stub(mod, title: str, act_type: str):
+    return mod.ActStub(
+        uuid="d52f4532-b909-4dab-beae-a2bef9ceaba4",
+        title=title,
+        act_type=act_type,
+        sg_ref="",
+        viewact_url=URL,
+        area_id=0,
+        category_name="",
+        category_folder="",
+        subcategory_name="",
+    )
+
+
+def _page(title: str) -> str:
+    return f"<html><head><title>{title}</title></head><body><p>Члан 1.</p></body></html>"
+
+
+def test_bare_page_title_takes_listing_title() -> None:
+    mod = _serbian_downloader()
+    listing = "Закључак Владе (у вези са предузимањем хитних мера)"
+    for bare in ("Zakon", "ЗАКОН", "ОДЛУКУ", "ЗАКЉУЧАК", "ПРАВИЛНИК", "УРЕДБУ"):
+        parsed = mod.parse_act_html(_page(bare), _stub(mod, listing, "Закључак Владе"), URL)
+        assert parsed.title == listing, (bare, parsed.title)
+
+
+def test_two_word_act_type_title_takes_listing_title() -> None:
+    mod = _serbian_downloader()
+    listing = "Уставни закон за спровођење Устава Републике Србије"
+    parsed = mod.parse_act_html(_page("УСТАВНИ ЗАКОН"), _stub(mod, listing, "Уставни закон"), URL)
+    assert parsed.title == listing
+
+
+def test_full_page_titles_are_kept() -> None:
+    mod = _serbian_downloader()
+    for full in ("ЗАКОН о водама", "УРЕДБУ о ближој садржини и начину вођења Регистра"):
+        parsed = mod.parse_act_html(_page(full), _stub(mod, "Закон о нечем другом", "Закон"), URL)
+        assert parsed.title == full, (full, parsed.title)
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for t in tests:

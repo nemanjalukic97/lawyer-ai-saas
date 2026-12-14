@@ -257,7 +257,7 @@ function parseEffectiveDate(godina?: string): string | undefined {
   return `${m[0]}-01-01`
 }
 
-function parseLawFile(content: string): ParsedLawFile | null {
+export function parseLawFile(content: string): ParsedLawFile | null {
   const text = content.replace(/^\ufeff/, "")
   const lines = text.split(/\r?\n/)
   const sepIdx = lines.findIndex((line) => line.trim() === "---")
@@ -320,7 +320,7 @@ function chunkText(body: string, maxLen = 2000): string[] {
   return chunks
 }
 
-function fileToArticles(
+export function fileToArticles(
   parsed: ParsedLawFile,
   jurisdiction: string,
 ): LegalArticleInput[] {
