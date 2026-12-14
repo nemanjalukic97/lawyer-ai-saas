@@ -287,6 +287,26 @@ const ALLOW: Allow[] = [
     why: "test spy logs the stored child name.",
   },
   {
+    file: "lib/legalActParent.reader.test.ts",
+    line: "assert.deepEqual(await parent.lookupImplementingActs([{ jurisdiction: \"serbia\", law_name_local: STATUTE }]), [])",
+    why: "test passes a stored statute name to the reader.",
+  },
+  {
+    file: "lib/legalActParent.reader.test.ts",
+    line: "parent.lookupImplementingActs([{ jurisdiction: \"serbia\", law_name_local: STATUTE }]),",
+    why: "test passes a stored statute name to the reader.",
+  },
+  {
+    file: "lib/legalActParent.reader.test.ts",
+    line: "{ jurisdiction: \"serbia\", law_name_local: STATUTE },",
+    why: "test passes a stored statute name to the reader.",
+  },
+  {
+    file: "lib/legalActParent.reader.test.ts",
+    line: "{ jurisdiction: \"serbia\", law_name_local: ` ${STATUTE} ` },",
+    why: "test passes a stored statute name to the reader.",
+  },
+  {
     file: "lib/limitationAnchor.ts",
     line: '.select("id, jurisdiction, law_name, law_name_local, law_category, article_num, paragraph_num, is_excerpt, text, text_local, source_url")',
     why: "column list of the limitation-anchor select.",

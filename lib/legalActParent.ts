@@ -1,4 +1,3 @@
-import pg from "pg"
 import { supabaseAdmin } from "./supabase/admin"
 import {
   matchParentLawName,
@@ -61,61 +60,40 @@ export type ImplementingActGroup = {
   acts: ImplementingAct[]
 }
 
-/**
- * Acts whose resolved parent is one of the statutes in `hits`.
- * Names and row counts only. Does not return article text.
- * `acts` is the first 50. `total` is the full count. `top` is the
- * first six, which is what the page prints before "i još N".
- *
- * One aggregate per statute. Child names stay in the database: the
- * previous count sent them in a PostgREST `.in()` filter and overflowed
- * the request headers on the largest statutes.
- */
-const IMPLEMENTING_ACTS_AGGREGATE_SQL = `
-SELECT c.child_law_name_local AS name,
-       count(a.law_name_local)::int AS rows
-  FROM (
-    SELECT DISTINCT child_law_name_local
-      FROM legal_act_parent
-     WHERE jurisdiction = $1
-       AND parent_law_name_local = $2
-  ) c
-  LEFT JOIN legal_articles a
-    ON a.jurisdiction = $1
-   AND a.law_name_local = c.child_law_name_local
- GROUP BY c.child_law_name_local
- ORDER BY count(a.law_name_local) DESC, c.child_law_name_local ASC
-`
-
-let pool: pg.Pool | null = null
-
-function dbPool(): pg.Pool {
-  if (pool) return pool
-  const connectionString = process.env.DATABASE_URL
-  if (!connectionString) throw new Error("DATABASE_URL is missing")
-  pool = new pg.Pool({
-    connectionString,
-    max: 4,
-    ssl: { rejectUnauthorized: false },
-  })
-  return pool
-}
-
 function isMissingTable(err: unknown): boolean {
   const code = err && typeof err === "object" && "code" in err ? String(err.code) : ""
   const message = err instanceof Error ? err.message : String(err)
-  return code === "42P01" || /legal_act_parent/i.test(message) || /does not exist/i.test(message)
+  return (
+    code === "42P01" ||
+    code === "PGRST202" ||
+    code === "PGRST205" ||
+    /legal_act_parent|legal_implementing_acts/i.test(message) ||
+    /does not exist/i.test(message)
+  )
 }
 
+/**
+ * Acts whose resolved parent is `statute`, with their stored row counts.
+ * Names and counts only, no article text. One RPC per statute through the
+ * service-role client (supabase/migrations/20261215120000_legal_implementing_acts.sql),
+ * which returns a single jsonb array, so the 1,000-row cap on set-returning
+ * RPCs cannot cut a large statute (ЗАКОН о Влади has 1,321 children).
+ */
 async function aggregateImplementingActs(
   jurisdiction: string,
   statute: string,
 ): Promise<ImplementingAct[]> {
-  const result = await dbPool().query<{ name: string; rows: number }>(
-    IMPLEMENTING_ACTS_AGGREGATE_SQL,
-    [jurisdiction, statute],
+  const { data, error } = await supabaseAdmin.rpc(
+    "legal_implementing_acts" as never,
+    { p_jurisdiction: jurisdiction, p_statute: statute } as never,
   )
-  return result.rows
+  if (error) {
+    const err = new Error(error.message || "legal_implementing_acts_failed") as Error & { code?: string }
+    err.code = error.code
+    throw err
+  }
+  const rows = (data ?? []) as unknown as Array<{ name: string; rows: number }>
+  return rows
     .map((row) => ({ name: row.name, rows: Number(row.rows) }))
     .sort((a, b) => b.rows - a.rows || a.name.localeCompare(b.name))
 }
