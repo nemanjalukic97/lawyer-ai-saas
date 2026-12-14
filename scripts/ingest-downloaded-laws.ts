@@ -172,19 +172,48 @@ const CATEGORY_RULES: { keywords: string[]; category: string }[] = [
   { keywords: ["imovinn", "stvarno"], category: "property" },
 ]
 
+/** Files to ingest instead of whole folders, grouped by jurisdiction. */
+export type OnlyFiles = Map<string, string[]>
+
+async function loadOnlyFiles(listPath: string): Promise<OnlyFiles> {
+  const raw = JSON.parse(await readFile(path.resolve(listPath), "utf8")) as unknown
+  if (!Array.isArray(raw) || raw.length === 0) {
+    throw new Error(`--only-files ${listPath}: expected a non-empty JSON array`)
+  }
+  const known = new Set(SOURCE_DIRS.map((s) => s.jurisdiction))
+  const byJurisdiction: OnlyFiles = new Map()
+  for (const item of raw as Array<{ path?: unknown; jurisdiction?: unknown }>) {
+    const filePath = typeof item.path === "string" ? item.path : ""
+    const jurisdiction = typeof item.jurisdiction === "string" ? item.jurisdiction : ""
+    if (!filePath || !known.has(jurisdiction)) {
+      throw new Error(`--only-files ${listPath}: each entry needs path and a known jurisdiction`)
+    }
+    const list = byJurisdiction.get(jurisdiction) ?? []
+    list.push(path.resolve(filePath))
+    byJurisdiction.set(jurisdiction, list)
+  }
+  return byJurisdiction
+}
+
 function parseCliArgs(): {
   jurisdiction?: string
   dryRun: boolean
   updateJurisdictions: Set<string>
+  onlyFilesPath?: string
 } {
   const args = process.argv.slice(2)
   let jurisdiction: string | undefined
   let dryRun = false
+  let onlyFilesPath: string | undefined
 
   for (let i = 0; i < args.length; i++) {
     const arg = args[i]
     if (arg === "--dry-run") {
       dryRun = true
+    } else if (arg === "--only-files" && args[i + 1]) {
+      onlyFilesPath = args[++i]
+    } else if (arg.startsWith("--only-files=")) {
+      onlyFilesPath = arg.slice("--only-files=".length)
     } else if (arg === "--jurisdiction" && args[i + 1]) {
       jurisdiction = args[++i]
     } else if (arg.startsWith("--jurisdiction=")) {
@@ -192,7 +221,12 @@ function parseCliArgs(): {
     }
   }
 
-  return { jurisdiction, dryRun, updateJurisdictions: parseUpdateJurisdictions() }
+  return {
+    jurisdiction,
+    dryRun,
+    updateJurisdictions: parseUpdateJurisdictions(),
+    onlyFilesPath,
+  }
 }
 
 function normalizeLawNameKey(naziv: string): string {
@@ -223,7 +257,7 @@ function parseEffectiveDate(godina?: string): string | undefined {
   return `${m[0]}-01-01`
 }
 
-function parseLawFile(content: string): ParsedLawFile | null {
+export function parseLawFile(content: string): ParsedLawFile | null {
   const text = content.replace(/^\ufeff/, "")
   const lines = text.split(/\r?\n/)
   const sepIdx = lines.findIndex((line) => line.trim() === "---")
@@ -286,7 +320,7 @@ function chunkText(body: string, maxLen = 2000): string[] {
   return chunks
 }
 
-function fileToArticles(
+export function fileToArticles(
   parsed: ParsedLawFile,
   jurisdiction: string,
 ): LegalArticleInput[] {
@@ -345,12 +379,18 @@ type FileStats = {
 
 async function discoverAndParse(
   sources: SourceDir[],
+  onlyFiles?: OnlyFiles,
 ): Promise<{ articles: LegalArticleInput[]; stats: Map<string, FileStats> }> {
   const articles: LegalArticleInput[] = []
   const stats = new Map<string, FileStats>()
+  const doneJurisdictions = new Set<string>()
 
   for (const source of sources) {
-    const files = await collectTxtFiles(source.dir, source.recursive)
+    if (onlyFiles && doneJurisdictions.has(source.jurisdiction)) continue
+    doneJurisdictions.add(source.jurisdiction)
+    const files = onlyFiles
+      ? [...(onlyFiles.get(source.jurisdiction) ?? [])].sort()
+      : await collectTxtFiles(source.dir, source.recursive)
     const jStats = stats.get(source.jurisdiction) ?? {
       files: 0,
       chunks: 0,
@@ -425,6 +465,7 @@ export async function ingestDownloadedLaws(options?: {
   jurisdiction?: string
   dryRun?: boolean
   updateJurisdictions?: Set<string>
+  onlyFiles?: OnlyFiles
 }): Promise<IngestLawStats | void> {
   const jurisdictionFilter = options?.jurisdiction
   const dryRun = options?.dryRun ?? false
@@ -457,7 +498,12 @@ export async function ingestDownloadedLaws(options?: {
       (dryRun ? " [dry-run]" : ""),
   )
 
-  const { articles, stats } = await discoverAndParse(sources)
+  if (options?.onlyFiles) {
+    const wanted = options.onlyFiles
+    sources = sources.filter((s) => wanted.has(s.jurisdiction))
+  }
+
+  const { articles, stats } = await discoverAndParse(sources, options?.onlyFiles)
 
   if (articles.length === 0) {
     // eslint-disable-next-line no-console
@@ -619,8 +665,9 @@ export async function ingestDownloadedLaws(options?: {
 }
 
 async function main() {
-  const { jurisdiction, dryRun, updateJurisdictions } = parseCliArgs()
-  await ingestDownloadedLaws({ jurisdiction, dryRun, updateJurisdictions })
+  const { jurisdiction, dryRun, updateJurisdictions, onlyFilesPath } = parseCliArgs()
+  const onlyFiles = onlyFilesPath ? await loadOnlyFiles(onlyFilesPath) : undefined
+  await ingestDownloadedLaws({ jurisdiction, dryRun, updateJurisdictions, onlyFiles })
 }
 
 if (process.argv[1]?.includes("ingest-downloaded-laws")) {

@@ -32,8 +32,10 @@ if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
 from _download_refresh import (
     apply_refresh_write,
+    cap_filename,
     emit_sync_stats,
     init_counters,
+    is_capped_name,
     print_sync_summary,
     record_refresh_status,
 )
@@ -184,9 +186,9 @@ def sanitize_filename(raw: str) -> str:
     return s
 
 
-def act_filename(title: str, uuid: str) -> str:
+def act_filename(title: str, uuid: str, url: str) -> str:
     stem = slugify(title, uuid[:8])
-    return sanitize_filename(f"{stem}.txt")
+    return cap_filename(sanitize_filename(f"{stem}.txt"), url)
 
 
 def category_folder_name(category_label: str) -> str:
@@ -249,6 +251,8 @@ def save_log(path: Path, rows: list[dict]) -> None:
 
 def unique_target_path(directory: Path, filename: str, url: str) -> Path:
     p = directory / filename
+    if is_capped_name(filename, url):
+        return p  # already unique by its url hash; a second suffix would break the cap
     if not p.exists():
         return p
     short = hashlib.sha256(url.encode("utf-8")).hexdigest()[:8]
@@ -464,6 +468,16 @@ def _text_of(el: Tag | None) -> str:
     return " ".join(el.get_text("\n", strip=True).split())
 
 
+def _is_bare_act_type(title: str, stub: ActStub) -> bool:
+    """True when a page title names only the kind of act ("Zakon", "ОДЛУКУ")."""
+    t = " ".join(title.split()).strip()
+    if not t:
+        return True
+    if len(t.split()) == 1:
+        return True
+    return bool(stub.act_type) and t.casefold() == " ".join(stub.act_type.split()).casefold()
+
+
 def parse_act_html(html: str, stub: ActStub, public_url: str) -> ParsedAct:
     if html.startswith("\ufeff"):
         html = html[1:]
@@ -476,6 +490,10 @@ def parse_act_html(html: str, stub: ActStub, public_url: str) -> ParsedAct:
         parts = [_text_of(p) for p in soup.select("p.odluka-zakon")]
         title = " ".join(p for p in parts if p).strip()
     if not title:
+        title = stub.title
+    # Some pages carry only the act type in <title>; the catalog listing has the
+    # full title (the one the filename is built from).
+    if _is_bare_act_type(title, stub) and len(stub.title.strip()) > len(title.strip()):
         title = stub.title
 
     publication = _text_of(soup.select_one("p.centar"))
@@ -558,7 +576,7 @@ def process_act(
     force_refresh: bool = False,
 ) -> None:
     txt_dir = out_root / stub.category_folder
-    fname = act_filename(stub.title, stub.uuid)
+    fname = act_filename(stub.title, stub.uuid, stub.viewact_url)
     public_url = stub.viewact_url
 
     existing = find_existing_txt(txt_dir, fname, public_url)
@@ -705,7 +723,7 @@ def process_core_act(
     force_refresh: bool = False,
 ) -> None:
     """Fetch a core-statute viewdoc URL and write a .txt under out_root."""
-    fname = act_filename(stub.title, stub.uuid)
+    fname = act_filename(stub.title, stub.uuid, stub.viewact_url)
     public_url = stub.viewact_url
 
     existing = find_existing_txt(out_root, fname, public_url)
@@ -867,6 +885,28 @@ def run_from_json(args: argparse.Namespace) -> int:
     return 0 if counters.get("failed", 0) == 0 else 1
 
 
+def load_only_acts(path: str | None) -> tuple[set[str], set[str]]:
+    """uuids and title slugs selected by --only-acts (Serbian entries only)."""
+    if not path:
+        return set(), set()
+    p = Path(path)
+    if not p.is_absolute():
+        p = repo_root() / p
+    raw = json.loads(p.read_text(encoding="utf-8"))
+    uuids: set[str] = set()
+    slugs: set[str] = set()
+    for item in raw:
+        if item.get("jurisdiction", "serbia") != "serbia":
+            continue
+        if item.get("uuid"):
+            uuids.add(str(item["uuid"]).lower())
+        elif item.get("slug"):
+            slugs.add(str(item["slug"]))
+    if not uuids and not slugs:
+        raise SystemExit(f"--only-acts {p}: no Serbian uuid or slug entries")
+    return uuids, slugs
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Download Serbian laws as .txt from pravno-informacioni-sistem.rs."
@@ -902,7 +942,17 @@ def main() -> int:
             "directly (viewdoc). Writes to downloads/serbia-core-statutes/."
         ),
     )
+    parser.add_argument(
+        "--only-acts",
+        metavar="PATH",
+        help=(
+            "Catalog mode, but fetch only the acts listed in a JSON array of "
+            '{"jurisdiction": "serbia", "uuid": ...} or {"jurisdiction": "serbia", '
+            '"slug": ...} objects. Every other act is skipped before any fetch.'
+        ),
+    )
     args = parser.parse_args()
+    only_uuids, only_slugs = load_only_acts(args.only_acts)
 
     if args.from_json:
         return run_from_json(args)
@@ -981,6 +1031,10 @@ def main() -> int:
                         law_budget -= 1
                     continue
                 seen_uuids.add(stub.uuid)
+                if args.only_acts and not (
+                    stub.uuid in only_uuids or slugify(stub.title, "") in only_slugs
+                ):
+                    continue
 
                 try:
                     process_act(
