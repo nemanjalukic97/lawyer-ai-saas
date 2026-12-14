@@ -188,7 +188,7 @@ function paragraphOrder(paragraphNum: string | null | undefined): number {
 
 /**
  * Replace citation rows for each act in `articles`, using that act's first
- * chunk. A missing table is ignored so ingest still runs before the owner
+ * chunk. An act whose first chunk yields no enabling clause keeps its rows. A missing table is ignored so ingest still runs before the owner
  * applies the migration.
  */
 export async function linkIngestedActs(articles: IngestedArticle[]): Promise<void> {
@@ -221,6 +221,10 @@ export async function linkIngestedActs(articles: IngestedArticle[]): Promise<voi
     // parsed from article 1.
     if (articleOrder(article.article_num) !== 1) continue
     const parents = parseEnablingParents(article.text_local ?? "")
+    // No clause found is not proof the act has no parent: the preamble that
+    // holds the clause is missing from the stored text of many acts. Keep the
+    // existing rows; replace them only when there is something to put in place.
+    if (parents.length === 0) continue
     const { error: deleteError } = await supabaseAdmin
       .from("legal_act_parent" as never)
       .delete()
@@ -234,7 +238,6 @@ export async function linkIngestedActs(articles: IngestedArticle[]): Promise<voi
       throw new Error(deleteError.message || "legal_act_parent_delete_failed")
     }
     tableAvailable = true
-    if (parents.length === 0) continue
 
     const laws = await lawNamesForJurisdiction(article.jurisdiction)
     const payload = parents.map((parent) => ({
@@ -266,27 +269,22 @@ async function lawNamesForJurisdiction(
   if (cached) return cached
   const map = new Map<string, string[]>()
   const seen = new Set<string>()
-  let from = 0
-  for (;;) {
-    const { data, error } = await supabaseAdmin
-      .from("legal_articles")
-      .select("law_name_local")
-      .eq("jurisdiction", jurisdiction)
-      .order("id")
-      .range(from, from + 999)
-    if (error) throw new Error(error.message || "legal_articles_names_failed")
-    const page = (data ?? []) as Array<{ law_name_local: string }>
-    for (const row of page) {
-      const name = row.law_name_local
-      if (seen.has(name)) continue
-      seen.add(name)
-      const key = normaliseLawName(name)
-      const list = map.get(key) ?? []
-      list.push(name)
-      map.set(key, list)
-    }
-    if (page.length < 1000) break
-    from += 1000
+  // One call for the distinct stored titles (supabase/migrations/
+  // 20261214120000_legal_law_names.sql). Reading every article row by
+  // offset hit the service_role statement timeout on Serbia.
+  const { data, error } = await supabaseAdmin.rpc(
+    "legal_law_names" as never,
+    { p_jurisdiction: jurisdiction } as never,
+  )
+  if (error) throw new Error(error.message || "legal_articles_names_failed")
+  const names = (data ?? []) as unknown as string[]
+  for (const name of names) {
+    if (seen.has(name)) continue
+    seen.add(name)
+    const key = normaliseLawName(name)
+    const list = map.get(key) ?? []
+    list.push(name)
+    map.set(key, list)
   }
   lawsCache.set(jurisdiction, map)
   return map
