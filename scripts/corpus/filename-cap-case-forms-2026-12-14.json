@@ -1,0 +1,187 @@
+{
+ "recorded": "2026-12-14",
+ "note": "Accepted, not fixed: the Naziv header of these acts carries the title in a grammatical case form taken from the act page (e.g. УРЕДБУ for Уредба). Names stay unique, so article ids do not collide, but a search typed in the nominative may not match them.",
+ "count": 30,
+ "acts": [
+  {
+   "jurisdiction": "serbia",
+   "url": "https://pravno-informacioni-sistem.rs/viewAct/f3cb0c2e-78ec-4e70-9ba0-50c4df339849",
+   "naziv": "ОДЛУКУ о образовању Координационог тела за развој Централног информационог система за спровођење поступка обједињене процедуре електронским путем (ЦЕОП), Е-простора и електронске књиге инспекције, електронског грађевинског дневника и електронске грађевинске књиге",
+   "file": "serbia-laws/I-drzavno-uredje-e/odluka-o-obrazova-u-koordinacionog-tela-za-razvoj-centralnog-informacionog-sistema-za-sprovodje-e-postupka-objedi-ene-procedure-elektronskim-putem-ceop-e-prostora-i-elektronske-k-ige-inspekcije-elektronskog-gradjevinskog-dnevnika-i-e__aaeb2611.txt"
+  },
+  {
+   "jurisdiction": "serbia",
+   "url": "https://pravno-informacioni-sistem.rs/viewAct/f4a419e9-0300-4e99-a7c6-c6c431cf6712",
+   "naziv": "ОДЛУКУ о образовању Међуресорне радне групе за праћење реализације пројеката „Пресељење Историјског музеја Србије у објекат Главне железничке станице у Београду”, „Пресељење Музеја Николе Тесле у објекат термоелектране – Снага и светлост” и „Национална концертна дворана у Београду” (радни назив)",
+   "file": "serbia-laws/I-drzavno-uredje-e/odluka-o-obrazova-u-medjuresorne-radne-grupe-za-prace-e-realizacije-projekata-prese-e-e-istorijskog-muzeja-srbije-u-objekat-glavne-zeleznicke-stanice-u-beogradu-prese-e-e-muzeja-nikole-tesle-u-objekat-termoelektrane-snaga-i-svetlost__b352d04a.txt"
+  },
+  {
+   "jurisdiction": "serbia",
+   "url": "https://pravno-informacioni-sistem.rs/viewAct/ec831b03-2c82-46d2-ae8c-c8cea237a6fc",
+   "naziv": "ОДЛУКУ о образовању Радне групе за израду Предлога уредбе о обавезној садржини одлука јединица локалне самоуправе, начину избора Националног управљача, поступку и критеријумима за избор Националног управљача, правима и обавезама изабраног Националног управљача, правима и обавезама јединица локалне самоуправе по извршеном избору Националног управљача, као и другим питањима од значаја за управљање једном или више комуналних делатности",
+   "file": "serbia-laws/I-drzavno-uredje-e/odluka-o-obrazova-u-radne-grupe-za-izradu-predloga-uredbe-o-obaveznoj-sadrzini-odluka-jedinica-lokalne-samouprave-nacinu-izbora-nacionalnog-uprav-aca-postupku-i-kriterijumima-za-izbor-nacionalnog-uprav-aca-pravima-i-obavezama-izabran__801bac5f.txt"
+  },
+  {
+   "jurisdiction": "serbia",
+   "url": "https://pravno-informacioni-sistem.rs/viewAct/59184cc3-1c0f-4636-96a2-32de8799fb63",
+   "naziv": "OДЛУКУ о образовању Радне групе за праћење реализације Уговора о концесији за финансирање, развој кроз изградњу и реконструкцију, одржавање и управљање инфраструктуром АД Аеродрома Никола Тесла Београд и обављање делатности оператера аеродрома на Аеродрому Никола Тесла у Београду",
+   "file": "serbia-laws/I-drzavno-uredje-e/odluka-o-obrazova-u-radne-grupe-za-prace-e-realizacije-ugovora-o-koncesiji-za-finansira-e-razvoj-kroz-izgrad-u-i-rekonstrukciju-odrzava-e-i-uprav-a-e-infrastrukturom-ad-aerodroma-nikola-tesla-beograd-i-obav-a-e-delatnosti-operatera-a__fec5b85d.txt"
+  },
+  {
+   "jurisdiction": "serbia",
+   "url": "https://pravno-informacioni-sistem.rs/viewAct/c4c33ff0-5439-450c-9b04-21d016a5fb8f",
+   "naziv": "ОДЛУКУ о образовању Радне групе за слободно кретање грађана Западног Балкана само на основу личних карата и слободу кретања грађана трећих земаља кроз регион Западног Балкана која је препозната и у оквиру иницијативе „Мини Шенген”, ради олакшавања кретања људи",
+   "file": "serbia-laws/I-drzavno-uredje-e/odluka-o-obrazova-u-radne-grupe-za-slobodno-kreta-e-gradjana-zapadnog-balkana-samo-na-osnovu-licnih-karata-i-slobodu-kreta-a-gradjana-trecih-zema-a-kroz-region-zapadnog-balkana-koja-je-prepoznata-i-u-okviru-inicijative-mini-sengen-ra__3d659704.txt"
+  },
+  {
+   "jurisdiction": "serbia",
+   "url": "https://pravno-informacioni-sistem.rs/viewAct/d0e523b4-30f4-49c7-87b3-ad58ed526733",
+   "naziv": "ОДЛУКУ о образовању Радне групе за вођење преговора и уговарање реализације Пројекта изградње наставка градске саобраћајнице Јурија Гагарина са припадајућом инфраструктуром од улице Др Ивана Рибара до државног пута IIБ реда 475, Нови Београд – Сурчин",
+   "file": "serbia-laws/I-drzavno-uredje-e/odluka-o-obrazova-u-radne-grupe-za-vodje-e-pregovora-i-ugovara-e-realizacije-projekta-izgrad-e-nastavka-gradske-saobracajnice-jurija-gagarina-sa-pripadajucom-infrastrukturom-od-ulice-dr-ivana-ribara-do-drzavnog-puta-iib-reda-475-novi__f7ce2fcc.txt"
+  },
+  {
+   "jurisdiction": "serbia",
+   "url": "https://pravno-informacioni-sistem.rs/viewAct/df5cfb2b-1c5b-4aa1-84dd-60e477d35554",
+   "naziv": "ОДЛУКУ о образовању Радне групе за вођење преговора у вези са закључивањем Комерцијалног уговора, анализом понуде и спровођењем поступка набавке за испоруку 30 електромоторних возова (ЕМВ) за градско-приградски железнички систем, са испоручиоцем Construcciones y Auxiliar de Ferrocarriles, S.A, Шпанија",
+   "file": "serbia-laws/I-drzavno-uredje-e/odluka-o-obrazova-u-radne-grupe-za-vodje-e-pregovora-u-vezi-sa-zak-uciva-em-komercijalnog-ugovora-analizom-ponude-i-sprovodje-em-postupka-nabavke-za-isporuku-30-elektromotornih-vozova-emv-za-gradsko-prigradski-zeleznicki-sistem-sa-is__eaf1a68c.txt"
+  },
+  {
+   "jurisdiction": "serbia",
+   "url": "https://pravno-informacioni-sistem.rs/viewAct/bd34a859-6da6-4673-9d86-412238b4c9e4",
+   "naziv": "УРЕДБУ о ближој садржини и начину вођења Регистра Канцеларија Комесара секције, документацији потребној за регистрацију оснивања, промена и брисања, као и садржини и обрасцу регистрационе пријаве оснивања Канцеларија Комесара секција које се оснивају ради учешћа на међународној признатој изложби Expo 2027 Београд Србија",
+   "file": "serbia-laws/I-drzavno-uredje-e/uredba-o-blizoj-sadrzini-i-nacinu-vodje-a-registra-kancelarija-komesara-sekcije-dokumentaciji-potrebnoj-za-registraciju-osniva-a-promena-i-brisa-a-kao-i-sadrzini-i-obrascu-registracione-prijave-osniva-a-kancelarija-komesara-sekcija-k__fde28a2a.txt"
+  },
+  {
+   "jurisdiction": "serbia",
+   "url": "https://pravno-informacioni-sistem.rs/viewAct/52c08213-03b0-45fb-8b3a-97f05df888bf",
+   "naziv": "ОДЛУКУ о условима за доделу материјалне помоћи осуђенима пред Међународним трибуналом за кривично гоњење лица одговорних за тешка кршења међународног хуманитарног права почињена на територији бивше Југославије од 1991. године и Механизмом за међународне кривичне трибунале и члановима њихових породица",
+   "file": "serbia-laws/III-pravosudje-kazneno-zakonodavstvo-i-postupci/odluka-o-uslovima-za-dodelu-materijalne-pomoci-osudjenima-pred-medjunarodnim-tribunalom-za-krivicno-go-e-e-lica-odgovornih-za-teska-krse-a-medjunarodnog-humanitarnog-prava-poci-ena-na-teritoriji-bivse-jugoslavije-od-1991-godine-i-meh__8ee4fb81.txt"
+  },
+  {
+   "jurisdiction": "serbia",
+   "url": "https://pravno-informacioni-sistem.rs/viewAct/78718d09-71db-4a67-812c-c0850cbf98c3",
+   "naziv": "ПРАВИЛНИК о условима, начину и поступку остваривања права на ослобођење од плаћања пореза на додату вредност и акцизе, као и права на рефакцију, односно повраћај пореза на додату вредност по основу учешћа на међународној признатој изложби Expo 2027 Београд Србија",
+   "file": "serbia-laws/IV-javni-prihodi/pravilnik-o-uslovima-nacinu-i-postupku-ostvariva-a-prava-na-oslobodje-e-od-placa-a-poreza-na-dodatu-vrednost-i-akcize-kao-i-prava-na-refakciju-odnosno-povracaj-poreza-na-dodatu-vrednost-po-osnovu-ucesca-na-medjunarodnoj-priznatoj-izl__c8ed7fd0.txt"
+  },
+  {
+   "jurisdiction": "serbia",
+   "url": "https://pravno-informacioni-sistem.rs/viewAct/a2b0579b-b323-4aa9-9264-0ae62b03baf0",
+   "naziv": "УРЕДБУ о изгледу контролне акцизне маркице, контролне акцизне маркице са QR кодом, продукционог кода, врсти података на маркици, начину и поступку одобравања и издавања маркица, вођења евиденције о одобреним и издатим маркицама и обележавању акцизних производа контролним акцизним маркицама, односно контролним акцизним маркицама са QR кодом, као и врсти појединачног паковања кафе за крајњу потрошњу које се обележава контролном акцизном маркицом",
+   "file": "serbia-laws/IV-javni-prihodi/uredba-o-izgledu-kontrolne-akcizne-markice-kontrolne-akcizne-markice-sa-qr-kodom-produkcionog-koda-vrsti-podataka-na-markici-nacinu-i-postupku-odobrava-a-i-izdava-a-markica-vodje-a-evidencije-o-odobrenim-i-izdatim-markicama-i-obeleza__9c39d321.txt"
+  },
+  {
+   "jurisdiction": "serbia",
+   "url": "https://pravno-informacioni-sistem.rs/viewAct/0d0d92c7-7f0e-4fb0-afc5-4935a04ff920",
+   "naziv": "УРЕДБУ о облику и садржају регистра елемената електронских фискалних уређаја, врстама електронских фискалних уређаја, начину њиховог коришћења и одобравања, аутоматској обустави рада електронског фискалног уређаја, појединостима алтернативног приступа сталној интернет вези и начину увида у податке достављене Пореској управи",
+   "file": "serbia-laws/IV-javni-prihodi/uredba-o-obliku-i-sadrzaju-registra-elemenata-elektronskih-fiskalnih-uredjaja-vrstama-elektronskih-fiskalnih-uredjaja-nacinu-ihovog-korisce-a-i-odobrava-a-automatskoj-obustavi-rada-elektronskog-fiskalnog-uredjaja-pojedinostima-altern__29c173a8.txt"
+  },
+  {
+   "jurisdiction": "serbia",
+   "url": "https://pravno-informacioni-sistem.rs/viewAct/b4ce6569-a60e-4d7a-a933-a8758fd3fde3",
+   "naziv": "УРЕДБУ о условима, начину и поступку регистрације корисника система е-акциза, садржини и начину преузимања података из других регистара који се воде код надлежних органа, као и података у вези са акцизним производима, обвезницима акцизе и учесницима у промету, поступку за управљање пословним процесима система е-акциза и размени података и информација између корисника система е-акцизе у вези са акцизним производима, евидентирању, чувању и обради података у вези са кретањем акцизних производа",
+   "file": "serbia-laws/IV-javni-prihodi/uredba-o-uslovima-nacinu-i-postupku-registracije-korisnika-sistema-e-akciza-sadrzini-i-nacinu-preuzima-a-podataka-iz-drugih-registara-koji-se-vode-kod-nadleznih-organa-kao-i-podataka-u-vezi-sa-akciznim-proizvodima-obveznicima-akcize__55e4fe98.txt"
+  },
+  {
+   "jurisdiction": "serbia",
+   "url": "https://pravno-informacioni-sistem.rs/viewAct/f607b3de-a17b-458d-a1ca-43fa7c19436a",
+   "naziv": "УСКЛАЂЕНЕ ДИНАРСКЕ НЕОПОРЕЗИВЕ ИЗНОСЕ ПОРЕЗА НА ДОХОДАК ГРАЂАНА из члана 9. став 1. тач. 9), 12), 13), 29), 30) и 31), члана 12б ст. 1. и 2, члана 18. став 1. тач. 1), 2), 5), 7), 8), 9) и 9а), члана 21а став 2, члана 83. став 4. тачка 1) и члана 85. став 1. тачка 11) Закона о порезу на доходак грађана годишњим индексом потрошачких цена у 2025. години",
+   "file": "serbia-laws/IV-javni-prihodi/uskladjeni-dinarski-neoporezivi-iznosi-poreza-na-dohodak-gradjana-iz-clana-9-stav-1-tac-9-12-13-29-30-i-31-clana-12b-st-1-i-2-clana-18-stav-1-tac-1-2-5-7-8-9-i-9a-clana-21a-stav-2-clana-83-stav-4-tacka-1-i-clana-85-stav-1-tacka-11-za__4372346f.txt"
+  },
+  {
+   "jurisdiction": "serbia",
+   "url": "https://pravno-informacioni-sistem.rs/viewAct/b53ccb1a-c36e-44cc-84d1-137719ba0bdd",
+   "naziv": "ОДЛУКУ о висини накнаде за објављивање аката који се обавезно објављују у „Службеном гласнику РС” уз плаћање накнаде и висини накнаде за објављивање аката правних и физичких лица чије објављивање у „Службеном гласнику РС” није обавезно, у 2026. години",
+   "file": "serbia-laws/IX-opsti-privredni-propisi-i-ekonomski-odnosi-sa-inostranstvom/odluka-o-visini-naknade-za-objav-iva-e-akata-koji-se-obavezno-objav-uju-u-sluzbenom-glasniku-rs-uz-placa-e-naknade-i-visini-naknade-za-objav-iva-e-akata-pravnih-i-fizickih-lica-cije-objav-iva-e-u-sluzbenom-glasniku-rs-nije-obavezno-u__51e4d362.txt"
+  },
+  {
+   "jurisdiction": "serbia",
+   "url": "https://pravno-informacioni-sistem.rs/viewAct/e84a4dbd-8269-4b57-84e2-724dd105bd75",
+   "naziv": "УРЕДБУ о утврђивању елемената годишњег програма пословања за 2026. годину, односно трогодишњег програма пословања за период 2026–2028. године јавних предузећа и других облика организовања који обављају делатност од општег интереса чији је оснивач аутономна покрајина или јединица локалне самоуправе",
+   "file": "serbia-laws/IX-opsti-privredni-propisi-i-ekonomski-odnosi-sa-inostranstvom/uredba-o-utvrdjiva-u-elemenata-godis-eg-programa-poslova-a-za-2026-godinu-odnosno-trogodis-eg-programa-poslova-a-za-period-2026-2028-godine-javnih-preduzeca-i-drugih-oblika-organizova-a-koji-obav-aju-delatnost-od-opsteg-interesa-ciji__33f3c598.txt"
+  },
+  {
+   "jurisdiction": "serbia",
+   "url": "https://pravno-informacioni-sistem.rs/viewAct/95adae1c-9113-47e5-8f26-9bed3caad56b",
+   "naziv": "УРЕДБУ о условима издавања извода из базе података катастра непокретности и катастра инфраструктуре из Геодетског катастарског информационог система, од стране јавних бележника, геодетских организација и посредника у промету и закупу непокретности",
+   "file": "serbia-laws/VI-svojinski-i-obligacioni-porodicni-i-bracni-odnosi/uredba-o-uslovima-izdava-a-izvoda-iz-baze-podataka-katastra-nepokretnosti-i-katastra-infrastrukture-iz-geodetskog-katastarskog-informacionog-sistema-od-strane-javnih-beleznika-geodetskih-organizacija-i-posrednika-u-prometu-i-zakupu-n__0d695209.txt"
+  },
+  {
+   "jurisdiction": "serbia",
+   "url": "https://pravno-informacioni-sistem.rs/viewAct/1b2494bb-9bec-407c-be36-8dd5c5047ec4",
+   "naziv": "ОДЛУКУ о изради Стратешке процене утицаја Акционог плана за период од 2026. до 2029. године за остваривање Стратегије управљања минералним и другим геолошким ресурсима Републике Србије до 2040. године, са пројекцијама до 2050. године на животну средину",
+   "file": "serbia-laws/X-dobra-od-opsteg-interesa-i-zivotna-sredina/odluka-o-izradi-strateske-procene-uticaja-akcionog-plana-za-period-od-2026-do-2029-godine-za-ostvariva-e-strategije-uprav-a-a-mineralnim-i-drugim-geoloskim-resursima-republike-srbije-do-2040-godine-sa-projekcijama-do-2050-godine-na-z__ad4962d7.txt"
+  },
+  {
+   "jurisdiction": "serbia",
+   "url": "https://pravno-informacioni-sistem.rs/viewAct/45ea1c01-e30e-4dfb-9d3c-078a19801e96",
+   "naziv": "ОДЛУКУ о изради Стратешке процене утицаја Просторног плана подручја посебне намене аутопута Е-70, обилазница око Београда и Панчева – сектор Ц и нове обилазнице пруге Бели Поток – Винча – Панчево са друмско-железничким мостом преко Дунава код Винче на животну средину",
+   "file": "serbia-laws/X-dobra-od-opsteg-interesa-i-zivotna-sredina/odluka-o-izradi-strateske-procene-uticaja-prostornog-plana-podrucja-posebne-namene-autoputa-e-70-obilaznica-oko-beograda-i-panceva-sektor-c-i-nove-obilaznice-pruge-beli-potok-vinca-pancevo-sa-drumsko-zeleznickim-mostom-preko-dunava-k__66cadf5d.txt"
+  },
+  {
+   "jurisdiction": "serbia",
+   "url": "https://pravno-informacioni-sistem.rs/viewAct/8c6fe91f-3936-4c91-8843-7094b25bbf7a",
+   "naziv": "ОДЛУКУ о изради Стратешке процене утицаја Просторног плана подручја посебне намене са елементима детаљне регулације за разводни гасовод РГ 08-20 Златибор–Пријепоље са одвојцима за Прибој РГ 08-21 и Нову Варош РГ 08-22, и разводни гасовод РГ 09-04/3 ГРЧ Глоговик–Сјеница на животну средину",
+   "file": "serbia-laws/X-dobra-od-opsteg-interesa-i-zivotna-sredina/odluka-o-izradi-strateske-procene-uticaja-prostornog-plana-podrucja-posebne-namene-sa-elementima-deta-ne-regulacije-za-razvodni-gasovod-rg-08-20-zlatibor-prijepo-e-sa-odvojcima-za-priboj-rg-08-21-i-novu-varos-rg-08-22-i-razvodni-gaso__bf5bc335.txt"
+  },
+  {
+   "jurisdiction": "serbia",
+   "url": "https://pravno-informacioni-sistem.rs/viewAct/5be4718c-0fc7-48d1-b6c3-f7df8c60d081",
+   "naziv": "ОДЛУКУ о неприступању изради стратешке процене утицаја измена и допуна Просторног плана подручја посебне намене државног пута IБ реда број 27 Лозница–Ваљево–Лазаревац, деоница Иверак–Лајковац (веза са аутопутем Е-763 Београд – Јужни Јадран, деоница Београд–Пожега) на животну средину",
+   "file": "serbia-laws/X-dobra-od-opsteg-interesa-i-zivotna-sredina/odluka-o-nepristupa-u-izradi-strateske-procene-uticaja-izmena-i-dopuna-prostornog-plana-podrucja-posebne-namene-drzavnog-puta-ib-reda-broj-27-loznica-va-evo-lazarevac-deonica-iverak-lajkovac-veza-sa-autoputem-e-763-beograd-juzni-jadr__b2bafba3.txt"
+  },
+  {
+   "jurisdiction": "serbia",
+   "url": "https://pravno-informacioni-sistem.rs/viewAct/52949668-5fe0-4e76-b1e5-ab281ed44182",
+   "naziv": "ОДЛУКУ о неприступању изради стратешке процене утицаја измена и допуна Просторног плана подручја посебне намене инфраструктурног коридора државног пута IБ реда, Ауто-пут Е-75 Београд – Ниш (петља „Пожаревац”) – Пожаревац – Велико Градиште – Голубац на животну средину",
+   "file": "serbia-laws/X-dobra-od-opsteg-interesa-i-zivotna-sredina/odluka-o-nepristupa-u-izradi-strateske-procene-uticaja-izmena-i-dopuna-prostornog-plana-podrucja-posebne-namene-infrastrukturnog-koridora-drzavnog-puta-ib-reda-auto-put-e-75-beograd-nis-pet-a-pozarevac-pozarevac-veliko-gradiste-golub__72fe237a.txt"
+  },
+  {
+   "jurisdiction": "serbia",
+   "url": "https://pravno-informacioni-sistem.rs/viewAct/606ab41a-4538-4a50-a703-3e1e7a051e70",
+   "naziv": "УРЕДБУ о Листи пројеката за које је обавезна процена утицаја на животну средину, Листи пројеката за које постоји обавеза подношења захтева за одлучивање о потреби процене утицаја на животну средину и критеријумима за одлучивање о потреби процене утицаја на животну средину",
+   "file": "serbia-laws/X-dobra-od-opsteg-interesa-i-zivotna-sredina/uredba-o-listi-projekata-za-koje-je-obavezna-procena-uticaja-na-zivotnu-sredinu-listi-projekata-za-koje-postoji-obaveza-podnose-a-zahteva-za-odluciva-e-o-potrebi-procene-uticaja-na-zivotnu-sredinu-i-kriterijumima-za-odluciva-e-o-potr__43843de2.txt"
+  },
+  {
+   "jurisdiction": "serbia",
+   "url": "https://pravno-informacioni-sistem.rs/viewAct/fd82c0a2-4284-46e0-ac16-7deaf4d13d46",
+   "naziv": "УРЕДБУ о производима који после употребе постају посебни токови отпада, обрасцу дневне евиденције о количини и врсти произведених и увезених производа и годишњег извештаја, начину и роковима достављања годишњег извештаја, обвезницима плаћања накнаде, критеријумима за обрачун, висину и начин обрачунавања и плаћања накнаде",
+   "file": "serbia-laws/X-dobra-od-opsteg-interesa-i-zivotna-sredina/uredba-o-proizvodima-koji-posle-upotrebe-postaju-posebni-tokovi-otpada-obrascu-dnevne-evidencije-o-kolicini-i-vrsti-proizvedenih-i-uvezenih-proizvoda-i-godis-eg-izvestaja-nacinu-i-rokovima-dostav-a-a-godis-eg-izvestaja-obveznicima-pl__dec54e9e.txt"
+  },
+  {
+   "jurisdiction": "serbia",
+   "url": "https://pravno-informacioni-sistem.rs/eli/rep/sgrs/drugidrzavniorganiorganizacije/iznos/2026/30/1/reg",
+   "naziv": "ОДЛУКУ о утврђивању тарифе стварних трошкова за услуге издавања Информације о локацији и Потврдe испуњености услова за конверзију земљишта, стручне контроле докумената Просторног и урбанистичког планирања – урбанистичко-техничких докумената, Извода из планског документа и Извода из друге и развојне документације, у надлежности Агенције за просторно планирање и урбанизам Републике Србије",
+   "file": "serbia-laws/XII-gradjevinarstvo-gradjevinsko-zem-iste-i-komunalnostambene-delatnosti/odluka-o-utvrdjiva-u-tarife-stvarnih-troskova-za-usluge-izdava-a-informacije-o-lokaciji-i-potvrde-ispu-enosti-uslova-za-konverziju-zem-ista-strucne-kontrole-dokumenata-prostornog-i-urbanistickog-planira-a-urbanisticko-tehnickih-dokum__f410d419.txt"
+  },
+  {
+   "jurisdiction": "serbia",
+   "url": "https://pravno-informacioni-sistem.rs/viewAct/e8d826fb-eb5b-4c52-8d52-b10bf0a45867",
+   "naziv": "НАРЕДБУ о спровођењу посебних фитосанитарних прегледа ради откривања штетног организма вируса смеђе набораности плода парадајза – Тоmato brown rugose fruit virus (ToBRFV), као и фитосанитарним мерама које се предузимају ради спречавања уношења, ширења и сузбијања тог штетног организма",
+   "file": "serbia-laws/XIII-po-oprivredna-delatnost/naredba-o-sprovodje-u-posebnih-fitosanitarnih-pregleda-radi-otkriva-a-stetnog-organizma-virusa-smedje-naboranosti-ploda-paradajza-tomato-brown-rugose-fruit-virus-tobrfv-kao-i-fitosanitarnim-merama-koje-se-preduzimaju-radi-sprecava-a__77b77c50.txt"
+  },
+  {
+   "jurisdiction": "serbia",
+   "url": "https://pravno-informacioni-sistem.rs/viewAct/8bc08675-3d35-411b-acfd-06187b55b9fc",
+   "naziv": "ПРАВИЛНИК о минималним условима за издавање појединачних дозвола за коришћење радио-фреквенцијског спектра на основу спроведеног поступка јавног надметања у радио-фреквенцијским опсезима 694-790 MHz, 880-915/925-960 MHz, 1710-1785/1805-1880 MHz, 1920-1980/2110-2170 MHz, 2500-2690 MHz и 3400-3800 MHz",
+   "file": "serbia-laws/XIV-saobracaj-veze-i-energetika/pravilnik-o-minimalnim-uslovima-za-izdava-e-pojedinacnih-dozvola-za-korisce-e-radiofrekvencijskog-spektra-na-osnovu-sprovedenog-postupka-javnog-nadmeta-a-u-radiofrekvencijskim-opsezima-694-790-mhz-880-915-925-960-mhz-1710-1785-1805-1__3984e222.txt"
+  },
+  {
+   "jurisdiction": "serbia",
+   "url": "https://pravno-informacioni-sistem.rs/viewAct/963215c0-ce9b-4894-8c25-47d87229e4e3",
+   "naziv": "УРЕДБУ о посебним условима важења регистрације моторних возила која имају регистарске ознаке градова и општина на подручју Аутономне покрајине Косово и Метохија, која се на основу Резолуције 1244 Савета безбедности Уједињених нација налази под привременом управом цивилне мисије Уједињених нација УНМИК",
+   "file": "serbia-laws/XIV-saobracaj-veze-i-energetika/uredba-o-posebnim-uslovima-vaze-a-registracije-motornih-vozila-koja-imaju-registarske-oznake-gradova-i-opstina-na-podrucju-autonomne-pokrajine-kosovo-i-metohija-koja-se-na-osnovu-rezolucije-1244-saveta-bezbednosti-ujedi-enih-nacija-n__c8c87ad6.txt"
+  },
+  {
+   "jurisdiction": "serbia",
+   "url": "https://pravno-informacioni-sistem.rs/viewAct/375d21a8-5dba-4ebf-a221-3e388bb91fb5",
+   "naziv": "ОДЛУКУ о броју студената за упис у прву годину студијских програма основних академских студија криминалистике, форензичког инжењерства, информатике и рачунарства и студијског програма основних струковних студија Криминалистике који се финансирају из буџета на Криминалистичко-полицијском универзитету за школску 2026/2027. годину",
+   "file": "serbia-laws/XV-javne-ustanove-nauka-prosveta-kultura-informisa-e-i-sport/odluka-o-broju-studenata-za-upis-u-prvu-godinu-studijskih-programa-osnovnih-akademskih-studija-kriminalistike-forenzickog-inze-erstva-informatike-i-racunarstva-i-studijskog-programa-osnovnih-strukovnih-studija-kriminalistike-koji-se__f0f54330.txt"
+  },
+  {
+   "jurisdiction": "serbia",
+   "url": "https://pravno-informacioni-sistem.rs/viewAct/86e47703-4a31-4709-8fe5-0920e103ba46",
+   "naziv": "УРЕДБУ о садржини, обрасцу и начину подношења јединствене пријаве на обавезно социјално осигурање, јединственим методолошким принципима и јединственом кодексу шифара за унос података у Јединствену базу Централног регистра обавезног социјалног осигурања",
+   "file": "serbia-laws/XVI-socijalno-osigura-e-zdravstvena-socijalna-i-boracka-zastita/uredba-o-sadrzini-obrascu-i-nacinu-podnose-a-jedinstvene-prijave-na-obavezno-socijalno-osigura-e-jedinstvenim-metodoloskim-principima-i-jedinstvenom-kodeksu-sifara-za-unos-podataka-u-jedinstvenu-bazu-centralnog-registra-obaveznog-soc__2ea4df44.txt"
+  }
+ ]
+}
