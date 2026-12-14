@@ -86,3 +86,44 @@ test("an RPC error throws", async () => {
     from.mock.restore()
   }
 })
+
+test("an act with no enabling clause keeps its rows; an act with one is replaced", async () => {
+  const { admin, parent } = await load()
+  const log: string[] = []
+  const rpc = mock.method(admin.supabaseAdmin, "rpc", async (): Promise<RpcResult> => ({
+    data: ["ЗАКОН о водама"],
+    error: null,
+  }))
+  const from = mock.method(admin.supabaseAdmin, "from", () => {
+    let child = ""
+    const chain = {
+      delete: () => {
+        log.push("delete")
+        return chain
+      },
+      eq: (column: string, value: string) => {
+        if (column === "child_law_name_local") {
+          child = value
+          log[log.length - 1] = `delete ${child}`
+        }
+        return chain
+      },
+      insert: async (payload: Array<{ child_law_name_local: string }>) => {
+        log.push(`insert ${payload[0]?.child_law_name_local}`)
+        return { error: null }
+      },
+      then: (resolve: (v: { error: null }) => void) => resolve({ error: null }),
+    }
+    return chain
+  })
+  try {
+    await parent.linkIngestedActs([
+      articleOne("serbia", "Правилник без увода", "Члан 1.\n\nОвим правилником прописују се услови."),
+      articleOne("serbia", "Правилник са уводом", "На основу члана 7. Закона о водама („Службени гласник РС”), министар доноси"),
+    ])
+    assert.deepEqual(log, ["delete Правилник са уводом", "insert Правилник са уводом"])
+  } finally {
+    rpc.mock.restore()
+    from.mock.restore()
+  }
+})

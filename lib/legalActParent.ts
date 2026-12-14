@@ -188,7 +188,7 @@ function paragraphOrder(paragraphNum: string | null | undefined): number {
 
 /**
  * Replace citation rows for each act in `articles`, using that act's first
- * chunk. A missing table is ignored so ingest still runs before the owner
+ * chunk. An act whose first chunk yields no enabling clause keeps its rows. A missing table is ignored so ingest still runs before the owner
  * applies the migration.
  */
 export async function linkIngestedActs(articles: IngestedArticle[]): Promise<void> {
@@ -221,6 +221,10 @@ export async function linkIngestedActs(articles: IngestedArticle[]): Promise<voi
     // parsed from article 1.
     if (articleOrder(article.article_num) !== 1) continue
     const parents = parseEnablingParents(article.text_local ?? "")
+    // No clause found is not proof the act has no parent: the preamble that
+    // holds the clause is missing from the stored text of many acts. Keep the
+    // existing rows; replace them only when there is something to put in place.
+    if (parents.length === 0) continue
     const { error: deleteError } = await supabaseAdmin
       .from("legal_act_parent" as never)
       .delete()
@@ -234,7 +238,6 @@ export async function linkIngestedActs(articles: IngestedArticle[]): Promise<voi
       throw new Error(deleteError.message || "legal_act_parent_delete_failed")
     }
     tableAvailable = true
-    if (parents.length === 0) continue
 
     const laws = await lawNamesForJurisdiction(article.jurisdiction)
     const payload = parents.map((parent) => ({

@@ -272,6 +272,21 @@ const ALLOW: Allow[] = [
     why: "test compares stored names, not display titles.",
   },
   {
+    file: "lib/legalActParent.names.test.ts",
+    line: 'if (column === "child_law_name_local") {',
+    why: "test spy records the delete key.",
+  },
+  {
+    file: "lib/legalActParent.names.test.ts",
+    line: "insert: async (payload: Array<{ child_law_name_local: string }>) => {",
+    why: "test spy reads the inserted child name.",
+  },
+  {
+    file: "lib/legalActParent.names.test.ts",
+    line: "log.push(`insert ${payload[0]?.child_law_name_local}`)",
+    why: "test spy logs the stored child name.",
+  },
+  {
     file: "lib/limitationAnchor.ts",
     line: '.select("id, jurisdiction, law_name, law_name_local, law_category, article_num, paragraph_num, is_excerpt, text, text_local, source_url")',
     why: "column list of the limitation-anchor select.",
