@@ -96,3 +96,77 @@ On the 2026-12-14 files, the article cutter folds these headings into the previo
 
 ## Recorded, not done
 - **`legal_keyword_token_df` (serbia) goes stale with this change.** The IDF path is gated (`KEYWORD_IDF_WEIGHTED_PATH = false`), so ranking is unaffected. Invalidating it is left to Nemanja.
+
+## Results (2026-12-15)
+
+### Order kept
+- **Download:** 27 updated, 0 new, 0 unchanged, 0 failed.
+  - Only the 27 target files changed under `downloads/serbia-laws` (11,046-file snapshot); none were added or removed.
+- **Title check:** 26 `Naziv:` lines equal the catalog title.
+  - The exception is Упутство о јединственим стандардима за изборни материјал, whose file reads "УПУТСТВО о јединственим стандардима за изборни материјал (пречишћен текст)". That is the same title with the act type in capitals.
+  - It is judged a case form, not a bare word, and stored exactly as its `Naziv:`.
+- **Pre-delete regression gate on the fresh files:** 0 predicted regressions in 27 acts.
+- **Restore rehearsal before the write:** passed. The md5 over every column of all 7,090 rows was unchanged after a delete and re-insert, then rolled back.
+- **The write rehearsal ran in full, then was rolled back. The real write was one transaction with the same checks:**
+  - deleted ids = the 7,090 dumped ids;
+  - the parent rows deleted = the 11 dumped rows;
+  - the md5 of every other parent row is unchanged.
+
+### Numbers, kept separate
+| | Acts | Rows |
+|---|---|---|
+| Deleted outright | 22 | 3,690 |
+| Removed and replaced | 27 | 3,400 |
+| Written under the true titles | 27 | 1,778 |
+| `legal_articles` serbia | | 166,567 → 161,255 |
+| `legal_articles` all | | 511,601 → 506,289 |
+| `legal_act_parent` | | 6,065 → 6,054 (−11), then +20 by the linker = 6,074 |
+
+- **Row count is not a criterion.** Most of the drop is in the mining Правилник: its 2,367 rows held other acts' text written over it by the collisions. It now holds its own 354 articles.
+- **Lost keep-list rows back: 309 of 314.**
+  - Including the bird-habitat Одлука: 314 of 319.
+  - The 5 not back are exactly the cutter-defect headings below.
+- **Lettered articles in Закон о планирању и изградњи:** the measurement lists 18 lettered keys. That is the 17 Cyrillic ones plus `20a`, written with a Latin "a" in the file. **17 are present; 166д is not.**
+
+### Acceptance, read back from the database
+- **Names:** all 27 `law_name_local` equal their file's `Naziv:` byte for byte.
+- **Old titles:** 0 rows under any of the 23 one-word titles, in serbia and in every jurisdiction.
+  - 0 `legal_act_parent` rows name one as a child or as a parent.
+- **Headings:** every heading in each fresh file is present under the true title, except the 5 cutter-defect headings.
+- **Revert trigger (as corrected):** did not fire for any act. Every article key stored on 2026-12-14 is present, `119-122` included. Every chunk-act text stored today is contained in the new text.
+
+### Cutter defect, rechecked on the fresh files
+- 5 headings, not 6. **Упутство изборни материјал чл. 6 now comes back:** the fresh file cuts it.
+- The other five are unchanged. Each is preceded by the same line as recorded above:
+  - чл. 17, Упутство изборни материјал (rubric);
+  - чл. 9, Упутство РИК приговори (rubric);
+  - чл. 9, Правилник обука заштита од пожара (gazette note 86/2011);
+  - чл. 4, Уредба технички прописи (neither);
+  - чл. 166д, Закон о планирању и изградњи (gazette note 62/2023).
+
+### Deviations from the plan
+- **Columns come from the ingest and the cutter, not from the dump.** The dump's `law_name` is the one-word title, and its `amending_act` carries collision text from other acts.
+  - `law_name`, `law_category`, `effective_date`, `source_url`: from `fileToArticles` on the true title.
+  - `amending_act`: from `runLaw`.
+  - Exact-duplicate parts are dropped (2 rows), and multi-part articles are numbered as in the November build (`buildInsert`).
+  - `is_excerpt`: empty article number or after the commencement article; true for the three chunk acts, as stored today. 148 rows.
+- **110 rows have an id the standard key cannot give.** Two acts carry the amending laws' own provisions ("одредбе које нису унете у пречишћен текст"), whose article numbers repeat the main law's with paragraph NULL. That happens in 52 keys across 4 acts. Today's database holds 261 such rows.
+  - These rows get a deterministic id: sha256 of the stable key + `amending_act` + position within the key.
+  - `unique_article` allows them, as it does today, because the paragraph is NULL.
+- **Three rows of the enzyme Правилник (чл. 20 §1, §9, §48) exceed the embedding model's 8,192-token limit,** because `embed()` sends both text columns. They were embedded from the first 8,000 tokens.
+- **The linker added 20 parent rows for 17 acts.** It did not restore the yeast Правилник's row (Закон о стандардизацији), because its first stored article is not numbered 1, so the linker skips it.
+  - 9 acts parse no enabling clause: the five laws, the two Упутства and the two Уставни закони.
+
+### Files (main checkout `scripts/out/`, new names only, nothing overwritten)
+- `oneword-repair-dump-v2-2026-12-15.jsonl`, sha256 `8246f603b2fd7b33a4a16c770f57b653dadb3f0a81f947ce135098559490c6e2`: **the undo file.**
+  - 7,090 rows, every column, embeddings included; timestamps exact.
+  - **There is no soft delete. This file is the only undo.**
+  - v1 (`…dump-2026-12-15.jsonl`) stored `created_at` shifted to local time and rounded to the millisecond. It is kept, not used.
+- `oneword-repair-parent-dump-v2-2026-12-15.json`, sha256 `bed7e402fdf36df1bfa013ffdb1cbfa2a8638054bd08ad3762b600b76ee7101c`: the 11 parent rows.
+- `oneword-repair-insert-v2-2026-12-15.jsonl`, sha256 `ce2bd92962ca65acf81e1210b2a35e4d544658707ed6e3627e18be5c31108382`: the 1,778 rows written, with vectors.
+  - `oneword-repair-insert-2026-12-15.jsonl` is the partial first embedding run (53 rows). Those vectors were reused, not paid for twice.
+- `oneword-repair-insert-ids-2026-12-15.json`, sha256 `24b1f145275ba5a3896e88244e151532fbc37d57ac540b602b8ee8e5061a7e47`: the new ids, for a revert.
+- `oneword-repair-old-files-2026-12-15/`: the 27 files as they were before the download, plus `download-log.json` and a manifest.
+
+### Spend
+- 1,332,036 tokens counted before spending: **$0.027** at text-embedding-3-small.
