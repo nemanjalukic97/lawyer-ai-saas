@@ -1,9 +1,10 @@
 name: Quarterly Legal Corpus Sync
 
 on:
-  schedule:
-    # 1st day of every 3rd month at 08:00 UTC
-    - cron: "0 8 1 */3 *"
+  # Schedule disabled 2026-12-17: ingest-downloaded-laws.ts writes 2,000-char chunks by chunk index, overwriting/duplicating article rows (see PR description). Do not re-enable until that ingest is fixed.
+  # schedule:
+  #   # 1st day of every 3rd month at 08:00 UTC
+  #   - cron: "0 8 1 */3 *"
   workflow_dispatch:
     inputs:
       jurisdictions:
