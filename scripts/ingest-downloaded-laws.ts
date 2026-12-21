@@ -529,33 +529,26 @@ type DryRunJurisdiction = {
   stored_rows_under_refused_titles: number
 }
 
-/**
- * Filters travel in the URL. Past about 9,000 characters the response headers
- * overflow (UND_ERR_HEADERS_OVERFLOW), so titles go in batches whose encoded
- * length stays under this, and ids 100 at a time.
- */
-const URL_FILTER_BUDGET = 3_000
+/** Ids go 100 to a request: a longer id filter overflows the URL. */
 const ID_BATCH = 100
 
-function titleBatches(titles: string[]): string[][] {
-  const batches: string[][] = []
-  let current: string[] = []
-  let length = 0
-  for (const title of titles) {
-    const cost = encodeURIComponent(`"${title}",`).length
-    if (current.length > 0 && length + cost > URL_FILTER_BUDGET) {
-      batches.push(current)
-      current = []
-      length = 0
-    }
-    current.push(title)
-    length += cost
+/**
+ * 1,024 id ranges by the first three hex digits of the uuid, each served by
+ * the primary key. Titles never travel in a URL: some downloaded titles are
+ * whole paragraphs, and a title filter past the URL limit fails (414).
+ */
+function idRanges(parts = 1024): Array<[string, string | null]> {
+  const width = 4096 / parts
+  const ranges: Array<[string, string | null]> = []
+  for (let k = 0; k < parts; k += 1) {
+    const lo = (k * width).toString(16).padStart(3, "0")
+    const hi = k + 1 < parts ? ((k + 1) * width).toString(16).padStart(3, "0") : null
+    ranges.push([`${lo}00000-0000-0000-0000-000000000000`, hi ? `${hi}00000-0000-0000-0000-000000000000` : null])
   }
-  if (current.length > 0) batches.push(current)
-  return batches
+  return ranges
 }
 
-type StoredRow = { id: string; law_name_local: string; article_num: string; paragraph_num: string | null }
+type StoredRow = { id: string; jurisdiction: string; law_name_local: string; article_num: string; paragraph_num: string | null }
 
 /** The unique_article_text expression: md5(btrim(regexp_replace(text_local, '[[:space:]]+', ' ', 'g'))). */
 function uniqueTextHash(text: string | null): string {
@@ -563,9 +556,9 @@ function uniqueTextHash(text: string | null): string {
 }
 
 /**
- * Read-only comparison with the stored corpus. Selects only, by title (the
- * unique_article index): the stored rows under every title the run produced
- * or refused, then the text of the ones a produced row meets. No embedding
+ * Read-only comparison with the stored corpus. Selects only: the key columns
+ * of every stored row (by id range), then the text of the ones a produced
+ * row meets. No embedding
  * call, no upsert, no linker.
  */
 async function dryRunCompare(
@@ -578,24 +571,27 @@ async function dryRunCompare(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const db = supabaseAdmin as unknown as { from: (table: string) => any }
 
-  async function storedUnder(jurisdiction: string, titles: string[]): Promise<StoredRow[]> {
-    const out: StoredRow[] = []
-    const pageSize = 1000
-    for (const batch of titleBatches(titles)) {
-      for (let offset = 0; ; offset += pageSize) {
-        const { data, error } = await db
+  /** The key columns of every stored row, read once by id range. Selects only. */
+  async function storedKeys(): Promise<Map<string, StoredRow[]>> {
+    const byJurisdiction = new Map<string, StoredRow[]>()
+    for (const [lo, hi] of idRanges()) {
+      for (let offset = 0; ; offset += 1000) {
+        let query = db
           .from("legal_articles")
-          .select("id, law_name_local, article_num, paragraph_num")
-          .eq("jurisdiction", jurisdiction)
-          .in("law_name_local", batch)
-          .order("id")
-          .range(offset, offset + pageSize - 1)
+          .select("id, jurisdiction, law_name_local, article_num, paragraph_num")
+          .gte("id", lo)
+        if (hi) query = query.lt("id", hi)
+        const { data, error } = await query.order("id").range(offset, offset + 999)
         if (error) throw error
-        for (const row of data ?? []) out.push({ ...row, id: String(row.id) } as StoredRow)
-        if ((data ?? []).length < pageSize) break
+        for (const row of data ?? []) {
+          const list = byJurisdiction.get(String(row.jurisdiction)) ?? []
+          list.push({ ...row, id: String(row.id) } as StoredRow)
+          byJurisdiction.set(String(row.jurisdiction), list)
+        }
+        if ((data ?? []).length < 1000) break
       }
     }
-    return out
+    return byJurisdiction
   }
 
   async function textsOf(ids: string[]): Promise<Map<string, string | null>> {
@@ -621,14 +617,19 @@ async function dryRunCompare(
     return out
   }
 
+  const allStored = await storedKeys()
+  // eslint-disable-next-line no-console
+  console.log(`stored keys read: ${[...allStored.values()].reduce((n, list) => n + list.length, 0)} rows`)
   const out: Record<string, DryRunJurisdiction> = {}
   for (const jurisdiction of [...stats.keys()].sort()) {
     const produced = rows.filter((row) => row.jurisdiction === jurisdiction)
     const runTitles = [...new Set(produced.map((row) => row.law_name_local))]
-    const refusedTitles = [...new Set((refused.get(jurisdiction) ?? []).map((r) => r.title))].filter(
-      (title) => !runTitles.includes(title),
+    const runTitleSet = new Set(runTitles)
+    const refusedTitles = new Set(
+      (refused.get(jurisdiction) ?? []).map((r) => r.title).filter((title) => !runTitleSet.has(title)),
     )
-    const stored = await storedUnder(jurisdiction, runTitles)
+    const storedAll = allStored.get(jurisdiction) ?? []
+    const stored = storedAll.filter((row) => runTitleSet.has(row.law_name_local))
     const storedById = new Map(stored.map((row) => [row.id, row]))
     const producedIds = new Set(produced.map((row) => row.id))
     const keyOf = (row: { law_name_local: string; article_num: string; paragraph_num: string | null }) =>
@@ -665,7 +666,7 @@ async function dryRunCompare(
     }
     const titlesWithRows = new Set(stored.map((row) => row.law_name_local))
     const orphaned = stored.filter((row) => !producedIds.has(row.id)).length
-    const underRefused = (await storedUnder(jurisdiction, refusedTitles)).length
+    const underRefused = storedAll.filter((row) => refusedTitles.has(row.law_name_local)).length
 
     const s = stats.get(jurisdiction) ?? emptyStats()
     out[jurisdiction] = {
