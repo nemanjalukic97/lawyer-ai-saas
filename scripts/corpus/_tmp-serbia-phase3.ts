@@ -3,25 +3,22 @@
  * Selection is a snapshot of row ids taken once. Resume loads that file and
  * does not re-run the predicate. Credentials stay in the env files.
  */
-import { createRequire } from "module"
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "fs"
 import path from "path"
 import dotenv from "dotenv"
 import pg from "pg"
 
-const require = createRequire(__filename)
-const { getEncoding } = require("../_tmp-token/node_modules/js-tiktoken") as {
-  getEncoding: (name: string) => {
-    encode: (text: string, allowedSpecial?: string[] | "all", disallowedSpecial?: string[] | "all") => number[]
-  }
-}
-const tokenEncoder = getEncoding("cl100k_base")
+import { tokenEncoder } from "./tokenizer"
 
 dotenv.config({ path: path.resolve(__dirname, "../outreach/.env"), quiet: true })
 dotenv.config({ path: path.resolve(__dirname, "../../.env.local"), quiet: true })
 
-const connectionString = process.env.DATABASE_URL
-if (!connectionString) throw new Error("DATABASE_URL is missing from scripts/outreach/.env and .env.local")
+/** Only the read-only census needs the database. Importing the cutter must not. */
+function requireConnectionString(): string {
+  const value = process.env.DATABASE_URL
+  if (!value) throw new Error("DATABASE_URL is missing from scripts/outreach/.env and .env.local")
+  return value
+}
 
 const GAZETTE_LINE = /^\("Sl\. list (?:CG|RCG)", br\. \d+\/\d{4}(?: - (?:ispr\.|odluka US|dr\. zakon))?(?:(?:, | i )\d+\/\d{4}(?: - (?:ispr\.|odluka US|dr\. zakon))?)*\)$/
 const NOTE_HEADINGS = new Set(["NAPOMENA IZDAVAČA", "НАПОМЕНА ИЗДАВАЧА"])
@@ -1961,7 +1958,7 @@ async function main() {
   })
 
   note("measuring database size")
-  const client = new pg.Client({ connectionString, ssl: { rejectUnauthorized: false } })
+  const client = new pg.Client({ connectionString: requireConnectionString(), ssl: { rejectUnauthorized: false } })
   await client.connect()
   await client.query("BEGIN READ ONLY")
   await client.query("SET LOCAL statement_timeout = '60s'")
