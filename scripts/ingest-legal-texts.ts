@@ -13,6 +13,8 @@ import { createHash } from "crypto"
 import dotenv from "dotenv"
 import OpenAI from "openai"
 
+import { truncateToTokens } from "./corpus/tokenizer"
+
 import { ADDITIONAL_LEGAL_ARTICLES } from "./legal-articles-append"
 import { CRIMINAL_ARTICLES } from "./legal-articles-criminal"
 import { FAMILY_ARTICLES } from "./legal-articles-family"
@@ -245,13 +247,39 @@ export function sleep(ms: number) {
 }
 
 export function stableIdForArticle(article: LegalArticleInput): string {
-  const key = [
+  return uuidFromKey([
     article.jurisdiction,
     article.law_name_local,
     article.article_num,
     article.paragraph_num ?? "",
-  ].join("|")
+  ].join("|"))
+}
 
+/**
+ * The id of one article row, from the row's own fields only.
+ * An ordinary row keeps stableIdForArticle's key, so rows stored under it are
+ * updated in place. A provision of an amending act repeats the main law's
+ * article numbers, so amending_act joins the key whenever it is set. A key
+ * that still repeats inside one act (the same article twice, no amending act)
+ * takes its occurrence number, the only thing left that tells the rows apart.
+ */
+export function articleRowId(
+  row: {
+    jurisdiction: string
+    law_name_local: string
+    article_num: string
+    paragraph_num?: string | null
+    amending_act?: string | null
+  },
+  occurrence = 1,
+): string {
+  const parts = [row.jurisdiction, row.law_name_local, row.article_num, row.paragraph_num ?? ""]
+  if (row.amending_act) parts.push(`amending:${row.amending_act}`)
+  if (occurrence > 1) parts.push(`occurrence:${occurrence}`)
+  return uuidFromKey(parts.join("|"))
+}
+
+function uuidFromKey(key: string): string {
   const bytes = createHash("sha256").update(key).digest()
 
   // Build UUID from first 16 bytes, setting version(4) + variant(RFC 4122).
@@ -273,8 +301,8 @@ const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY,
 })
 
-/** text-embedding-3-small rejects inputs over ~8192 tokens; long articles need truncation. */
-const MAX_EMBEDDING_INPUT_CHARS = 16_000
+/** text-embedding-3-small rejects inputs over 8,192 tokens (cl100k_base). */
+const MAX_EMBEDDING_INPUT_TOKENS = 8_000
 
 /** Remove null bytes, BOM, C0 controls (except tab/LF/CR), and line/paragraph separators that can break JSON transport. */
 function sanitizeEmbeddingSource(raw: string): string {
@@ -291,17 +319,27 @@ function sanitizeEmbeddingSource(raw: string): string {
 }
 
 function truncateEmbeddingInput(raw: string): string {
-  const cleaned = sanitizeEmbeddingSource(raw)
-  if (cleaned.length <= MAX_EMBEDDING_INPUT_CHARS) return cleaned
-  return cleaned.slice(0, MAX_EMBEDDING_INPUT_CHARS)
+  return truncateToTokens(sanitizeEmbeddingSource(raw), MAX_EMBEDDING_INPUT_TOKENS)
+}
+
+/**
+ * What embed() sends: the heading, then the text once. `text` is added only
+ * when it differs from text_local (the core-statute ingests store an English
+ * stub there); where the two are equal the text used to go twice.
+ */
+export function embeddingInputFor(article: LegalArticleInput): string {
+  const local = article.text_local ?? ""
+  const other = article.text ?? ""
+  const body = !local ? other : other && other !== local ? `${local} ${other}` : local
+  return truncateEmbeddingInput(
+    `${article.law_name_local} ${article.article_num}${
+      article.paragraph_num ? " §" + article.paragraph_num : ""
+    }: ${body}`,
+  )
 }
 
 export async function embed(article: LegalArticleInput): Promise<number[]> {
-  const input = truncateEmbeddingInput(
-    `${article.law_name_local} ${article.article_num}${
-      article.paragraph_num ? " §" + article.paragraph_num : ""
-    }: ${article.text_local ?? ""} ${article.text ?? ""}`,
-  )
+  const input = embeddingInputFor(article)
 
   const res = await openai.embeddings.create({
     model: "text-embedding-3-small",

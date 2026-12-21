@@ -1,5 +1,10 @@
 /**
- * Ingest downloaded law text into legal_articles.
+ * Ingest downloaded law text into legal_articles, one row per article.
+ *
+ * Each file is cut by the article cutter (scripts/corpus/article-ingest.ts).
+ * An act the cutter cannot cut is refused and reported with its reason; it
+ * is not stored as chunks. --dry-run cuts and compares with the stored
+ * corpus read-only, and writes nothing.
  *
  * After any write to legal_articles, invalidate keyword IDF df:
  *   DELETE FROM public.legal_keyword_token_df WHERE jurisdiction = $1;
@@ -10,18 +15,25 @@
  * (linkIngestedActs). A missing table is ignored.
  */
 import { createHash } from "crypto"
-import { readdir, readFile } from "fs/promises"
+import { readdir, readFile, writeFile } from "fs/promises"
 import path from "path"
 
 import dotenv from "dotenv"
 
 import {
   type LegalArticleInput,
+  articleRowId,
   checkExisting,
   embed,
   sleep,
-  stableIdForArticle,
 } from "./ingest-legal-texts"
+import {
+  type ArticleRow,
+  type CutFile,
+  type Refusal,
+  cutJurisdiction,
+  isJurisdictionId,
+} from "./corpus/article-ingest"
 
 dotenv.config({ path: ".env.local" })
 
@@ -200,11 +212,15 @@ function parseCliArgs(): {
   dryRun: boolean
   updateJurisdictions: Set<string>
   onlyFilesPath?: string
+  downloadsRoot?: string
+  reportPath?: string
 } {
   const args = process.argv.slice(2)
   let jurisdiction: string | undefined
   let dryRun = false
   let onlyFilesPath: string | undefined
+  let downloadsRoot: string | undefined
+  let reportPath: string | undefined
 
   for (let i = 0; i < args.length; i++) {
     const arg = args[i]
@@ -214,6 +230,10 @@ function parseCliArgs(): {
       onlyFilesPath = args[++i]
     } else if (arg.startsWith("--only-files=")) {
       onlyFilesPath = arg.slice("--only-files=".length)
+    } else if (arg.startsWith("--downloads-root=")) {
+      downloadsRoot = arg.slice("--downloads-root=".length)
+    } else if (arg.startsWith("--report=")) {
+      reportPath = arg.slice("--report=".length)
     } else if (arg === "--jurisdiction" && args[i + 1]) {
       jurisdiction = args[++i]
     } else if (arg.startsWith("--jurisdiction=")) {
@@ -226,6 +246,8 @@ function parseCliArgs(): {
     dryRun,
     updateJurisdictions: parseUpdateJurisdictions(),
     onlyFilesPath,
+    downloadsRoot,
+    reportPath,
   }
 }
 
@@ -343,10 +365,11 @@ export function fileToArticles(
 }
 
 async function collectTxtFiles(
+  root: string,
   dirPath: string,
   recursive: boolean,
 ): Promise<string[]> {
-  const absDir = path.join(REPO_ROOT, dirPath)
+  const absDir = path.join(root, dirPath)
   const results: string[] = []
 
   async function walk(current: string): Promise<void> {
@@ -371,18 +394,26 @@ async function collectTxtFiles(
   return results.sort()
 }
 
-type FileStats = {
+type JurisdictionStats = {
   files: number
-  chunks: number
   skipped: number
+  keptActs: number
+  refused: Record<string, number>
+  rows: number
 }
 
-async function discoverAndParse(
+function emptyStats(): JurisdictionStats {
+  return { files: 0, skipped: 0, keptActs: 0, refused: {}, rows: 0 }
+}
+
+/** Read and parse every file, then cut each jurisdiction's acts into article rows. */
+async function discoverAndCut(
+  root: string,
   sources: SourceDir[],
   onlyFiles?: OnlyFiles,
-): Promise<{ articles: LegalArticleInput[]; stats: Map<string, FileStats> }> {
-  const articles: LegalArticleInput[] = []
-  const stats = new Map<string, FileStats>()
+): Promise<{ rows: ArticleRow[]; refused: Map<string, Refusal[]>; stats: Map<string, JurisdictionStats> }> {
+  const filesByJurisdiction = new Map<string, CutFile[]>()
+  const stats = new Map<string, JurisdictionStats>()
   const doneJurisdictions = new Set<string>()
 
   for (const source of sources) {
@@ -390,12 +421,9 @@ async function discoverAndParse(
     doneJurisdictions.add(source.jurisdiction)
     const files = onlyFiles
       ? [...(onlyFiles.get(source.jurisdiction) ?? [])].sort()
-      : await collectTxtFiles(source.dir, source.recursive)
-    const jStats = stats.get(source.jurisdiction) ?? {
-      files: 0,
-      chunks: 0,
-      skipped: 0,
-    }
+      : await collectTxtFiles(root, source.dir, source.recursive)
+    const jStats = stats.get(source.jurisdiction) ?? emptyStats()
+    const cutFiles = filesByJurisdiction.get(source.jurisdiction) ?? []
 
     for (const filePath of files) {
       let content: string
@@ -404,7 +432,7 @@ async function discoverAndParse(
       } catch {
         jStats.skipped += 1
         // eslint-disable-next-line no-console
-        console.warn(`⚠ skip (read error): ${path.relative(REPO_ROOT, filePath)}`)
+        console.warn(`⚠ skip (read error): ${path.relative(root, filePath)}`)
         continue
       }
 
@@ -412,53 +440,254 @@ async function discoverAndParse(
       if (!parsed) {
         jStats.skipped += 1
         // eslint-disable-next-line no-console
-        console.warn(`⚠ skip (invalid format): ${path.relative(REPO_ROOT, filePath)}`)
+        console.warn(`⚠ skip (invalid format): ${path.relative(root, filePath)}`)
         continue
       }
 
-      const fileArticles = fileToArticles(parsed, source.jurisdiction)
-      if (fileArticles.length === 0) {
+      // The 2,000-character chunks are the cutter's input only; they are never stored.
+      const chunks = fileToArticles(parsed, source.jurisdiction)
+      if (chunks.length === 0) {
         jStats.skipped += 1
         // eslint-disable-next-line no-console
-        console.warn(`⚠ skip (empty body): ${path.relative(REPO_ROOT, filePath)}`)
+        console.warn(`⚠ skip (empty body): ${path.relative(root, filePath)}`)
         continue
       }
 
       jStats.files += 1
-      jStats.chunks += fileArticles.length
-      articles.push(...fileArticles)
+      cutFiles.push({ file: path.relative(root, filePath), title: parsed.naziv, chunks })
     }
 
+    filesByJurisdiction.set(source.jurisdiction, cutFiles)
     stats.set(source.jurisdiction, jStats)
   }
 
-  return { articles, stats }
+  const rows: ArticleRow[] = []
+  const refused = new Map<string, Refusal[]>()
+  for (const [jurisdiction, files] of filesByJurisdiction) {
+    if (!isJurisdictionId(jurisdiction)) throw new Error(`no cutter configuration for ${jurisdiction}`)
+    const started = Date.now()
+    const result = await cutJurisdiction(jurisdiction, files, articleRowId)
+    const jStats = stats.get(jurisdiction) ?? emptyStats()
+    jStats.keptActs = result.keptActs
+    jStats.rows = result.rows.length
+    for (const refusal of result.refused) {
+      jStats.refused[refusal.reason] = (jStats.refused[refusal.reason] ?? 0) + 1
+    }
+    // A spread of a whole jurisdiction overflows the call stack.
+    for (const row of result.rows) rows.push(row)
+    refused.set(jurisdiction, result.refused)
+    // eslint-disable-next-line no-console
+    console.log(
+      `✂ ${jurisdiction}: ${files.length} acts → ${result.keptActs} kept, ` +
+        `${result.refused.length} refused, ${result.rows.length} article rows ` +
+        `(${Math.round((Date.now() - started) / 1000)} s)`,
+    )
+  }
+
+  return { rows, refused, stats }
 }
 
-function printStats(stats: Map<string, FileStats>, dryRun: boolean): void {
-  let totalFiles = 0
-  let totalChunks = 0
-  let totalSkipped = 0
-
+function printStats(stats: Map<string, JurisdictionStats>, refused: Map<string, Refusal[]>): void {
   const entries = [...stats.entries()].sort(([a], [b]) => a.localeCompare(b))
   for (const [jurisdiction, s] of entries) {
     if (s.files === 0 && s.skipped === 0) continue
+    const reasons = Object.entries(s.refused)
+      .sort((a, b) => b[1] - a[1])
+      .map(([reason, n]) => `${reason} ${n}`)
+      .join(", ")
     // eslint-disable-next-line no-console
     console.log(
-      `${jurisdiction}: ${s.files} files → ${s.chunks} chunks` +
-        (s.skipped > 0 ? ` (${s.skipped} skipped)` : ""),
+      `${jurisdiction}: ${s.files} files → ${s.keptActs} acts kept, ${s.rows} article rows` +
+        (reasons ? `; refused: ${reasons}` : "") +
+        (s.skipped > 0 ? ` (${s.skipped} files skipped)` : ""),
     )
-    totalFiles += s.files
-    totalChunks += s.chunks
-    totalSkipped += s.skipped
+  }
+  for (const [jurisdiction, list] of [...refused.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+    for (const refusal of list) {
+      // eslint-disable-next-line no-console
+      console.log(`✗ refused ${jurisdiction} / ${refusal.reason} / ${refusal.title} / ${refusal.file}`)
+    }
+  }
+}
+
+type DryRunJurisdiction = {
+  files: number
+  acts_kept: number
+  acts_refused: number
+  refused_by_reason: Record<string, number>
+  article_rows: number
+  ids_existing_same_text: number
+  ids_would_overwrite: number
+  /** Produced ids stored under another title: the upsert would overwrite and rename them. */
+  ids_stored_under_other_title: number
+  ids_new: number
+  titles_in_run_with_stored_rows: number
+  stored_rows_under_run_titles: number
+  ids_would_be_orphaned: number
+  /** New ids whose insert unique_article / unique_article_text would refuse while the stored row is there. */
+  inserts_blocked_by_stored_row: number
+  stored_rows_under_refused_titles: number
+}
+
+/**
+ * Filters travel in the URL. Past about 9,000 characters the response headers
+ * overflow (UND_ERR_HEADERS_OVERFLOW), so titles go in batches whose encoded
+ * length stays under this, and ids 100 at a time.
+ */
+const URL_FILTER_BUDGET = 3_000
+const ID_BATCH = 100
+
+function titleBatches(titles: string[]): string[][] {
+  const batches: string[][] = []
+  let current: string[] = []
+  let length = 0
+  for (const title of titles) {
+    const cost = encodeURIComponent(`"${title}",`).length
+    if (current.length > 0 && length + cost > URL_FILTER_BUDGET) {
+      batches.push(current)
+      current = []
+      length = 0
+    }
+    current.push(title)
+    length += cost
+  }
+  if (current.length > 0) batches.push(current)
+  return batches
+}
+
+type StoredRow = { id: string; law_name_local: string; article_num: string; paragraph_num: string | null }
+
+/** The unique_article_text expression: md5(btrim(regexp_replace(text_local, '[[:space:]]+', ' ', 'g'))). */
+function uniqueTextHash(text: string | null): string {
+  return createHash("md5").update((text ?? "").replace(/[ \t\n\v\f\r]+/g, " ").replace(/^ +| +$/g, "")).digest("hex")
+}
+
+/**
+ * Read-only comparison with the stored corpus. Selects only, by title (the
+ * unique_article index): the stored rows under every title the run produced
+ * or refused, then the text of the ones a produced row meets. No embedding
+ * call, no upsert, no linker.
+ */
+async function dryRunCompare(
+  rows: ArticleRow[],
+  refused: Map<string, Refusal[]>,
+  stats: Map<string, JurisdictionStats>,
+): Promise<Record<string, DryRunJurisdiction>> {
+  const { supabaseAdmin } = await import("../lib/supabase/admin")
+  // legal_articles is not in the generated client types; selects only.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const db = supabaseAdmin as unknown as { from: (table: string) => any }
+
+  async function storedUnder(jurisdiction: string, titles: string[]): Promise<StoredRow[]> {
+    const out: StoredRow[] = []
+    const pageSize = 1000
+    for (const batch of titleBatches(titles)) {
+      for (let offset = 0; ; offset += pageSize) {
+        const { data, error } = await db
+          .from("legal_articles")
+          .select("id, law_name_local, article_num, paragraph_num")
+          .eq("jurisdiction", jurisdiction)
+          .in("law_name_local", batch)
+          .order("id")
+          .range(offset, offset + pageSize - 1)
+        if (error) throw error
+        for (const row of data ?? []) out.push({ ...row, id: String(row.id) } as StoredRow)
+        if ((data ?? []).length < pageSize) break
+      }
+    }
+    return out
   }
 
-  // eslint-disable-next-line no-console
-  console.log(
-    `\nTotal: ${totalFiles} files, ${totalChunks} chunks` +
-      (totalSkipped > 0 ? `, ${totalSkipped} skipped` : "") +
-      (dryRun ? " (dry-run, no ingest)" : ""),
-  )
+  async function textsOf(ids: string[]): Promise<Map<string, string | null>> {
+    const out = new Map<string, string | null>()
+    for (let i = 0; i < ids.length; i += ID_BATCH) {
+      const { data, error } = await db
+        .from("legal_articles")
+        .select("id, text_local, text")
+        .in("id", ids.slice(i, i + ID_BATCH))
+      if (error) throw error
+      for (const row of data ?? []) out.set(String(row.id), (row.text_local as string | null) ?? (row.text as string | null) ?? null)
+    }
+    return out
+  }
+
+  async function existingIds(ids: string[]): Promise<Set<string>> {
+    const out = new Set<string>()
+    for (let i = 0; i < ids.length; i += ID_BATCH) {
+      const { data, error } = await db.from("legal_articles").select("id").in("id", ids.slice(i, i + ID_BATCH))
+      if (error) throw error
+      for (const row of data ?? []) out.add(String(row.id))
+    }
+    return out
+  }
+
+  const out: Record<string, DryRunJurisdiction> = {}
+  for (const jurisdiction of [...stats.keys()].sort()) {
+    const produced = rows.filter((row) => row.jurisdiction === jurisdiction)
+    const runTitles = [...new Set(produced.map((row) => row.law_name_local))]
+    const refusedTitles = [...new Set((refused.get(jurisdiction) ?? []).map((r) => r.title))].filter(
+      (title) => !runTitles.includes(title),
+    )
+    const stored = await storedUnder(jurisdiction, runTitles)
+    const storedById = new Map(stored.map((row) => [row.id, row]))
+    const producedIds = new Set(produced.map((row) => row.id))
+    const keyOf = (row: { law_name_local: string; article_num: string; paragraph_num: string | null }) =>
+      [row.law_name_local, row.article_num, row.paragraph_num ?? "\u0000"].join("\u0001")
+
+    const existing = produced.filter((row) => storedById.has(row.id))
+    const notUnderTitle = produced.filter((row) => !storedById.has(row.id))
+    const elsewhere = await existingIds(notUnderTitle.map((row) => row.id))
+    const fresh = notUnderTitle.filter((row) => !elsewhere.has(row.id))
+    const storedByKey = new Map<string, StoredRow[]>()
+    for (const row of stored) {
+      if (producedIds.has(row.id)) continue
+      const list = storedByKey.get(keyOf(row)) ?? []
+      list.push(row)
+      storedByKey.set(keyOf(row), list)
+    }
+    const meeting = fresh.filter((row) => storedByKey.has(keyOf(row)))
+    const needText = new Set<string>(existing.map((row) => row.id))
+    for (const row of meeting) if (row.paragraph_num == null) for (const s of storedByKey.get(keyOf(row)) ?? []) needText.add(s.id)
+    const texts = await textsOf([...needText])
+
+    let same = 0
+    let overwrite = 0
+    for (const row of existing) {
+      const raw = texts.get(row.id) ?? ""
+      if (createHash("sha256").update(raw).digest("hex") === hashArticleText(row as unknown as LegalArticleInput)) same += 1
+      else overwrite += 1
+    }
+    let blocked = 0
+    for (const row of meeting) {
+      const others = storedByKey.get(keyOf(row)) ?? []
+      if (row.paragraph_num != null) blocked += 1
+      else if (others.some((s) => uniqueTextHash(texts.get(s.id) ?? null) === uniqueTextHash(row.text_local))) blocked += 1
+    }
+    const titlesWithRows = new Set(stored.map((row) => row.law_name_local))
+    const orphaned = stored.filter((row) => !producedIds.has(row.id)).length
+    const underRefused = (await storedUnder(jurisdiction, refusedTitles)).length
+
+    const s = stats.get(jurisdiction) ?? emptyStats()
+    out[jurisdiction] = {
+      files: s.files,
+      acts_kept: s.keptActs,
+      acts_refused: (refused.get(jurisdiction) ?? []).length,
+      refused_by_reason: s.refused,
+      article_rows: produced.length,
+      ids_existing_same_text: same,
+      ids_would_overwrite: overwrite,
+      ids_stored_under_other_title: elsewhere.size,
+      ids_new: fresh.length,
+      titles_in_run_with_stored_rows: titlesWithRows.size,
+      stored_rows_under_run_titles: stored.length,
+      ids_would_be_orphaned: orphaned,
+      inserts_blocked_by_stored_row: blocked,
+      stored_rows_under_refused_titles: underRefused,
+    }
+    // eslint-disable-next-line no-console
+    console.log(`DRY_RUN ${jurisdiction} ${JSON.stringify(out[jurisdiction])}`)
+  }
+  return out
 }
 
 export async function ingestDownloadedLaws(options?: {
@@ -466,9 +695,12 @@ export async function ingestDownloadedLaws(options?: {
   dryRun?: boolean
   updateJurisdictions?: Set<string>
   onlyFiles?: OnlyFiles
+  downloadsRoot?: string
+  reportPath?: string
 }): Promise<IngestLawStats | void> {
   const jurisdictionFilter = options?.jurisdiction
   const dryRun = options?.dryRun ?? false
+  const root = options?.downloadsRoot ? path.resolve(options.downloadsRoot) : REPO_ROOT
   const updateJurisdictions =
     options?.updateJurisdictions ?? parseUpdateJurisdictions()
   const isUpdateMode = updateJurisdictions.size > 0
@@ -489,7 +721,7 @@ export async function ingestDownloadedLaws(options?: {
 
   // eslint-disable-next-line no-console
   console.log(
-    `📂 Scanning ${sources.length} source folder(s)` +
+    `📂 Scanning ${sources.length} source folder(s) under ${root}` +
       (isUpdateMode
         ? ` (update mode: ${[...updateJurisdictions].sort().join(", ")})`
         : jurisdictionFilter
@@ -503,21 +735,34 @@ export async function ingestDownloadedLaws(options?: {
     sources = sources.filter((s) => wanted.has(s.jurisdiction))
   }
 
-  const { articles, stats } = await discoverAndParse(sources, options?.onlyFiles)
+  const { rows, refused, stats } = await discoverAndCut(root, sources, options?.onlyFiles)
+  printStats(stats, refused)
 
-  if (articles.length === 0) {
-    // eslint-disable-next-line no-console
-    console.log(
-      "\nNo .txt law files found. Run download scripts first, e.g.:\n" +
-        "  python scripts/download-serbia-laws.py --max-laws 3",
-    )
-    printStats(stats, dryRun)
+  if (dryRun) {
+    const report = await dryRunCompare(rows, refused, stats)
+    if (options?.reportPath) {
+      await writeFile(
+        options.reportPath,
+        JSON.stringify({ created: new Date().toISOString(), root, jurisdictions: report, refused: Object.fromEntries(refused) }, null, 1),
+        { flag: "wx" },
+      )
+      // eslint-disable-next-line no-console
+      console.log(`report: ${options.reportPath}`)
+    }
     return
   }
 
-  printStats(stats, dryRun)
+  if (rows.length === 0) {
+    // eslint-disable-next-line no-console
+    console.log(
+      "\nNo article rows. Run download scripts first, e.g.:\n" +
+        "  python scripts/download-serbia-laws.py --max-laws 3",
+    )
+    return
+  }
 
-  if (dryRun) return
+  const duplicateIds = rows.length - new Set(rows.map((row) => row.id)).size
+  if (duplicateIds > 0) throw new Error(`${duplicateIds} duplicate row ids; nothing written`)
 
   if (!process.env.OPENAI_API_KEY) {
     throw new Error("Missing OPENAI_API_KEY env var.")
@@ -549,31 +794,28 @@ export async function ingestDownloadedLaws(options?: {
     text_local?: string | null
   }> = []
 
-  for (const article of articles) {
+  for (const article of rows) {
     if (isUpdateMode && !updateJurisdictions.has(article.jurisdiction)) {
       continue
     }
 
     jurisdictionSet.add(article.jurisdiction)
 
-    const id = stableIdForArticle(article)
-    const contentHash = hashArticleText(article)
+    const id = article.id
+    const input = article as unknown as LegalArticleInput
+    const contentHash = hashArticleText(input)
     const hadPrior = isUpdateMode && (existingHashes?.has(id) ?? false)
 
     if (isUpdateMode && existingHashes) {
       const priorHash = existingHashes.get(id)
       if (priorHash !== undefined && priorHash === contentHash) {
         ingestStats.unchanged += 1
-        // eslint-disable-next-line no-console
-        console.log(
-          `○ unchanged ${article.jurisdiction} / ${article.law_name_local} / ${article.article_num}`,
-        )
         continue
       }
     }
 
     try {
-      const embedding = await embed(article)
+      const embedding = await embed(input)
 
       const payload = {
         id,
@@ -582,12 +824,14 @@ export async function ingestDownloadedLaws(options?: {
         law_name_local: article.law_name_local,
         law_category: article.law_category,
         article_num: article.article_num,
-        paragraph_num: article.paragraph_num ?? null,
+        paragraph_num: article.paragraph_num,
+        amending_act: article.amending_act,
+        is_excerpt: article.is_excerpt,
         text: article.text,
-        text_local: article.text_local ?? null,
+        text_local: article.text_local,
         embedding,
-        source_url: article.source_url ?? null,
-        effective_date: article.effective_date ?? null,
+        source_url: article.source_url,
+        effective_date: article.effective_date,
       }
 
       const { supabaseAdmin } = await import("../lib/supabase/admin")
@@ -612,8 +856,8 @@ export async function ingestDownloadedLaws(options?: {
         jurisdiction: article.jurisdiction,
         law_name_local: article.law_name_local,
         article_num: article.article_num,
-        paragraph_num: article.paragraph_num ?? null,
-        text_local: article.text_local ?? null,
+        paragraph_num: article.paragraph_num,
+        text_local: article.text_local,
       })
       succeededByJurisdiction.set(
         article.jurisdiction,
@@ -622,7 +866,8 @@ export async function ingestDownloadedLaws(options?: {
       const marker = isUpdateMode && hadPrior ? "↻" : "✓"
       // eslint-disable-next-line no-console
       console.log(
-        `${marker} ${article.jurisdiction} / ${article.law_name_local} / ${article.article_num}`,
+        `${marker} ${article.jurisdiction} / ${article.law_name_local} / ${article.article_num}` +
+          (article.paragraph_num ? ` §${article.paragraph_num}` : ""),
       )
     } catch (err) {
       if (isUpdateMode) ingestStats.failed += 1
@@ -665,9 +910,9 @@ export async function ingestDownloadedLaws(options?: {
 }
 
 async function main() {
-  const { jurisdiction, dryRun, updateJurisdictions, onlyFilesPath } = parseCliArgs()
+  const { jurisdiction, dryRun, updateJurisdictions, onlyFilesPath, downloadsRoot, reportPath } = parseCliArgs()
   const onlyFiles = onlyFilesPath ? await loadOnlyFiles(onlyFilesPath) : undefined
-  await ingestDownloadedLaws({ jurisdiction, dryRun, updateJurisdictions, onlyFiles })
+  await ingestDownloadedLaws({ jurisdiction, dryRun, updateJurisdictions, onlyFiles, downloadsRoot, reportPath })
 }
 
 if (process.argv[1]?.includes("ingest-downloaded-laws")) {

@@ -12,8 +12,12 @@ import { findHeadings, processLaw } from "./_tmp-serbia-phase3"
 
 dotenv.config({ path: path.resolve(__dirname, "../outreach/.env"), quiet: true })
 dotenv.config({ path: path.resolve(__dirname, "../../.env.local"), quiet: true })
-const connectionString = process.env.DATABASE_URL
-if (!connectionString) throw new Error("DATABASE_URL is missing from scripts/outreach/.env and .env.local")
+/** Only the read-only census needs the database. Importing applyRepairs must not. */
+function requireConnectionString(): string {
+  const value = process.env.DATABASE_URL
+  if (!value) throw new Error("DATABASE_URL is missing from scripts/outreach/.env and .env.local")
+  return value
+}
 
 const LINE_START = /^Члан[ \t]+[0-9]/u
 const ANY_CLAN = /(?<!\p{L})Члан[ \t]+[0-9]/gu
@@ -165,7 +169,7 @@ async function main() {
   writeFileSync(progressPath, "", "utf8")
   const note = (message: string) => appendFileSync(progressPath, `${new Date().toISOString()}\t${message}\n`, "utf8")
 
-  const client = new pg.Client({ connectionString, ssl: { rejectUnauthorized: false } })
+  const client = new pg.Client({ connectionString: requireConnectionString(), ssl: { rejectUnauthorized: false } })
   await client.connect()
   await client.query("BEGIN READ ONLY")
   await client.query("SET LOCAL statement_timeout = '0'")
