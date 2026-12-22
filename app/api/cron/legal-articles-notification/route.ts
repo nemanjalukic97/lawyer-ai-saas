@@ -1,4 +1,9 @@
 /**
+ * NOT SCHEDULED since 2026-12-22: removed from vercel.json before its first production send.
+ * Before adding it back (08:00 UTC on the 1st, every third month), fix: "new" means created_at in
+ * the last 90 days, which is the day we imported or repaired a row, not the day a law was passed;
+ * the query returns only the first 1,000 rows, so which laws and which users get in is arbitrary.
+ *
  * Required env vars (Vercel):
  * - CRON_SECRET
  * - RESEND_API_KEY

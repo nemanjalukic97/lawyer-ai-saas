@@ -1,4 +1,10 @@
 /**
+ * NOT SCHEDULED since 2026-12-22: removed from vercel.json before it sent anything from production.
+ * Before adding it back ("0 8 * * *"), fix: timing counts from sent_at and ignores due_date, so
+ * "Final notice: now overdue" goes out on day 14 even when the payment term is longer; an old invoice
+ * jumps straight to that notice; the date is printed month-first; a saved language such as
+ * "Serbian" falls back to English; a send rejected by Resend is recorded as sent.
+ *
  * Required env vars (Vercel):
  * - CRON_SECRET
  * - RESEND_API_KEY

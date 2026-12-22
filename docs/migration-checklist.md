@@ -156,8 +156,8 @@ The schedules that do run are Vercel Cron, defined in `vercel.json` (in git, not
 | copied | name | schedule | calls |
 | --- | --- | --- | --- |
 | [ ] | deadline reminders | `0 7 * * *` | `GET /api/cron/deadline-reminders` → `lib/deadlines/sendDeadlineReminders.ts` (Resend) |
-| [ ] | invoice reminders | `0 8 * * *` | `GET /api/cron/invoice-reminders` → `lib/invoices/sendInvoiceReminders.ts` (Resend) |
-| [ ] | legal-articles notification | `0 8 1 */3 *` | `GET /api/cron/legal-articles-notification` → `lib/legal-articles/sendLegalArticlesNotifications.ts` (Resend) |
+| [ ] | invoice reminders | none: unscheduled 2026-12-22, reason in the route file (was `0 8 * * *`) | `GET /api/cron/invoice-reminders` → `lib/invoices/sendInvoiceReminders.ts` (Resend) |
+| [ ] | legal-articles notification | none: unscheduled 2026-12-22, reason in the route file (was `0 8 1 */3 *`) | `GET /api/cron/legal-articles-notification` → `lib/legal-articles/sendLegalArticlesNotifications.ts` (Resend) |
 | [ ] | trial lifecycle | `0 9 * * *` | `GET /api/cron/trial-lifecycle` → `lib/trials/runTrialLifecycle.ts` (Resend) |
 
 On a new Vercel project, deploy `vercel.json` and set `CRON_SECRET`. The GitHub quarterly sync in section 2 is a separate scheduler.
