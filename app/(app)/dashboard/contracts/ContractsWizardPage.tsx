@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/select"
 import { FilePen, Loader2 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
+import { aiErrorText } from "@/lib/aiErrorMessage"
 import { useLanguage } from "@/components/LanguageProvider"
 import { ContractDocumentView } from "@/components/ContractDocumentView"
 import {
@@ -883,11 +884,7 @@ export default function ContractsWizardPage({
         setGenerateError(t("contractForm.validationFailed"))
         setGenerateErrorDetails(error.details)
       } else {
-        setGenerateError(
-          error instanceof Error
-            ? error.message
-            : t("contracts.errors.generateFailed")
-        )
+        setGenerateError(aiErrorText(error, t, "contracts.errors.generateFailed"))
       }
     } finally {
       setIsGenerating(false)

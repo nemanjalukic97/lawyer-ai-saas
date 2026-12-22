@@ -325,6 +325,14 @@ export const slMessages: Messages = {
         signing: "Podpisovanje…",
       },
     },
+    aiErrors: {
+      unavailable: "Storitev AI trenutno ni na voljo. Nič ni bilo ustvarjeno. Poskusite znova pozneje.",
+      timeout: "Obdelava je trajala predolgo in je bila prekinjena. Poskusite znova.",
+      failed: "Zahteva AI ni uspela. Poskusite znova.",
+      planRequired: "Za to funkcijo potrebujete plačljiv paket. Nadgradite ga v razdelku Obračun.",
+      dailyLimit: "Dosegli ste današnjo omejitev AI za svoj paket.",
+      signIn: "Vaša seja je potekla. Prijavite se znova.",
+    },
     rag: {
       title: "Pridobljeni pravni viri",
       articleSingular: "člen",
@@ -459,6 +467,10 @@ export const slMessages: Messages = {
         searchFailed: "Iskanje ni uspelo. Poskusite znova.",
         incomplete:
           "Nekateri viri se niso končali pravočasno. To so rezultati, ki so bili pridobljeni.",
+        unavailable:
+          "Del iskanja trenutno ni na voljo. Prikazani so zadetki iskanja po ključnih besedah, zato lahko nekatere pomembne določbe manjkajo.",
+        partlyFailed:
+          "Nekaterih virov ni bilo mogoče preiskati. Prikazani so najdeni zadetki.",
         historyFailed: "Ni mogoče naložiti nedavnih iskanj.",
         saveFailed: "Ni mogoče shraniti raziskave.",
         deleteFailed: "Ni mogoče izbrisati raziskave.",

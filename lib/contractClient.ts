@@ -4,6 +4,7 @@
 
 import type { RagMetadata } from "@/types/rag"
 
+import { AiRequestError } from "./aiErrorMessage"
 import type { ContractDocument } from "./contractDocument"
 import type { PreparedContractRequest } from "./contractGeneration"
 import type { ContractChecklistResult } from "./employmentChecklist"
@@ -74,7 +75,7 @@ export async function requestContractDocument(opts: {
     throw new ContractValidationError(Array.isArray(data.details) ? data.details : [])
   }
   if (!response.ok) {
-    throw new Error(data.error || `Failed to generate (status ${response.status})`)
+    throw new AiRequestError(response.status, data)
   }
   if (!data.document) {
     throw new ContractValidationError(["the server returned no document"])

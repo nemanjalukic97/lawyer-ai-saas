@@ -18,6 +18,7 @@ import {
 import { FileSearch, Loader2, UploadCloud } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import type { Json } from "@/database.types"
+import { aiErrorText, aiRequestError } from "@/lib/aiErrorMessage"
 import { useLanguage } from "@/components/LanguageProvider"
 import { LawCaseLawRagTabs } from "@/components/LawCaseLawRagTabs"
 import type { RagMetadata } from "@/types/rag"
@@ -587,18 +588,7 @@ export default function DocumentAnalysisPage({
       })
 
       if (!response.ok) {
-        let message = `Failed to analyze document (status ${response.status})`
-
-        try {
-          const data = (await response.json()) as { error?: string }
-          if (data?.error) {
-            message = data.error
-          }
-        } catch {
-          // ignore JSON parse errors and use default message
-        }
-
-        throw new Error(message)
+        throw await aiRequestError(response)
       }
 
       const data = (await response.json()) as {
@@ -645,11 +635,7 @@ export default function DocumentAnalysisPage({
         }
       }
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : t("analyze.errors.analyzeFailed")
-      )
+      setError(aiErrorText(err, t, "analyze.errors.analyzeFailed"))
     } finally {
       setIsAnalyzing(false)
     }

@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/select"
 import { Loader2, UploadCloud } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
+import { aiErrorText, aiRequestError } from "@/lib/aiErrorMessage"
 import { useLanguage } from "@/components/LanguageProvider"
 import { saveAs } from "file-saver"
 import { Document as DocxDocument, Packer, Paragraph } from "docx"
@@ -785,14 +786,7 @@ export default function RedlinePageClient({ selectedId }: { selectedId: string |
       })
 
       if (!response.ok) {
-        let message = `Failed to analyze & redline (status ${response.status})`
-        try {
-          const data = (await response.json()) as { error?: string }
-          if (data?.error) message = data.error
-        } catch {
-          // ignore
-        }
-        throw new Error(message)
+        throw await aiRequestError(response)
       }
 
       const data = (await response.json()) as { content?: string }
@@ -828,7 +822,7 @@ export default function RedlinePageClient({ selectedId }: { selectedId: string |
       setChanges(normalized)
       setCurrentStep(2)
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to analyze & redline.")
+      setError(aiErrorText(e, t, "analyze.errors.analyzeFailed"))
     } finally {
       setIsAnalyzing(false)
     }

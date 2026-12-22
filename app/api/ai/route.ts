@@ -227,7 +227,7 @@ export async function POST(req: NextRequest) {
   } = await supabase.auth.getUser()
 
   if (!user) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 })
+    return Response.json({ error: "Unauthorized", code: "sign_in" }, { status: 401 })
   }
 
   let body: AiRequestBody
@@ -291,6 +291,7 @@ export async function POST(req: NextRequest) {
         {
           error:
             "This feature requires a paid plan. Upgrade from Billing to continue.",
+          code: "plan_required",
         },
         { status: 403 }
       )
@@ -312,6 +313,7 @@ export async function POST(req: NextRequest) {
       return Response.json(
         {
           error: "Daily AI limit reached. Please upgrade your plan.",
+          code: "daily_limit",
           limit,
           used: count,
         },
@@ -561,12 +563,11 @@ export async function POST(req: NextRequest) {
           }
         }
       } catch (ragError) {
-        if (process.env.NODE_ENV !== "production") {
-          console.error(
-            "[RAG] retrieval failed (non-blocking):",
-            ragError instanceof Error ? ragError.message : String(ragError)
-          )
-        }
+        // In production too: the answer goes out without its legal basis. The class only,
+        // because the message can quote the query, which holds client facts.
+        console.error("[RAG] retrieval failed (non-blocking)", {
+          errorClass: ragError instanceof Error ? ragError.name : typeof ragError,
+        })
         // RAG failure is non-blocking. Continue with base prompt.
       }
     }
@@ -829,21 +830,24 @@ export async function POST(req: NextRequest) {
   } catch (error) {
     if (error instanceof OpenAIConfigError) {
       return Response.json(
-        { error: "AI configuration error" },
-        { status: 500 }
+        { error: "AI configuration error", code: "ai_unavailable" },
+        { status: 503 }
       )
     }
 
     if (error instanceof OpenAICallError) {
-      return Response.json({ error: "AI service error" }, { status: 500 })
+      // lib/openai.ts has logged the cause. The page translates the code.
+      if (error.kind === "timeout") {
+        return Response.json({ error: "AI service error", code: "ai_timeout" }, { status: 504 })
+      }
+      return error.kind === "bad_request" || error.kind === "other"
+        ? Response.json({ error: "AI service error", code: "ai_failed" }, { status: 500 })
+        : Response.json({ error: "AI service error", code: "ai_unavailable" }, { status: 503 })
     }
 
-    if (process.env.NODE_ENV !== "production") {
-      console.error(
-        "Unexpected AI API error:",
-        error instanceof Error ? error.message : String(error)
-      )
-    }
+    console.error("[ai] unexpected error", {
+      errorClass: error instanceof Error ? error.name : typeof error,
+    })
 
     return Response.json(
       { error: "Internal server error" },
