@@ -3,6 +3,8 @@ import { classifyActType } from "./actType"
 import { normaliseLawName } from "./lawNameDisplay"
 import { isApparatusProvision } from "./provisionKind"
 import OpenAI from "openai"
+import type { AbandonedReason } from "./aiErrorMessage"
+import { reportOpenAIFailure } from "./openaiFailure"
 import pg from "pg"
 import {
   normalizeLegalAreaFilter,
@@ -281,8 +283,9 @@ async function embedQueryText(
     if (!embedding) throw new Error("missing embedding")
     return embedding
   } catch (err) {
-    const reason = err instanceof Error ? err.message : String(err)
-    throw new Error(`Embedding failed: ${reason}`)
+    // Only the kind goes on: this message reaches the logs and usage_stats.metadata,
+    // and OpenAI's own text can repeat part of the key.
+    throw new Error(`Embedding failed: ${reportOpenAIFailure(err, "embedding").kind}`)
   }
 }
 
@@ -550,9 +553,16 @@ function linkParentAbort(
 /** SQL cancel, the local race, and a bad embedding are not worth a second pass. */
 function isTerminalVectorError(message: string, signal?: AbortSignal): boolean {
   if (signal?.aborted) return true
-  return /timeout|statement timeout|canceling statement|abort|dimension/i.test(
+  return /timeout|statement timeout|canceling statement|abort|dimension|^Embedding failed: (auth|quota|model_gone)$/i.test(
     message,
   )
+}
+
+/** Why the vector arm is missing, read from its error text. A database error is neither other case. */
+export function vectorAbandonedReason(message: string | null | undefined): AbandonedReason {
+  const text = message ?? ""
+  if (/timeout|canceling statement|abort/i.test(text)) return "timeout"
+  return /^Embedding failed: (auth|quota|model_gone|rate_limit|provider)$/.test(text) ? "unavailable" : "failed"
 }
 
 async function withTimeout<T>(
@@ -2534,6 +2544,8 @@ async function matchCaseLawWithEmbedding(args: {
   retryIfEmpty?: boolean
   rpcTimeoutMs?: number
   signal?: AbortSignal
+  /** Why `embedding` is empty, when the call for it failed. */
+  embedError?: string | null
   /** When set, embedMs is attributed to a shared upstream embedding call. */
   embedMs?: number
 }): Promise<{
@@ -2600,7 +2612,7 @@ async function matchCaseLawWithEmbedding(args: {
   } else if (args.signal?.aborted) {
     vectorError = "RAG case law RPC aborted"
   } else {
-    vectorError = "embedding failed"
+    vectorError = args.embedError ?? "embedding failed"
   }
 
   if (data.length === 0 && shouldRetry && !vectorError && !args.signal?.aborted) {
@@ -2798,6 +2810,7 @@ type CaseLawRetrievalArgs = {
   similarityThreshold?: number
   rpcTimeoutMs?: number
   embedMs: number
+  embedError?: string | null
   signal?: AbortSignal
 }
 
@@ -2839,6 +2852,7 @@ async function retrieveCaseLawForJurisdiction(
     retryIfEmpty: true,
     rpcTimeoutMs: primaryTimeout,
     embedMs: 0,
+    embedError: args.embedError,
     signal: args.signal,
   })
 
@@ -2859,9 +2873,16 @@ async function retrieveCaseLawForJurisdiction(
             args.jurisdiction,
           ),
           embedMs: 0,
+          embedError: args.embedError,
           signal: args.signal,
         })
-        if (withUserQuery.cases.length >= procSlots || args.signal?.aborted) {
+        // Without the first embedding a second one fails too, and its throw would
+        // drop the keyword rows of both channels.
+        if (
+          withUserQuery.cases.length >= procSlots ||
+          args.signal?.aborted ||
+          args.embedError
+        ) {
           return withUserQuery
         }
         const venueEmbedding = await embedQueryText(
@@ -3822,15 +3843,17 @@ export async function retrieveCaseLawContext(
 
   const embedStarted = Date.now()
   let embedding: number[] = []
+  let embedError: string | null = null
   try {
     embedding = await embedQueryText(query, options?.signal)
   } catch (err) {
+    embedError = err instanceof Error ? err.message : String(err)
     // Keyword search does not need the embedding. An empty vector marks
     // the vector arm failed inside retrieveCaseLawForJurisdiction.
     // eslint-disable-next-line no-console
     console.error("[RAG case law] embed failed", {
       jurisdiction,
-      message: err instanceof Error ? err.message : String(err),
+      message: embedError,
     })
   }
   const embedMs = Date.now() - embedStarted
@@ -3846,6 +3869,7 @@ export async function retrieveCaseLawContext(
     similarityThreshold,
     rpcTimeoutMs: options?.rpcTimeoutMs,
     embedMs,
+    embedError,
     signal: options?.signal,
   })
 }

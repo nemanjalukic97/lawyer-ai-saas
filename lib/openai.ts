@@ -1,5 +1,7 @@
 import OpenAI from "openai"
 
+import { reportOpenAIFailure, type OpenAIFailureKind } from "./openaiFailure"
+
 export interface CallAIParams {
   systemPrompt: string
   userPrompt: string
@@ -26,9 +28,11 @@ export class OpenAIConfigError extends Error {
 }
 
 export class OpenAICallError extends Error {
-  constructor(message: string) {
+  readonly kind: OpenAIFailureKind
+  constructor(message: string, kind: OpenAIFailureKind) {
     super(message)
     this.name = "OpenAICallError"
+    this.kind = kind
   }
 }
 
@@ -45,7 +49,9 @@ export async function callAI({
   signal,
 }: CallAIParams): Promise<CallAIResult> {
   if (!apiKey || !openai) {
-    throw new OpenAIConfigError("OPENAI_API_KEY is not set")
+    const err = new OpenAIConfigError("OPENAI_API_KEY is not set")
+    reportOpenAIFailure(err, "chat")
+    throw err
   }
 
   const safeMaxTokens = maxTokens > 0 ? maxTokens : 4000
@@ -86,15 +92,8 @@ export async function callAI({
       costUsd,
     }
   } catch (err) {
-    // Log minimal information for debugging without exposing raw API details
-    if (process.env.NODE_ENV !== "production") {
-      // eslint-disable-next-line no-console
-      console.error("OpenAI call failed:", err instanceof Error ? err.message : String(err))
-    }
-
-    throw new OpenAICallError(
-      "Failed to generate AI response. Please try again or contact support if the problem persists."
-    )
+    const { kind } = reportOpenAIFailure(err, "chat")
+    throw new OpenAICallError(`OpenAI call failed: ${kind}`, kind)
   }
 }
 

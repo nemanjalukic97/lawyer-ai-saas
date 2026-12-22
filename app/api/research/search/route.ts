@@ -20,7 +20,9 @@ import {
   type MatchChannel,
   type RagStageTiming,
   type ResearchAbandonedArm,
+  vectorAbandonedReason,
 } from "@/lib/legalRag"
+import type { AbandonedReason } from "@/lib/aiErrorMessage"
 import { parseSearchTokens } from "@/lib/highlightSearchTerms"
 import { normalizeJurisdiction } from "@/lib/normalizeJurisdiction"
 import {
@@ -96,6 +98,14 @@ const LEGAL_SEARCH_LOG_WAIT_MS = 5000
 type AbandonedEntry = {
   arm: ResearchAbandonedArm
   jurisdiction: string | null
+  reason: AbandonedReason
+}
+
+/** A keyword arm is only ever abandoned on its time budget; a vector arm has its own reason. */
+function abandonedReason(arm: ResearchAbandonedArm, timing: RagStageTiming | undefined): AbandonedReason {
+  return arm === "statute_vector" || arm === "case_vector"
+    ? vectorAbandonedReason(timing?.vectorError)
+    : "timeout"
 }
 
 function normalizeQuery(input: string): string {
@@ -297,7 +307,7 @@ export async function POST(req: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser()
 
-  if (!user) return Response.json({ error: "Unauthorized" }, { status: 401 })
+  if (!user) return Response.json({ error: "Unauthorized", code: "sign_in" }, { status: 401 })
 
   const body = (await req.json().catch(() => null)) as ResearchSearchBody | null
   const url = req.nextUrl.searchParams
@@ -353,6 +363,7 @@ export async function POST(req: NextRequest) {
       return Response.json(
         {
           error: "Daily AI limit reached. Please upgrade your plan.",
+          code: "daily_limit",
           limit: dailyLimit,
           used: count,
         },
@@ -637,6 +648,7 @@ export async function POST(req: NextRequest) {
           abandoned.push({
             arm,
             jurisdiction: jurisdictions[index] ?? null,
+            reason: abandonedReason(arm, run.timing),
           })
         }
       })
@@ -649,7 +661,7 @@ export async function POST(req: NextRequest) {
             ? jurisdictions[index] ?? null
             : run.cases[0]?.jurisdiction ?? normalizedJurisdiction
         for (const arm of abandonedArmsForTiming("case", run.timing)) {
-          abandoned.push({ arm, jurisdiction })
+          abandoned.push({ arm, jurisdiction, reason: abandonedReason(arm, run.timing) })
         }
       })
     }
@@ -657,10 +669,11 @@ export async function POST(req: NextRequest) {
       abandoned.push({
         arm: "case_retry",
         jurisdiction: normalizedJurisdiction,
+        reason: "timeout",
       })
     }
     if (implementingActsSkipped) {
-      abandoned.push({ arm: "implementing_acts", jurisdiction: null })
+      abandoned.push({ arm: "implementing_acts", jurisdiction: null, reason: "timeout" })
     }
     const incomplete = abandoned.length > 0
     const loggedCaseLawTimings = caseLawSearchRuns
@@ -809,7 +822,10 @@ export async function POST(req: NextRequest) {
       incomplete,
       abandoned,
     })
-  } catch {
+  } catch (err) {
+    // The class only: the message is not ours and could quote the query.
+    // eslint-disable-next-line no-console
+    console.error("[research/search] failed", { errorClass: err instanceof Error ? err.name : typeof err })
     return Response.json({ error: "Internal server error" }, { status: 500 })
   } finally {
     clearTimeout(budgetTimer)

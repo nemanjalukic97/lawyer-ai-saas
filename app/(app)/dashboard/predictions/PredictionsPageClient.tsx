@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/select"
 import { Loader2, Scale } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
+import { aiErrorText, aiRequestError } from "@/lib/aiErrorMessage"
 import { useLanguage } from "@/components/LanguageProvider"
 import { LawCaseLawRagTabs } from "@/components/LawCaseLawRagTabs"
 import { SimilarCaseOutcomeStatsCard } from "@/components/SimilarCaseOutcomeStatsCard"
@@ -419,18 +420,7 @@ export default function PredictionsPageClient({ selectedId, prefillMatterId }: C
       })
 
       if (!response.ok) {
-        let message = `Failed to generate prediction (status ${response.status})`
-
-        try {
-          const data = (await response.json()) as { error?: string }
-          if (data?.error) {
-            message = data.error
-          }
-        } catch {
-          // ignore JSON parse errors and use default message
-        }
-
-        throw new Error(message)
+        throw await aiRequestError(response)
       }
 
       const data = (await response.json()) as {
@@ -497,11 +487,7 @@ export default function PredictionsPageClient({ selectedId, prefillMatterId }: C
         }
       }
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : t("predictions.errors.generateFailed")
-      )
+      setError(aiErrorText(err, t, "predictions.errors.generateFailed"))
     } finally {
       setIsLoading(false)
     }

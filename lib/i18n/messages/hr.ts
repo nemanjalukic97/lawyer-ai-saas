@@ -325,6 +325,14 @@ export const hrMessages: Messages = {
         signing: "Potpisivanje…",
       },
     },
+    aiErrors: {
+      unavailable: "AI servis trenutačno nije dostupan. Ništa nije generirano. Pokušajte ponovno kasnije.",
+      timeout: "Obrada je trajala predugo i prekinuta je. Pokušajte ponovno.",
+      failed: "AI zahtjev nije uspio. Pokušajte ponovno.",
+      planRequired: "Za ovu funkciju potreban je plaćeni plan. Nadogradite plan u odjeljku Naplata.",
+      dailyLimit: "Dosegnuli ste današnji AI limit za svoj plan.",
+      signIn: "Vaša je sesija istekla. Prijavite se ponovno.",
+    },
     rag: {
       title: "Dohvaćeni pravni izvori",
       articleSingular: "članak",
@@ -459,6 +467,10 @@ export const hrMessages: Messages = {
         searchFailed: "Pretraga nije uspjela. Pokušajte ponovo.",
         incomplete:
           "Neki izvori nisu dovršeni na vrijeme. Ovo su rezultati koji su dohvaćeni.",
+        unavailable:
+          "Dio pretraživanja trenutačno nije dostupan. Prikazani su rezultati pretraživanja po ključnim riječima, pa neke relevantne odredbe mogu nedostajati.",
+        partlyFailed:
+          "Neke izvore nije bilo moguće pretražiti. Prikazani su rezultati koji su pronađeni.",
         historyFailed: "Nije moguće učitati nedavne pretrage.",
         saveFailed: "Nije moguće spremiti istraživanje.",
         deleteFailed: "Nije moguće obrisati istraživanje.",

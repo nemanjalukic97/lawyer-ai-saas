@@ -17,6 +17,7 @@ import {
 import { FileText, Loader2 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import type { TablesInsert } from "@/lib/supabase/types"
+import { aiErrorText } from "@/lib/aiErrorMessage"
 import { useLanguage } from "@/components/LanguageProvider"
 import { ContractDocumentView } from "@/components/ContractDocumentView"
 import {
@@ -663,11 +664,7 @@ export default function GeneratePageClient({ selectedId, templateId }: Props) {
         setError(t("contractForm.validationFailed"))
         setErrorDetails(err.details)
       } else {
-        setError(
-          err instanceof Error
-            ? err.message
-            : "Failed to generate document. Please try again."
-        )
+        setError(aiErrorText(err, t, "aiErrors.failed"))
       }
     } finally {
       setIsGenerating(false)
