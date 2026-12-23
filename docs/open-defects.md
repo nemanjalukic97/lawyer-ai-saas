@@ -96,3 +96,24 @@ The guard reads the whole answer, not only its outcome section. Fixed the same d
 - Brčko answers saying that no conclusion is possible.
 
 Cost: one retry each, and the fallback if the second answer does it again.
+
+## Croatian motor insurance act: rows numbered by position, not by article
+
+Recorded 2026-12-23. Not fixed, no data changed.
+
+Zakon o obveznim osiguranjima u prometu (`legal_articles`, croatia, 41 rows, all `is_excerpt = true`). `article_num` is the position of the text chunk, not the article:
+
+| Row id | Stored as | Its text is headed |
+| --- | --- | --- |
+| `47455e88-4a30-4e78-9ca4-7bff947c4a1d` | 14 | Članak 24. |
+| `abeaf4dc-b9cb-4f8e-84be-da551dbabdef` | 18 | Članak 31., 32. |
+| `5883dfc7-4fa3-4a47-8b53-e3220545c125` | 30 | Članak 50., 51., 52. |
+
+In only 3 of the 41 rows is the stored number among the row's own headings. A model that reads the text and cites the right article is marked invalid by `validateCitations`, which compares with the stored number: 3 answers in luna's second run of 2026-12-23 (HRV-D#1: 24; HRV-D#2: 24 and 50; HRV-D#3: 24).
+
+## Still to do before gpt-4o and gpt-4o-mini shut down (14 January 2027)
+
+Recorded 2026-12-23. gpt-6.2-sol is the decision for gpt-4o. Not done:
+
+- **gpt-4o-mini has no replacement chosen** and stops the same day. It is used by `lib/distillCaseInstitutes.ts` in every prediction, and by the article builders and the template translator.
+- **Document analysis, redline and source-preview translation have no comparison with gpt-4o.** They go through `callAI`, so they switch with the model string. Smoke test on gpt-6.2-sol, 2026-12-24, one invented Serbian and one Slovenian employment contract: 6 of 6 calls finished within the token cap and parsed. Translation took 7 to 8 s, redline 23 and 28 s, document analysis 39 and 44 s with retrieval, against the route's 60 s limit. The contracts were short and the content of the answers was not assessed; a longer document may not finish. A gpt-4o baseline can only be taken before the shutdown.
