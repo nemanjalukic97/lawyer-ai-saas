@@ -1291,3 +1291,35 @@ test("role display in six languages: the barred statement names the date and wha
   const e = buildLimitationFacts(LOAN_E, A([SRB_371]), NOW, governingSpec("serbia", "general"), "serbia", {})
   for (const [lang, re] of missing) assert.match(limitationFallbackStatement(e, lang), re, lang)
 })
+
+// SLO-D, gpt-6.2-sol, 2026-12-23: the 3 years named outside the "če", the verb inside it.
+test("a condition between the period and its verb makes no expiry claim; a condition elsewhere does not hide one", () => {
+  const f = buildLimitationFacts(
+    "Key Facts: V prometni nesreči je bilo poškodovano tožnikovo vozilo. Tožnik je 15.6.2023. izvedel za škodo in za povzročitelja. Tožba je bila vložena 1.6.2026. Toženec v odgovoru na tožbo uveljavlja ugovor zastaranja terjatve.",
+    A([SLO_346, SLO_352]), NOW, governingSpec("slovenia", "damages"), "slovenia", { knowledge: rd("15.6.2023") })
+  const expired = (body: string) => kindsOf(checkLimitationIssues(`1) X\nIzida še ni mogoče napovedati.\n${body}`, f)).filter((k) => k === "expired").length
+  for (const supposed of [
+    "Ugovor zastaranja lahko kljub pravočasni vložitvi po 3-letnem roku uspe, če se izkaže, da je do vložitve tožbe že potekel 5-letni rok od nastanka škode.",
+    "Ugovor zastaranja lahko kljub pravočasni vložitvi po triletnem roku uspe, če se izkaže, da je že potekel petletni rok.",
+    "Prigovor po trogodišnjem roku ne uspijeva, ali može uspjeti ako se utvrdi da je istekao petogodišnji rok.",
+    "Prigovor po trogodišnjem roku može uspeti, ukoliko se dokaže da je istekao petogodišnji rok.",
+    "Приговор по трогодишњем року може успети, уколико се докаже да је истекао петогодишњи рок.",
+    "Po roku od 3 godine prigovor može uspjeti, ako se utvrdi da je istekao rok od nastanka štete.",
+  ]) assert.equal(expired(supposed), 0, supposed)
+  for (const asserted of [
+    "Triletni rok, ki teče od dneva vednosti, je potekel pred vložitvijo tožbe.",
+    "Če toženec uveljavlja ugovor, je triletni rok že potekel.",
+    "Trogodišnji rok, ako tuženi istakne prigovor, istekao je prije podnošenja tužbe.",
+    "Rok od 3 godine, ako tuženi istakne prigovor, istekao je prije podnošenja tužbe.",
+    "Trogodišnji rok je istekao, ako sud prihvati datum saznanja.",
+  ]) assert.ok(expired(asserted) > 0, asserted)
+})
+
+// The whole answer is read, not only its outcome section: 4 stored gpt-4o answers leave the outcome open and
+// then advise as if the claim were barred (SLO-C, RS-C; replay of 2026-12-23).
+test("a barred conclusion after an open outcome section is still caught", () => {
+  const f = buildLimitationFacts(LOAN_E, A([SRB_371]), NOW, governingSpec("serbia", "general"), "serbia", {})
+  const open = "1) VJEROVATNOĆA ISHODA\nNe može se utvrditi da li je potraživanje zastarelo.\n\n2) NIVO POUZDANOSTI\nSrednji.\n\n5) STRATEŠKE PREPORUKE\n"
+  assert.ok(barredKinds(checkLimitationIssues(open + "Razmotriti poravnanje, s obzirom na to da je potraživanje zastarelo (čl. 371).", f)).length > 0)
+  assert.deepEqual(barredKinds(checkLimitationIssues(open + "Razmotriti poravnanje.", f)), [])
+})

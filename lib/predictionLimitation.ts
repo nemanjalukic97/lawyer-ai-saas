@@ -710,6 +710,8 @@ const BEFORE_EXPIRY = /(?<!\p{L})(pre|prije|pred|prej|do|before)\s*$/iu
  * Expiry supposed or asked, not asserted: "ako se utvrdi da je rok od 5 godina istekao", "ne može se
  * utvrditi da li je rok od 5 godina bio istekao" (RS-D / HRV-D, 2026-12-22). The condition or the question
  * must govern the same clause; "ako tuženi istakne prigovor, trogodišnji rok je istekao" still asserts it.
+ * Where the period is named before its verb, the clause of each is asked: "po 3-letnem roku uspe, če se izkaže,
+ * da je že potekel 5-letni rok" (SLO-D, 2026-12-23) names the 3 years outside the "če" and the verb inside it.
  * Slovene "ali" (whether) counts only after a verb of finding out: in BCS "ali" is "but".
  */
 const SUPPOSED = /(?<!\p{L})(?:ako|ukoliko|уколико|ако|če|if|whether|da\s+li|je\s+li|да\s+ли)(?!\p{L})|(?:ugotov|presod|določ|odvis|jasn|znan)\p{L}*,?\s+(?:od\s+tega,?\s+)?ali(?!\p{L})/iu
@@ -1196,13 +1198,13 @@ export function checkLimitationIssues(content: string, f: LimitationFacts): Limi
       if (p) expired.push({ p, surface: m[0], at: (m.index ?? 0) + m[0].length })
     }
     for (const m of s.matchAll(EXPIRED_VERB_ADJ)) {
-      if ((COUNTERFACTUAL.test(m[2]!) && !BEFORE_FILING.test(s.slice((m.index ?? 0) + m[0].length))) || CLAUSE_NEGATION.test(m[2]!) || isSupposed(s, m.index ?? 0)) continue
+      if ((COUNTERFACTUAL.test(m[2]!) && !BEFORE_FILING.test(s.slice((m.index ?? 0) + m[0].length))) || CLAUSE_NEGATION.test(m[2]!) || isSupposed(s, m.index ?? 0) || isSupposed(s, (m.index ?? 0) + m[0].length - m[3]!.length)) continue
       const p = extractPeriods(m[1]!)[0]
       const end = (m.index ?? 0) + m[0].length
       if (p && !endsAfterFiling(p, end)) expired.push({ p, surface: m[0].slice(0, 80), at: end })
     }
     for (const m of s.matchAll(EXPIRED_VERB_NUM)) {
-      if (CLAUSE_NEGATION.test(m[3]!) || isSupposed(s, m.index ?? 0)) continue
+      if (CLAUSE_NEGATION.test(m[3]!) || isSupposed(s, m.index ?? 0) || isSupposed(s, (m.index ?? 0) + m[0].length - m[4]!.length)) continue
       const p = extractPeriods(`${m[1]} ${m[2]}`)[0]
       const end = (m.index ?? 0) + m[0].length
       if (p && !endsAfterFiling(p, end)) expired.push({ p, surface: m[0].slice(0, 80), at: end })
