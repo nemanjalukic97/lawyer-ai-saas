@@ -80,6 +80,16 @@ Left: a commercial case whose facts say "v eni dobavi" is not recognised as one 
 
 Recorded 2026-12-23. The app stores a language (`en`, `sr`, `bs`, `hr`, `sl`, `me`), not a script, so "convert the answer to the user's script" is not available today. Converting every prediction to Latin was tried on the branch and removed: it also rewrote quoted statute text, and a transliterated quote is no longer the statute's words. A Serbian answer can therefore quote a statute in Cyrillic inside Latin text.
 
+## Slovenian employment contract: the "blank unless named" rule is in the prompt only
+
+Recorded 2026-12-24.
+
+ZDR-1, 31. člen, odst. 2 lets 8 obligatory items be replaced by a reference to laws, collective agreements or the employer's acts. The prompt used to allow that or `{{blank}}` without saying which, and gpt-6.2-sol gave 4 blank / 8 by reference in one run and 11 / 1 in the next, from an identical prompt. The prompt now allows a reference only where the lawyer's own input names the agreement or act: a reference asserts that the agreement covers this employer, which the details do not show, and it reads as finished where a blank is seen.
+
+Measured on gpt-6.2-sol, low effort: 12 blank / 0 by reference in 3 of 3 runs. With a collective agreement named by the lawyer, one run: 2 by reference, both to that agreement. The drafting prompts of the other six jurisdictions are byte-identical to before, and so is the outcome of every item in one run each. **Not measured on gpt-4o.**
+
+**What is left:** the program does not enforce it. `decideChecklist` still accepts any reference of an allowed kind for those 8 items, so a draft that broke the rule would be shown under "Urejeno s sklicevanjem na drug akt" and not sent back.
+
 ## The limitation guard still misreads some right answers outside the outcome section
 
 Recorded 2026-12-23. Not fixed.

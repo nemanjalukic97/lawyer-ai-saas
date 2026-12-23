@@ -562,7 +562,12 @@ test("every drafting item line states the reference rule the program enforces", 
   assert.match(line("serbia", "sr33.11"), /names the act that governs it/)
   assert.match(line("serbia", "sr33.1"), NOT)
   assert.match(line("croatia", "hr15.6"), /names the act that governs it/)
-  assert.match(line("slovenia", "si31.7a"), /no particular act need be named/)
+  // Slovenia: blank unless the lawyer's own input names the agreement or act (the law would accept less).
+  const si = C.slovenia.items.filter((i) => i.curable)
+  assert.equal(si.length, 8)
+  for (const i of si) assert.match(line("slovenia", i.id), /\{\{blank\}\} where it goes; a reference .* ONLY if the Details or the lawyer's additional instructions name that agreement or act/, i.id)
+  assert.match(buildChecklistPromptBlock(C.slovenia), /Where they name none, write \{\{blank\}\} for the value/)
+  assert.doesNotMatch(buildChecklistPromptBlock(C.slovenia), /no particular act need be named/)
   const redraft = buildRedraftPrompt("REQ", doc(["x"]), C.bih_brcko, ["bd24.l"])
   assert.match(redraft, /counts as omitting it: replace that sentence, do not keep it/)
   assert.match(redraft, /\[bd24\.l\][^\n]*does NOT satisfy/)
