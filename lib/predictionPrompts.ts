@@ -165,7 +165,7 @@ Use these EXACT section titles (all caps), in this order, each on its own line:
 
 Do not write a disclaimer section. The application appends a product disclaimer after your analysis.
 
-The "${sections.outcomeTitle}" section must describe the likely outcome in words only, grounded in the retrieved articles and court decisions. Do NOT state a numeric probability of success, a win rate, or any percentage (for example "75%") anywhere in the answer.
+The "${sections.outcomeTitle}" section must describe the likely outcome, grounded in the retrieved articles and court decisions. Do NOT state a numeric probability of success, a win rate, or any percentage (for example "75%") anywhere in the answer. This concerns probability only: write dates, periods and elapsed time in digits. If the outcome rests on a limitation period having run, state in this section the date the period runs from, what that date is, and the date the period ended.
 
 The statutes under [RELEVANT LEGISLATION] are listed in retrieval rank order (RANK 1, RANK 2, …). Rank is an ordering of relevance, not a requirement to apply every article.
 

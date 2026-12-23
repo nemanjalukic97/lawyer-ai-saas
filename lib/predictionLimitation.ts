@@ -12,6 +12,7 @@
  *
  * Pure module. No database, no network.
  */
+import { cyrillicToLatin } from "./serbianTransliteration"
 import type { LegalChunk } from "./legalRag"
 import { normaliseLawName } from "./lawNameDisplay"
 import type { GoverningRule, GoverningSpec, StartRule } from "./limitationClaim"
@@ -35,6 +36,7 @@ export type CaseDate = { day: number; month: number; year: number; at: number; t
 export type ImpreciseDate = { text: string; at: number }
 
 const DATE_RE = /(?<![\d.])(\d{1,2})\.\s?(\d{1,2})\.\s?(\d{4})\.?(?!\d)/g
+const DATE_ONCE = new RegExp(DATE_RE.source)
 const MONTH_RE =
   /(?<!\d\.\s?)\b(januar\w*|februar\w*|mart\w*|marec\w*|march|april\w*|maj\w*|may|jun\w*|jul\w*|avgust\w*|august\w*|septemb\w*|oktob\w*|octob\w*|novemb\w*|decemb\w*|siječ\w*|veljač\w*|ožuj\w*|travn\w*|svib\w*|lipn\w*|srpn\w*|kolovoz\w*|rujn\w*|listopad\w*|studen\w*|prosin\w*|januar|јануар\S*|фебруар\S*|март\S*|април\S*|мај\S*|јун\S*|јул\S*|август\S*|септемб\S*|октоб\S*|новемб\S*|децемб\S*)\s+(\d{4})\b/giu
 /** A filing phrase near the date: "tužba je podneta", "podnesena tužba", "tožba je bila vložena". */
@@ -704,6 +706,27 @@ const EXPIRED_VERB_NUM = /(?<!\p{L})(?:rok\p{L}*|рок\p{L}*)\s+(?:\p{L}+\s+){0
 const CLAUSE_NEGATION = /(?<!\p{L})(nije|ni|ne|није|не)(?!\p{L})/iu
 /** "pre isteka …", "do isteka …", "pred iztekom …": before or until expiry, not an expiry claim. */
 const BEFORE_EXPIRY = /(?<!\p{L})(pre|prije|pred|prej|do|before)\s*$/iu
+/**
+ * Expiry supposed or asked, not asserted: "ako se utvrdi da je rok od 5 godina istekao", "ne može se
+ * utvrditi da li je rok od 5 godina bio istekao" (RS-D / HRV-D, 2026-12-22). The condition or the question
+ * must govern the same clause; "ako tuženi istakne prigovor, trogodišnji rok je istekao" still asserts it.
+ * Slovene "ali" (whether) counts only after a verb of finding out: in BCS "ali" is "but".
+ */
+const SUPPOSED = /(?<!\p{L})(?:ako|ukoliko|уколико|ако|če|if|whether|da\s+li|je\s+li|да\s+ли)(?!\p{L})|(?:ugotov|presod|določ|odvis|jasn|znan)\p{L}*,?\s+(?:od\s+tega,?\s+)?ali(?!\p{L})/iu
+function isSupposed(s: string, at: number): boolean {
+  const clause = s.slice(0, at).split(/[;:]|,(?!\s*(?:da|ali)(?!\p{L}))/u).pop() ?? ""
+  return SUPPOSED.test(clause)
+}
+/** The same supposition opening the sentence, with its period: "3-letni", "petogodišnji", "rok od 5 godina". */
+const SUPPOSED_EXPIRY = /^[\s\-*•–]*(?:\*\*[^*]{0,60}\*\*:?\s*)?(?:ako|ukoliko|če)(?!\p{L})[^.;:]{0,60}?(?<!\p{L})(?:(\p{L}+(?:godišnj|letn)\p{L}*)|(\d+)-(?:godišnj|letn)\p{L}*|rok\p{L}*\s+od\s+([\p{L}\d]+)\s+(?:godin|let)\p{L}*)[^.;:,]{0,60}?(?<!\p{L})(?:istekao|potekel|iztekel)(?!\p{L})/giu
+/** "… istekao je 1.12.2026., nakon podnošenja tužbe 20.11.2026.": the date first, then that it is after the filing. */
+const AFTER_FILING = /^[\s,.]*(?:(?:to\s+je|dakle|odnosno|torej|tj\.)\s+)?(?:nakon|poslije|posle|po|after)\s+(?:datuma\s+|dana\s+)?(?:podnošenj|podnesen|vložitv|filing|the\s+filing)/iu
+/**
+ * "rok koji bi istekao 1.3.2027." only gives the period's end; "rok bi istekao pre podnošenja tužbe" says it had
+ * run, so it is still judged by arithmetic (an RS damages answer counted the 3 years from the damage, 2026-12-06).
+ */
+const BEFORE_FILING = /^[\s,]*(?:već\s+|že\s+)?(?:pre|prije|pred|пре|прије)\s+(?:datuma\s+|dana\s+)?(?:podnošenj|podnesen|podizanj|vložitv|подношењ|поднесен|подизањ)/iu
+
 /** Elapsed time stated with a verb and no comparison word: "prošlo je dvije godine i devet mjeseci". */
 const ELAPSED_VERB =
   /(prošl\p{L}*|protekl\p{L}*|minil\p{L}*|pretekl\p{L}*|прошл\p{L}*|протекл\p{L}*)\s+(?:je\s+|је\s+)?([\p{L}\d]+)\s+(godin\p{L}*|годин\p{L}*|let\p{L}*|leta|leti)(?:\s*(?:,|i|in|и)\s*([\p{L}\d]+)\s+(mjesec\p{L}*|mesec\p{L}*|месец\p{L}*))?/giu
@@ -721,9 +744,12 @@ const BARRED =
   /((?<!\p{L})je\s+(?:\p{L}+\s+){0,2}?(?:zastar(?:el|jel|al)[oa]?|zastar(?:e|je|i)o)(?!\p{L})|(?<!\p{L})(?:zastar(?:el|jel|al)[oa]|zastar(?:e|je|i)o)\s+je(?!\p{L})|(?<!\p{L})је\s+(?:\p{L}+\s+){0,2}?(?:застар(?:ел|јел)[оа]?|застар(?:е|је|и)о)(?!\p{L})|(?<!\p{L})kao\s+zastar(?:eo|io|jeo|el[aoi]|jel[aoi]|al[aoi])(?!\p{L})|(?<!\p{L})као\s+застар(?:ео|ио|јео|ел[аои]|јел[аои])(?!\p{L})|(?<!\p{L})(?:prihvat|usvoj|uvaž)\p{L}*\s+(?:\p{L}+\s+)?prigovor\p{L}*\s+zastar\p{L}*|(?<!\p{L})(?:прихват|усвој)\p{L}*\s+(?:\p{L}+\s+)?приговор\p{L}*\s+застар\p{L}*|prigovor\p{L}*\s+zastar\p{L}*\s+(?:\p{L}+\s+){0,3}?(?:usvojen|prihvaćen|uvažen)\p{L}*|приговор\p{L}*\s+застар\p{L}*\s+(?:\p{L}+\s+){0,3}?(?:усвојен|прихваћен)\p{L}*|ugodi\p{L}*\s+ugovoru\s+zastaranja|terjatev\s+(?:je\s+)?zastaral\p{L}*|nastupil\p{L}*\s+zastar|time-barred|zbog\s+(?:\p{L}+\s+){0,2}?zastar\p{L}*|због\s+(?:\p{L}+\s+){0,2}?застар\p{L}*|zaradi\s+(?:\p{L}+\s+){0,2}?zastaran\p{L}*|prigovor\p{L}*\s+zastar\p{L}*\s+(?:je\s+)?(?:osnovan|utemeljen))/iu
 // Whole words only: "nije" inside "najvjerovatnije" / "najverovatnije" is not a negation (live
 // 2026-12-07, FBIH-E#1: "sud će najvjerovatnije odbiti tužbeni zahtjev kao zastario" passed clean).
-const NEGATION = /(?<!\p{L})(nije|neće|nece|ne bi|ne će|није|неће|ni|ne bo|ne\s+more|ne\s+može|ne\s+bi)(?!\p{L})/iu
+// "a sud ne prihvati prigovor zastarjelosti" (BRC-C, 2026-12-22) is the defence failing, not succeeding.
+const NEGATION = /(?<!\p{L})(ne\s+(?:bude|prihvat\p{L}*|usvoj\p{L}*|uvaž\p{L}*)|nije|neće|nece|ne bi|ne će|није|неће|ni|ne bo|ne\s+more|ne\s+može|ne\s+bi)(?!\p{L})/iu
 /** Risk, condition, possibility: these sentences describe a scenario, not a conclusion. */
-const HEDGE = /(rizik|ризик|tveganj|ako\b|ukoliko|уколико|ако\b|če\s|mogao|mogla|moglo|могло|могао|mogu[ćc]\p{L}*|могућ\p{L}*|(?<!\p{L})može(?!\p{L})|може(?!\p{L})|možnost|eventual|morebit|u slučaju|v primeru)/iu
+// "če" and "ako" are whole words: "Sodišče bo zavrnilo …" and "Tako je … zastarjelo" are not conditions
+// (a wrong "barred" passed unread in Slovenian until 2026-12-23).
+const HEDGE = /(rizik|ризик|tveganj|(?<!\p{L})ako(?!\p{L})|ukoliko|уколико|(?<!\p{L})ако(?!\p{L})|(?<!\p{L})če(?!\p{L})|izbj?eg|izogni|mogao|mogla|moglo|могло|могао|mogu[ćc]\p{L}*|могућ\p{L}*|(?<!\p{L})može(?!\p{L})|може(?!\p{L})|možnost|eventual|morebit|u slučaju|v primeru)/iu
 /** A sentence that names a risk describes it throughout, across inserted phrases between commas. */
 const RISK_SENTENCE = /(?<!\p{L})(rizik\p{L}*|ризик\p{L}*|tveganj\p{L}*)/iu
 
@@ -778,13 +804,113 @@ const UNNAMED_EXPIRY_G = new RegExp("(?<!(?:godišnj|годишњ|letn)\\p{L}*\\
 const COUNTERFACTUAL = /(?<!\p{L})(bi|би)(?!\p{L})/u
 /** A precedent described in a relative clause: "presude … koje odbijaju tužbe zbog zastare" (HRV-C). */
 const PRECEDENT_REL = /(presud|odluk|sodb|пресуд|одлук)\p{L}*[^.;]{0,160}?(?<!\p{L})(koje|koji|koja|које|који|ki)(?!\p{L})/iu
-export function isUnhedgedBarred(s: string): boolean {
+/**
+ * A decided case, reported: "Sud je potvrdio odbijanje zahtjeva zbog zastarjelosti u predmetu u kojem …",
+ * "… predmet 71 0 P 288910 21 Rev, odbio je reviziju …" (RS-D, 2026-12-22). The court in this case has not
+ * ruled, so a court act in the past tense, in a sentence that names a case, is not this answer's
+ * conclusion. Future and conditional ("će odbiti", "bo zavrnilo", "bi odbio") are not matched.
+ */
+const COURT_ACT = "(?:potvrdi|odbi|ukinu|odbaci|preinači|usvoji|prihvati)(?:o|la|lo)|ugodil[oa]|sprejel[oa]|potvrđen[oa]|potrdil[oa]|zavrnil[oa]|razveljavil[oa]"
+const COURT_RULED = new RegExp(`(?<!\\p{L})(?:je(?!\\p{L})(?:(?!(?<!\\p{L})(?:bo|će|bi|da)(?!\\p{L}))[^;:]){0,120}?(?<!\\p{L})(?:${COURT_ACT})|(?:${COURT_ACT})\\s+je)(?!\\p{L})`, "iu")
+const NAMED_CASE = /(?<!\p{L})(predmet\p{L}*|zadev\p{L}*)(?!\p{L})/iu
+/** From the ruling back to this case: "…, pa je i ovo potraživanje zastarjelo". */
+const BACK_TO_THIS_CASE = /(?<!\p{L})(ov(?:aj|a|o|e|og|oga|om|ome|oj|dje|de)|tukaj|tudi|stoga|zato|dakle|pa|torej)(?!\p{L})/iu
+function reportsRuling(s: string, at: number): boolean {
+  const m = COURT_RULED.exec(s)
+  if (!m || m.index >= at || !NAMED_CASE.test(s)) return false
+  return !BACK_TO_THIS_CASE.test(s.slice(m.index, at))
+}
+
+/**
+ * The other wordings of "barred", per language (probe of 2026-12-23: each language had some that BARRED does
+ * not read). Latin only: the sentence is transliterated first, so Cyrillic is read by the same patterns.
+ */
+const W = (n: number) => `(?:(?!(?:da|jer|ako|li|nije|neće|ne|ni)\\s)\\p{L}+\\s+){0,${n}}?`
+const DEFENCE = "prigovor\\p{L}*\\s+(?:\\p{L}+\\s+)?zastar\\p{L}*"
+const SL_DEFENCE = "ugovor\\p{L}*\\s+zastaranja"
+const LIKELY = "(?:ishod|izgled|vjerova|verova|vjeroja|izves|očekiv)\\p{L}*"
+const EXPIRED_WORD = "(?:istekao|istekla|isteklo|potekel|potekla|iztekel|iztekla)"
+const BARRED_OTHER_G = new RegExp(
+  "(?<!\\p{L})(?:" +
+  [
+    // Bosnian, Croatian, Montenegrin, Serbian
+    `${DEFENCE}\\s+${W(3)}(?:će\\s+${W(2)}(?:biti\\s+${W(2)})?|bit\\s+će\\s+${W(2)})(?:uspje|uspe|osnovan|prihvaćen|usvojen|uvažen)\\p{L}*`,
+    `usp(?:je|e|ije|io|eo)\\p{L}*\\s+(?:s|sa|u)\\s+${W(2)}prigovor\\p{L}*\\s+zastar`,
+    `nastupil\\p{L}*\\s+(?:je\\s+)?${W(1)}zastar(?:a|jelost|elost)(?!\\p{L})`,
+    `zastar(?:a|jelost|elost)\\s+je\\s+${W(2)}nastupil`,
+    `uslj?ij?ed\\s+${W(2)}zastar|usled\\s+${W(2)}zastar`,
+    `osnovan\\s+je\\s+${W(2)}prigovor\\p{L}*\\s+zastar`,
+    `${DEFENCE}\\s+${W(3)}je\\s+${W(2)}(?:osnovan(?!ost)|utemeljen(?!ost)|uspješ|uspeš)`,
+    `${DEFENCE}\\s+${W(2)}(?:ocijeni|oceni)\\p{L}*\\s+(?:kao\\s+)?(?:osnovan(?!ost)|utemeljen(?!ost))`,
+    `(?:ocijeni|oceni)\\p{L}*\\s+${W(2)}${DEFENCE}\\s+${W(2)}(?:osnovan(?!ost)|utemeljen(?!ost))`,
+    `${LIKELY}\\s+${W(3)}(?:usvajanj|prihvaćanj|prihvatanj|uvažavanj)\\p{L}*\\s+${W(2)}${DEFENCE}`,
+    `(?:usvajanj|prihvaćanj|prihvatanj|uvažavanj)\\p{L}*\\s+${W(2)}${DEFENCE}\\s+je\\s+${W(1)}${LIKELY}`,
+    `je\\s+${W(6)}(?:zastar(?:el|jel)[oa]|zastar(?:e|je|i)o)(?!\\p{L})`,
+    `je,[^.;:]{0,60},\\s+${W(3)}(?:zastar(?:el|jel)[oa]|zastar(?:e|je|i)o)(?!\\p{L})`,
+    `je\\s+u\\s+zastari(?!\\p{L})`,
+    // Slovenian
+    `ugodi\\p{L}*\\s+${W(2)}ugovoru\\s+zastaranja`,
+    `ugovoru\\s+zastaranja\\s+${W(2)}ugodi\\p{L}*`,
+    `${SL_DEFENCE}\\s+${W(2)}(?:bo|je)\\s+${W(2)}(?:uspešen|uspel|utemeljen|sprejet)`,
+    `bo\\s+${W(2)}${SL_DEFENCE}\\s+${W(2)}(?:uspešen|uspel|utemeljen|sprejet)`,
+    `uspe(?!h)\\p{L}*\\s+(?:z|s)\\s+${W(1)}${SL_DEFENCE}`,
+    `(?:z|s)\\s+${SL_DEFENCE}\\s+${W(2)}uspe\\p{L}*`,
+    `uspeh\\s+${W(2)}${SL_DEFENCE}`,
+    `sprej(?:el|me|et)\\p{L}*\\s+${W(2)}${SL_DEFENCE}`,
+    `nastopil\\p{L}*\\s+(?:je\\s+)?zastaranje|zastaranje\\s+(?:je\\s+)?${W(2)}nastopil`,
+    `(?:je|kot|biti)\\s+${W(3)}zastaran[aoi]?(?!\\p{L})`,
+    // The claim fails because the period has run, limitation not named: "odbiti tužbeni zahtjev … jer je
+    // trogodišnji zastarni rok istekao", "zavrnilo zahtevek …, ker je bila tožba vložena po izteku …".
+    `(?:odbi|odbac|zavrn)\\p{L}*\\s+${W(2)}(?:zahtj?ev|tužb|zahtevek|zahtevk|tožb)(?:(?!prigovor|ugovor\\p{L}*\\s+zastar)[^.;:]){0,120}?(?:,\\s*|\\s)(?:jer|ker|saj|budući|pošto)\\s(?:(?!(?<!\\p{L})(?:pre|prije|pred)(?!\\p{L}))(?:[^.;:]|(?<=\\d)\\.)){0,120}?(?:rok\\p{L}*\\s+(?:\\p{L}+\\s+){0,8}?${EXPIRED_WORD}|(?:nakon|posle|poslije|po)\\s+(?:istek|protek|iztek|potek|pretek)(?:a|u)(?!\\p{L}))`,
+    `zastarn\\p{L}*\\s+rok\\p{L}*\\s+(?:je\\s+)?(?:već\\s+)?${EXPIRED_WORD}`,
+    // English
+    "statute-barred|barred\\s+by\\s+(?:the\\s+)?(?:statute|limitation)",
+    `(?:uphold|accept|sustain)\\p{L}*\\s+the\\s+${W(2)}limitation\\s+(?:defen[cs]e|objection|plea)`,
+    `limitation\\s+(?:defen[cs]e|objection|plea)\\s+(?:will|is|would)\\s+${W(2)}(?:succeed|well-founded|founded|upheld|accepted)`,
+    `limitation\\s+period\\s+(?:has\\s+)?(?:already\\s+)?(?:expired|run\\s+out)`,
+    `dismiss\\p{L}*\\s+${W(4)}(?:because\\s+of|due\\s+to|on\\s+(?:the\\s+)?grounds?\\s+of)\\s+(?:the\\s+)?limitation`,
+  ].join("|") + ")",
+  "giu",
+)
+const OTHER_NEGATED = /(?<!\p{L})(?:ne\s+(?:bude|prihvat\p{L}*|usvoj\p{L}*|uvaž\p{L}*|uspe\p{L}*|uspje\p{L}*|uspije|ugodi\p{L}*|sprejme|bi|bo)|niti|malo\s+(?:verjetno|vjerovatno|vjerojatno|verovatno)|bez|brez|not|never|unlikely|may|might|could|possib\p{L}*|if|unless|whether|risk|lahko)(?!\p{L})/iu
+/** "malo verjetno, da bo ugovor zastaranja uspešen": the doubt stands before the comma. */
+const DOUBTED = /(?<!\p{L})(?:malo\s+(?:verjetno|vjerovatno|vjerojatno|verovatno)|manj\s+verjetno|dvomljivo|upitno|unlikely)[^.;:]*$/iu
+/** "ni mogoče zaključiti, da je zahtevek zastaran", "še ne utemeljuje sklepa, da je …". */
+const NOT_CONCLUDED = /(?<!\p{L})(?:ni|nije|ne)\s+(?:mogoče|moguće|može|mogu|omogoč\p{L}*|omoguć\p{L}*|utemelj\p{L}*|dopušt\p{L}*)(?!\p{L})[^.;:]{0,100}$/iu
+/** "Če se izkaže, da je od nastanka škode poteklo 5 let, je terjatev zastarana": an open fact decides. */
+const IF_FOUND = /^[\s\-*•–]*(?:če|ako|ukoliko)\s+se\s+(?:izkaže|ugotovi|utvrdi|dokaže|pokaže)(?!\p{L})/iu
+/** A decision cited by its number, whose ruling follows: "Vrhovni sud …, broj 57 0 Ps 103586 20 Rev, odbio je …". */
+const CITED_RULING = /(?<!\p{L})(?:sud|sodišč)\p{L}*[^.;:]{0,60}?(?:(?<!\p{L})broj\s+\p{L}{0,4}\s*\d|\d+\/\d{2,4})/iu
+/** An open question, not a conclusion: "da li / hoće li / je li …", Slovene "… presoditi, ali bo …". */
+const OPEN_QUESTION = /(?<!\p{L})li(?!\p{L})|(?:ugotov|presod|določ|odvis|jasn|znan|vprašanj|ocen|napoved)\p{L}*,?\s+(?:od\s+tega,?\s+)?ali(?!\p{L})/iu
+function barredInOtherWords(s: string): boolean {
+  const condition = CONDITION.test(s) || COUNTERFACTUAL.test(s)
+  for (const m of s.matchAll(BARRED_OTHER_G)) {
+    const i = m.index ?? 0
+    if (DOUBTED.test(s.slice(0, i)) || NOT_CONCLUDED.test(s.slice(0, i)) || IF_FOUND.test(s)) continue
+    // An unnamed expiry under a condition is no conclusion (as UNNAMED_EXPIRY_G below).
+    if (condition && /^(?:zastarn|limitation\s+period)/iu.test(m[0])) continue
+    if (PRECEDENT_REL.test(s.slice(0, i)) || reportsRuling(s, i)) continue
+    const ruling = CITED_RULING.exec(s.slice(0, i))
+    if (ruling && !BACK_TO_THIS_CASE.test(s.slice(ruling.index, i))) continue
+    if (REPORTED.test(s.slice(0, i).split(/[;:]/).pop() ?? "") || OPEN_QUESTION.test(s.slice(0, i + m[0].length).split(/[;:]/).pop() ?? "")) continue
+    const start = Math.max(s.lastIndexOf(",", i), s.lastIndexOf(";", i), s.lastIndexOf(":", i)) + 1
+    const after = s.slice(i + m[0].length).search(/[,;:]/)
+    const clause = s.slice(start, after < 0 ? s.length : i + m[0].length + after)
+    if (!NEGATION.test(clause) && !HEDGE.test(clause) && !OTHER_NEGATED.test(clause)) return true
+  }
+  return false
+}
+
+export function isUnhedgedBarred(sentence: string): boolean {
+  const s = cyrillicToLatin(sentence)
+  if (!RISK_SENTENCE.test(s) && barredInOtherWords(s)) return true
   if (RISK_SENTENCE.test(s)) return false
   const matches = [...s.matchAll(BARRED_G)]
   if (!CONDITION.test(s) && !COUNTERFACTUAL.test(s)) matches.push(...s.matchAll(UNNAMED_EXPIRY_G))
   for (const m of matches) {
     const i = m.index ?? 0
-    if (PRECEDENT_REL.test(s.slice(0, i))) continue
+    if (PRECEDENT_REL.test(s.slice(0, i)) || reportsRuling(s, i)) continue
     const start = Math.max(s.lastIndexOf(",", i), s.lastIndexOf(";", i), s.lastIndexOf(":", i)) + 1
     const after = s.slice(i + m[0].length).search(/[,;:]/)
     const clause = s.slice(start, after < 0 ? s.length : i + m[0].length + after)
@@ -865,6 +991,11 @@ export function isUnhedgedNotBarred(s: string): boolean {
   return !CONDITION.test(s) && !RISK_SENTENCE.test(s) && !POSSIBILITY.test(s) && !REPORTED.test(s)
 }
 
+/** "not barred" limited to one period: "u pogledu roka od 3 godine", "po subjektivnom roku", "po trogodišnjem roku". */
+const PERIOD_SCOPE = /(?<!\p{L})(?:u\s+pogledu|u\s+odnosu\s+na|po\s+osnovu|na\s+osnovu|na\s+temelju|po|prema|glede)\s+(?:\p{L}+\s+)?(?:rok\p{L}*|(?:\p{L}+|\d+-)(?:godišnj|letn)\p{L}*\s+(?:\p{L}+\s+)?rok\p{L}*)(?!\p{L})/iu
+const UNDETERMINED = /(?<!\p{L})(?:ne\s+može|ne\s+mogu|nije\s+moguće|ni\s+mogoče)(?!\p{L})[^.;]{0,60}?(?:utvrdi|ocijeni|oceni|procijeni|proceni|zaključi|predvid|ugotovi|presodi|napoveda)/iu
+const DATE_MISSING = /(?<!\p{L})datum\p{L}*(?!\p{L})[^.;]{0,60}?(?<!\p{L})(?:nije|ni)\s+(?:naveden|poznat|znan|dat)|(?<!\p{L})(?:nije|ni)\s+(?:naveden|poznat|znan|dat)\p{L}*\s+datum/iu
+
 /** The outcome section's sentences: the answer up to its confidence title. */
 const outcomeSentences = (text: string) => {
   const m = CONFIDENCE_TITLE.exec(text)
@@ -936,6 +1067,29 @@ export function checkLimitationAnswer(content: string, f: LimitationFacts): stri
   return checkLimitationIssues(content, f).map((i) => i.message)
 }
 
+/** "5-letni", "3-godišnji": the digit form as the word the period patterns read. */
+const YEAR_WORD: Record<string, [string, string]> = { "1": ["jedno", "eno"], "2": ["dvo", "dvo"], "3": ["tro", "tri"], "5": ["peto", "pet"], "10": ["deseto", "deset"] }
+const spellYearAdjectives = (s: string) =>
+  s.replace(/(?<![\p{L}\d])(\d{1,2})-?\s?(godišnj|letn)/giu, (all, n: string, stem: string) => (YEAR_WORD[n] ? YEAR_WORD[n]![/^g/i.test(stem) ? 0 : 1] + stem : all))
+
+/**
+ * Dates as the date reader and the sentence splitter need them: "1. 9. 2023" and "1. septembra 2023" become
+ * "1.9.2023". With the spaces the splitter cut the sentence at each point, and an answer that named its start
+ * date was sent back for not naming it (every barred Slovenian answer, once such answers were read: 2026-12-23).
+ */
+const MONTH_STEMS: Array<[RegExp, number]> = [
+  [/^(?:januar|siječ)/iu, 1], [/^(?:februar|veljač)/iu, 2], [/^(?:mart|marec|marc|ožuj)/iu, 3], [/^(?:april|travn)/iu, 4],
+  [/^(?:maj|svib)/iu, 5], [/^(?:jun|lipn)/iu, 6], [/^(?:jul|srpn)/iu, 7], [/^(?:avgust|august|kolovoz)/iu, 8],
+  [/^(?:septemb|ruj)/iu, 9], [/^(?:oktob|listopad)/iu, 10], [/^(?:novemb|studen)/iu, 11], [/^(?:decemb|prosin)/iu, 12],
+]
+const compactDates = (s: string) =>
+  s
+    .replace(/(?<![\d.])(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})(?!\d)/gu, "$1.$2.$3")
+    .replace(/(?<![\d.])(\d{1,2})\.\s*(\p{L}{3,10})\s+(\d{4})(?!\d)/gu, (all, d: string, name: string, y: string) => {
+      const m = MONTH_STEMS.find(([re]) => re.test(name))
+      return m ? `${d}.${m[1]}.${y}` : all
+    })
+
 export function checkLimitationIssues(content: string, f: LimitationFacts): LimitationIssue[] {
   const issues: LimitationIssue[] = []
   const kindOf = (msg: string): LimitationIssueKind =>
@@ -958,7 +1112,7 @@ export function checkLimitationIssues(content: string, f: LimitationFacts): Limi
                   : /which article governs is not confirmed/.test(msg) ? "barred_unconfirmed"
                   : "barred_no_basis"
   const errors = { push: (msg: string) => issues.push({ kind: kindOf(msg), message: msg }) }
-  const text = content.split("---META---")[0] ?? content
+  const text = compactDates(spellYearAdjectives(content.split("---META---")[0] ?? content))
   const sents = splitAnswerSentences(text)
   const rows = f.elapsedRows.map((r) => r.elapsed)
   const allowed = new Set(f.periods.map((p) => `${p.value}${p.unit}`))
@@ -1014,9 +1168,22 @@ export function checkLimitationIssues(content: string, f: LimitationFacts): Limi
     const expired: Array<{ p: Period; surface: string; at?: number }> = []
     const beforeExpiry = (at: number | undefined) => {
       const i = at ?? 0
+      // "početak i istek 3-godišnjeg roka poznati su" names the two ends of the period.
+      if (/(?<!\p{L})(?:poče|zače)\p{L}*\s+(?:i|in)\s+$/iu.test(s.slice(0, i))) return true
       if (BEFORE_EXPIRY.test(s.slice(Math.max(0, i - 12), i))) return true
       const clause = s.slice(0, i).split(/[,;:]/).pop() ?? ""
-      return CLAUSE_NEGATION.test(clause)
+      return CLAUSE_NEGATION.test(clause) || isSupposed(s, i)
+    }
+    // The period's own end, named and said to fall after the filing: it had not run when the claim was
+    // filed (FBIH-C, 2026-12-22). Dates may be split by the sentence splitter ("15. 6. 2026"), so read on.
+    const endsAfterFiling = (p: Period, at: number) => {
+      const rest = [s.slice(at), ...sents.slice(si + 1, si + 4)].join(" ").slice(0, 140)
+      const d = parseCaseDates(rest).dates[0]
+      if (!d || !f.filing || cmp(d, f.filing) <= 0) return false
+      const comps = f.governing?.comparisons.length ? f.governing.comparisons : f.comparisons
+      if (!comps.some((c) => c.period.value === p.value && c.period.unit === p.unit && c.relation !== "after" && cmp(c.ends, d) === 0)) return false
+      const m = DATE_ONCE.exec(rest)
+      return !!m && AFTER_FILING.test(rest.slice(m.index + m[0].length))
     }
     for (const m of s.matchAll(EXPIRED_ADJ)) {
       if (beforeExpiry(m.index)) continue
@@ -1029,14 +1196,16 @@ export function checkLimitationIssues(content: string, f: LimitationFacts): Limi
       if (p) expired.push({ p, surface: m[0], at: (m.index ?? 0) + m[0].length })
     }
     for (const m of s.matchAll(EXPIRED_VERB_ADJ)) {
-      if (CLAUSE_NEGATION.test(m[2]!)) continue
+      if ((COUNTERFACTUAL.test(m[2]!) && !BEFORE_FILING.test(s.slice((m.index ?? 0) + m[0].length))) || CLAUSE_NEGATION.test(m[2]!) || isSupposed(s, m.index ?? 0)) continue
       const p = extractPeriods(m[1]!)[0]
-      if (p) expired.push({ p, surface: m[0].slice(0, 80), at: (m.index ?? 0) + m[0].length })
+      const end = (m.index ?? 0) + m[0].length
+      if (p && !endsAfterFiling(p, end)) expired.push({ p, surface: m[0].slice(0, 80), at: end })
     }
     for (const m of s.matchAll(EXPIRED_VERB_NUM)) {
-      if (CLAUSE_NEGATION.test(m[3]!)) continue
+      if (CLAUSE_NEGATION.test(m[3]!) || isSupposed(s, m.index ?? 0)) continue
       const p = extractPeriods(`${m[1]} ${m[2]}`)[0]
-      if (p) expired.push({ p, surface: m[0].slice(0, 80), at: (m.index ?? 0) + m[0].length })
+      const end = (m.index ?? 0) + m[0].length
+      if (p && !endsAfterFiling(p, end)) expired.push({ p, surface: m[0].slice(0, 80), at: end })
     }
     for (const m of s.matchAll(EXPIRED_ALL)) {
       if (beforeExpiry(m.index)) continue
@@ -1094,7 +1263,16 @@ export function checkLimitationIssues(content: string, f: LimitationFacts): Limi
 
   // (c) a barred conclusion needs an elapsed time, a governing anchor article the answer names,
   // and date arithmetic on that article's period(s) that supports it
-  const barredAt = sents.map((s, i) => (isUnhedgedBarred(s) ? i : -1)).filter((i) => i >= 0)
+  // "Če se izkaže, da je 5-letni rok potekel …, je terjatev zastarala" (SLO-D, 2026-12-22): true, and
+  // no conclusion, when that period's start date is the one missing.
+  const onMissingPeriod = (s: string) => {
+    for (const m of s.matchAll(SUPPOSED_EXPIRY)) {
+      const missing = f.governing?.roles?.some((r) => !r.start && r.period.unit === "year" && r.period.value === (Number(m[2] ?? m[3]) || (m[1] ? extractPeriods(m[1])[0]?.value : wordValue((m[3] ?? "").toLowerCase()))))
+      if (missing && !isUnhedgedBarred(s.slice(0, m.index ?? 0))) return true
+    }
+    return false
+  }
+  const barredAt = sents.map((s, i) => (isUnhedgedBarred(s) && !onMissingPeriod(s) ? i : -1)).filter((i) => i >= 0)
   const barredSentences = barredAt.map((i) => sents[i]!)
   // The start date the answer counts from: a date of the facts (not the filing date) in a barred
   // sentence or within two sentences of one.
@@ -1252,7 +1430,17 @@ export function checkLimitationIssues(content: string, f: LimitationFacts): Limi
   // SLO-B without the damage date, audit HRV-D / RS-D / SLO-D without the accident date).
   if (g?.roles && f.defenceRaised && !barredSentences.length && !barredEstablished(g)) {
     const missing = g.roles.filter((r) => !r.start)
-    const nb = missing.length ? outcomeSentences(text).find((s) => isUnhedgedNotBarred(s)) : undefined
+    // "Prigovor nije osnovan u pogledu roka od 3 godine … Konačan ishod ne može se utvrditi jer nije
+    // naveden datum nastanka štete" (RS-D#1, HRV-D#3, 2026-12-22) is the right answer: limited to a period
+    // that is known not to have run, and the outcome said to be undetermined for the missing date.
+    const outcome = outcomeSentences(text)
+    const undetermined = outcome.some((s) => UNDETERMINED.test(s)) && outcome.some((s) => DATE_MISSING.test(s))
+    const limitedToKnown = (s: string) => {
+      if (!undetermined || !PERIOD_SCOPE.test(s)) return false
+      const ps = extractPeriods(s).filter((p) => g.roles!.some((r) => r.period.value === p.value && r.period.unit === p.unit))
+      return ps.length > 0 && ps.every((p) => g.status.some((x) => x.period.value === p.value && x.period.unit === p.unit && x.status === "run_none"))
+    }
+    const nb = missing.length ? outcome.find((s) => isUnhedgedNotBarred(s) && !limitedToKnown(s)) : undefined
     if (nb) {
       errors.push(
         `You concluded that the claim is not time-barred ("${nb.slice(0, 140)}"), but the date that starts ${missing.map((r) => `the ${unitWord(r.period)} period (${roleLabelEn(r)})`).join(" and ")} under čl. ${g.article} is not in the case facts, so whether that period has run cannot be determined. Do not conclude that the claim is not time-barred; say that the limitation outcome cannot be determined yet, give the periods whose start is known, and name the missing date.`,
