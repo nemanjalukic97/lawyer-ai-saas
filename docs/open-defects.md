@@ -31,3 +31,51 @@ What happens to the answers (2026-11-30, same production arguments):
 - ЗИО čl. 40 and čl. 66 contain the exact phrase but are never fetched by the keyword arm. 498 Serbian rows match the phrase or stem patterns. `search_legal_articles_keyword` returns 100, ordered by `matched_count DESC, contiguous DESC, id`. Phrase rows tie on the first two keys, so UUID order picks the 100. Had they been fetched, each would score about 0.83 (cosine 0.53 + exact bonus 0.30).
 - ZN FBiH čl. 8 says "na osnovu zakona", not "po zakonu", so it earns the partial keyword bonus (0.175), not the stem bonus (0.25). It finishes 15th at 0.7946, 0.0395 below the 10th row.
 - The Supstance definitions row finishes 6th, so it is on the first page.
+
+---
+
+## The limitation guard reads a correct split answer as a conclusion
+
+Recorded 2026-12-23. Fixed for the readings below the same day, with the nearest wrong answer pinned beside each in `lib/predictionLimitation.overrejection.test.ts`. The rows for RS-D#2 and RS-D#3 name the wrong sentence: the trigger was a reported ruling ("Sud je potvrdio odbijanje zahtjeva zbog zastarjelosti u predmetu…"), not the denial.
+
+When two limitation periods apply and the facts settle only one, the right answer is split: one period has not run, the other cannot be decided without a missing date, so the outcome is open. The guard (`checkLimitationIssues` in `lib/predictionLimitation.ts`) reads the sentence about the settled period as the conclusion about the whole claim, rejects the answer twice, and the lawyer gets the fallback instead of a correct answer.
+
+Seen in gpt-6.2-sol's tuned run of 2026-12-22 (63 predictions, test cases). All 4 of its fallbacks were this defect. In each case the 3-year period from knowledge had not run and the 5-year period could not be decided, because the facts do not give the date the damage arose. The final attempts were read by hand and all four were correct.
+
+| Case | Guard's reason | What the answer says | What the guard did not read |
+| --- | --- | --- | --- |
+| RS-D#1 | `expired`, `not_barred_missing` | "Prigovor zastarjelosti nije osnovan u pogledu roka od 3 godine…" and, about the other period, "rok od 5 godina bio istekao" | The next sentence: the final outcome cannot be determined |
+| RS-D#2 | `barred_arith` (that it concluded barred) | "Tužbeni zahtjev ne bi trebalo odbiti zbog isteka subjektivnog roka…" | The sentence denies that this period bars the claim, and the answer leaves the outcome open |
+| RS-D#3 | `barred_arith` (that it concluded barred) | "Prigovor zastarjelosti nije osnovan po subjektivnom roku…" | "ne može se zaključiti da je potraživanje zastarjelo": a denial, not a conclusion |
+| HRV-D#3 | `not_barred_missing` | "Prigovor zastare nije osnovan u odnosu na rok od 3 godine…" | The next sentence: the final outcome cannot be determined |
+
+Two separate misreadings:
+
+1. **Scope.** "Not founded as regards the 3-year period" is taken as "not barred". `isUnhedgedNotBarred` tests one sentence at a time and has no notion of a conclusion limited to one period.
+2. **Negation.** "It should not be rejected because the period ran out" and "it cannot be concluded that the claim is barred" are taken as "barred".
+
+It also costs time where it does not end in a fallback: `expired` (8) and `barred_arith` (4) rejected first attempts in FBIH-C, HRV-D, RS-D and SLO-D in the same run, not all read by hand. Each rejection is a second full model call.
+
+A fix has to keep the guard's purpose. An answer that says "not barred" on one period and stays silent about the other is still wrong and must still be rejected; what makes these four right is that they say the other period is open.
+
+Seen again in gpt-6-luna's run of 2026-12-23: 4 of its 8 fallbacks (HRV-D#1, HRV-D#2, RS-D#1, RS-D#3) are this defect. The other 4 also follow answers that read as correct.
+
+## The limitation guard missed a wrong "barred", in all six languages
+
+Recorded and fixed 2026-12-23. Live on gpt-4o until then.
+
+**The rule it broke is not new.** On 7 December we wrote: "Negations now match whole words only" (`docs/prediction-start-dates-results-2026-12-07.md`, "The two gaps, closed", 1), after "nije" was found inside "najvjerovatnije". It was applied to the negations and not to the hedge list of the same guard. There `če\s` ("if") matched the end of "Sodišče" and `ako\s` the end of any word ending in "ako", so "Sodišče bo zavrnilo zahtevek zaradi zastaranja" counted as hedged and passed. The rule covers every word list the guard reads, not negations only.
+
+Separately, each of the other five languages had wordings the guard did not read ("Nastupila je zastarelost", "Zastara je nastupila", "Prigovor zastarjelosti će uspjeti", "barred by the statute of limitations", …). All probed forms are pinned in `lib/predictionLimitation.underrejection.test.ts`. A wording outside that list can still be missed.
+
+Reading them exposed another fault: a date written "1. 9. 2023" or "1. septembra 2023" was not found, so a right answer that named its start date was sent back for not naming it. Fixed with it.
+
+The prompt contradicted the guard: it asked for the outcome "in words only", and the guard rejects a "barred" that names no start date. In gpt-4o's baseline of 2026-12-21, 4 of the 29 rejected first attempts were for that reason, and 2 of them ended in the fallback. The prompt now asks for the date. Its effect on gpt-4o's answers has not been measured.
+
+Replay on 607 older gpt-4o answers (1,214 checks): of the old guard's 579 rejections 576 stand; the 3 freed conclude "barred" correctly and name the start date.
+
+Left: a commercial case whose facts say "v eni dobavi" is not recognised as one delivery (only "ena / eno dobavo" is), so a right "barred" there is sent back. "Vrhovni sud …, broj …, odbio je …, da je zahtjev zastario", with no other words between, is still read as this answer's own conclusion.
+
+## No user script preference exists
+
+Recorded 2026-12-23. The app stores a language (`en`, `sr`, `bs`, `hr`, `sl`, `me`), not a script, so "convert the answer to the user's script" is not available today. Converting every prediction to Latin was tried on the branch and removed: it also rewrote quoted statute text, and a transliterated quote is no longer the statute's words. A Serbian answer can therefore quote a statute in Cyrillic inside Latin text.
