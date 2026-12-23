@@ -79,3 +79,20 @@ Left: a commercial case whose facts say "v eni dobavi" is not recognised as one 
 ## No user script preference exists
 
 Recorded 2026-12-23. The app stores a language (`en`, `sr`, `bs`, `hr`, `sl`, `me`), not a script, so "convert the answer to the user's script" is not available today. Converting every prediction to Latin was tried on the branch and removed: it also rewrote quoted statute text, and a transliterated quote is no longer the statute's words. A Serbian answer can therefore quote a statute in Cyrillic inside Latin text.
+
+## The limitation guard still misreads some right answers outside the outcome section
+
+Recorded 2026-12-23. Not fixed.
+
+The guard reads the whole answer, not only its outcome section. Fixed the same day: a period named before "če", "ako" or "ukoliko" was joined to a verb inside the condition ("po 3-letnem roku uspe, če se izkaže, da je … že potekel 5-letni rok"), and the right answer was sent back.
+
+**Why the reading was not limited to the outcome section.** Of the 87 answers PR 24 stopped sending back, that limit alone would have freed 33; the other 54 were misread inside the outcome section. It would also let through 4 older gpt-4o answers (SLO-C once, RS-C three times) that leave the outcome open and then advise as if the claim were barred.
+
+**What stays misread:** 22 stored right answers, 4 from gpt-6.2-sol before tuning and 18 from gpt-6-luna. None in gpt-4o's baseline or in tuned sol's 155 answers. The wordings:
+
+- "ne može se isključiti da je petogodišnji rok istekao" and "ne pokazuju da je … istekao";
+- "datum isteka trogodišnjeg roka", which only names a date;
+- "rok je istekao 1.12.2026." where that date is after the filing and the sentence does not say so;
+- Brčko answers saying that no conclusion is possible.
+
+Cost: one retry each, and the fallback if the second answer does it again.
