@@ -90,6 +90,33 @@ Measured on gpt-6.2-sol, low effort: 12 blank / 0 by reference in 3 of 3 runs. W
 
 **What is left:** the program does not enforce it. `decideChecklist` still accepts any reference of an allowed kind for those 8 items, so a draft that broke the rule would be shown under "Urejeno s sklicevanjem na drug akt" and not sent back.
 
+This differs from invented values (E10), which have both: the prompt forbids them, and the program compares every stated value with the lawyer's input, marks the rest "unverified", asks for one redraft and shows the lawyer what remains. The Slovenian rule has the prompt and nothing behind it.
+
+## The 55-second contract deadline has fired, and an invented term stayed in the contract
+
+Recorded 2026-12-24. Not fixed.
+
+**Correction.** The descriptions of PR 7 and PR 8 say the 55-second deadline "has never fired in a real run". That is no longer true. This register did not carry the line.
+
+**What happened.** 24 December 2026, a measurement run of the route's own functions on gpt-6.2-sol with invented parties, not a lawyer's contract. Slovenian employment contract, collective agreement named in the lawyer's instructions:
+
+1. The first draft said "Plačilno obdobje je en mesec". Nobody gave a pay period.
+2. The program marked it "unverified" and asked for a redraft, which came back in 13.7 s with the pay period left blank, as it should be.
+3. The check of that redraft was cut off when the 55 seconds ran out. An unchecked redraft is not used, so the first draft was returned, with the invented pay period in it.
+
+The panel names the term to the lawyer as not coming from their input. That is the only thing left between it and a signed contract.
+
+**Why now.** gpt-6.2-sol's slower calls made a dormant failure live. A contract that needs a redraft makes four calls: draft, check, redraft, check.
+
+| | gpt-4o, 21 December | gpt-6.2-sol, 22 to 24 December |
+| --- | --- | --- |
+| Without a redraft, slowest | 16 s | 38 s |
+| With a redraft | 27 s (1 contract) | 51 s, and cut off at 55 s (2 contracts) |
+
+The two gpt-6.2-sol contracts with a redraft ran while two others were being drafted, which may have slowed them; the 38 s one ran alone.
+
+So on gpt-6.2-sol a redraft, which exists to remove invented or missing terms, has little or no time to finish. gpt-6.2-sol has answered in production since PR 27 (`973cace`).
+
 ## The limitation guard still misreads some right answers outside the outcome section
 
 Recorded 2026-12-23. Not fixed.
@@ -126,4 +153,27 @@ In only 3 of the 41 rows is the stored number among the row's own headings. A mo
 Recorded 2026-12-23. gpt-6.2-sol is the decision for gpt-4o. Not done:
 
 - **gpt-4o-mini has no replacement chosen** and stops the same day. It is used by `lib/distillCaseInstitutes.ts` in every prediction, and by the article builders and the template translator.
-- **Document analysis, redline and source-preview translation have no comparison with gpt-4o.** They go through `callAI`, so they switch with the model string. Smoke test on gpt-6.2-sol, 2026-12-24, one invented Serbian and one Slovenian employment contract: 6 of 6 calls finished within the token cap and parsed. Translation took 7 to 8 s, redline 23 and 28 s, document analysis 39 and 44 s with retrieval, against the route's 60 s limit. The contracts were short and the content of the answers was not assessed; a longer document may not finish. A gpt-4o baseline can only be taken before the shutdown.
+- **Document analysis, redline and source-preview translation have no comparison with gpt-4o.** They go through `callAI`, so they switched with the model string. Smoke test on gpt-6.2-sol, 2026-12-24, two short invented contracts: 6 of 6 calls finished within the token cap and parsed. Translation took 7 to 8 s, redline 23 and 28 s, document analysis 39 and 44 s with retrieval. The content of the answers was not assessed. A gpt-4o baseline can only be taken before the shutdown.
+
+## Document analysis runs close to the 60-second limit
+
+Recorded 2026-12-24. Not fixed, no limit changed.
+
+One invented software contract of 43,894 characters, on gpt-6.2-sol through the route's own functions, run three times from a local machine: **46.8, 50.7 and 44.4 s** against the route's 60 s. All seven sections were present each time.
+
+| Run | Retrieval | Model | Total |
+| --- | --- | --- | --- |
+| 1 | 12.2 s | 34.6 s | 46.8 s |
+| 2 | 10.9 s | 39.8 s | 50.7 s |
+| 3 | 9.8 s | 34.6 s | 44.4 s |
+
+- **A longer document does not take longer.** The page cuts the text to 12,000 characters before sending it, so this is the largest input there is.
+- **The length of the answer decides.** The model writes about 55 to 60 tokens a second and may write 4,000, which alone is about 70 s. After 11 s of retrieval, an answer of roughly 2,700 tokens reaches the limit. These three were about 1,900 to 2,300.
+- **About 8 s of each run is the case-law search**, whose keyword part hits its own 8 s limit.
+- This path has no deadline of its own. At 60 s the platform stops it, with no log line and no alert.
+
+## Document analysis and redline read only the first 12,000 characters
+
+Recorded 2026-12-24. Not fixed, and not caused by the model change.
+
+`DocumentAnalysisPage.tsx` and `RedlinePageClient.tsx` cut the extracted text at 12,000 characters and append "[Document truncated for AI analysis due to length.]" in English. Of the 43,894-character contract above, 73% is never read. Redline keeps the cut text as its original text, so the downloaded DOCX would also end there; that was read in the code, not tried.
