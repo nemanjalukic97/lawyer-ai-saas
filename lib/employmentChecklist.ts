@@ -58,7 +58,9 @@ export type CureRule = {
   kinds: ReferenceKind[]
   /**
    * "kind": SI 31(2) — "stranki lahko sklicujeta na veljavne zakone, kolektivne pogodbe oziroma splošne
-   *   akte delodajalca": a reference to that kind of act is enough, no particular act need be named.
+   *   akte delodajalca": the law accepts a reference to that kind of act. The draft writes one only where the
+   *   lawyer's details name the act; otherwise {{blank}}. A reference asserts that an agreement covers this
+   *   employer, which the details do not show, and it reads as finished where a blank is seen.
    * "act": SR (naznačiti akt) and HR (uputiti na odgovarajući … koji uređuje ta pitanja) — the act itself.
    * "article": FBiH (odgovarajući član) and RS (одредбе) — the article itself, not only the act.
    */
@@ -280,7 +282,7 @@ export const EMPLOYMENT_CHECKLISTS: Record<string, Checklist> = {
       kinds: ["law", "collective_agreement", "employer_act"],
       mustName: "kind",
       instruction:
-        "For alineje 7, 9, 10 and 11 ONLY, instead of stating them the contract may refer to the applicable laws, the collective agreements or the employer's general acts that govern them (odst. 2); no particular act need be named. Every other alineja must be stated in the contract.",
+        "For alineje 7, 9, 10 and 11 ONLY, the contract may refer to a collective agreement, a general act of the employer or a law instead of stating the item (odst. 2), and ONLY when the Details or the lawyer's additional instructions name that agreement or act as governing the employment. Where they name none, write {{blank}} for the value: do not write that the item is set by law, by a collective agreement or by the employer's acts, because the details do not show that any of them covers this employer. Every other alineja must be stated in the contract.",
     },
     items: [
       it("si31.1", "1. odst., 1. alineja", "podatke o pogodbenih strankah z navedbo njunega prebivališča oziroma sedeža"),
@@ -357,7 +359,7 @@ export function referenceRule(i: ChecklistItem, c: Checklist): string {
     case "act":
       return "may be replaced by a reference only if it names the act that governs it (the employer's work rulebook or the collective agreement, by its kind); \"in accordance with the law\" does not satisfy it"
     case "kind":
-      return "may be replaced by a reference to the applicable laws, the collective agreements or the employer's general acts; no particular act need be named"
+      return "write the value, or {{blank}} where it goes; a reference to a collective agreement, a general act of the employer or a law may replace it ONLY if the Details or the lawyer's additional instructions name that agreement or act"
   }
 }
 
