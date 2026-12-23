@@ -30,7 +30,7 @@ import { employmentChecklist } from "@/lib/employmentChecklist"
 import { readWireRoleDates } from "@/lib/limitationDates"
 import { NextRequest } from "next/server"
 
-import { callAI, OpenAIConfigError, OpenAICallError } from "@/lib/openai"
+import { callAI, CHAT_MODEL, OpenAIConfigError, OpenAICallError } from "@/lib/openai"
 import {
   buildContractRagSystemPrompt,
   generateContractDocument,
@@ -779,7 +779,7 @@ export async function POST(req: NextRequest) {
         cost_usd: costUsd,
         entity_type: entityType ?? null,
         entity_id: entityId ?? null,
-        model_used: "gpt-4o",
+        model_used: CHAT_MODEL,
         // usage_date is GENERATED ALWAYS ((created_at)::date); passing it
         // explicitly raises 428C9 and silently broke all usage tracking
         // (including daily-limit enforcement). Let Postgres derive it.

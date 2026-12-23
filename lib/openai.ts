@@ -2,14 +2,19 @@ import OpenAI from "openai"
 
 import { reportOpenAIFailure, type OpenAIFailureKind } from "./openaiFailure"
 
+/** The chat model behind callAI. Its reasoning tokens count toward maxTokens. */
+export const CHAT_MODEL = "gpt-6.2-sol"
+/** This model rejects "none"; its default is "medium". */
+const REASONING_EFFORT = "low"
+/** $ per 1M tokens (OpenAI model page, 2026-12-22; prompts under 272K tokens). */
+const PRICE = { input: 2, cachedInput: 0.1, cacheWrite: 2.5, output: 10 }
+
 export interface CallAIParams {
   systemPrompt: string
   userPrompt: string
   maxTokens?: number
   /** Ask the model for a single JSON object (OpenAI json_object response format). */
   jsonMode?: boolean
-  /** Sampling temperature; 0.3 when omitted. */
-  temperature?: number
   /** Aborts the request (e.g. at a route's deadline); the call then throws OpenAICallError. */
   signal?: AbortSignal
 }
@@ -45,7 +50,6 @@ export async function callAI({
   userPrompt,
   maxTokens = 4000,
   jsonMode = false,
-  temperature = 0.3,
   signal,
 }: CallAIParams): Promise<CallAIResult> {
   if (!apiKey || !openai) {
@@ -58,9 +62,10 @@ export async function callAI({
 
   try {
     const response = await openai.chat.completions.create({
-      model: "gpt-4o",
-      temperature,
-      max_tokens: safeMaxTokens,
+      // This model answers 400 to max_tokens and to any temperature other than 1.
+      model: CHAT_MODEL,
+      reasoning_effort: REASONING_EFFORT,
+      max_completion_tokens: safeMaxTokens,
       ...(jsonMode ? { response_format: { type: "json_object" as const } } : {}),
       messages: [
         { role: "system", content: systemPrompt },
@@ -81,10 +86,12 @@ export async function callAI({
     const completionTokens = response.usage?.completion_tokens ?? 0
     const tokensUsed = promptTokens + completionTokens
 
-    // gpt-4o pricing
-    const inputCost = (promptTokens * 0.005) / 1000
-    const outputCost = (completionTokens * 0.015) / 1000
-    const costUsd = Number((inputCost + outputCost).toFixed(6))
+    // cache_write_tokens is not in the SDK's types yet.
+    const details = response.usage?.prompt_tokens_details as { cached_tokens?: number; cache_write_tokens?: number } | undefined
+    const cached = details?.cached_tokens ?? 0
+    const cacheWrite = details?.cache_write_tokens ?? 0
+    const inputCost = (promptTokens - cached - cacheWrite) * PRICE.input + cached * PRICE.cachedInput + cacheWrite * PRICE.cacheWrite
+    const costUsd = Number(((inputCost + completionTokens * PRICE.output) / 1_000_000).toFixed(6))
 
     return {
       content,
