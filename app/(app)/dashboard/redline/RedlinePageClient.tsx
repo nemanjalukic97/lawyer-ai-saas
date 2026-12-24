@@ -17,6 +17,11 @@ import {
 import { Loader2, UploadCloud } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { aiErrorText, aiRequestError } from "@/lib/aiErrorMessage"
+import {
+  DOCUMENT_TEXT_LIMIT,
+  exceedsDocumentTextLimit,
+  formatCharacterCount,
+} from "@/lib/documentTextLimit"
 import { useLanguage } from "@/components/LanguageProvider"
 import { saveAs } from "file-saver"
 import { Document as DocxDocument, Packer, Paragraph } from "docx"
@@ -545,6 +550,7 @@ export default function RedlinePageClient({ selectedId }: { selectedId: string |
   const [originalText, setOriginalText] = useState("")
   const [changes, setChanges] = useState<RedlineChange[]>([])
   const [error, setError] = useState<string | null>(null)
+  const [tooLongLength, setTooLongLength] = useState<number | null>(null)
   const [saveSuccess, setSaveSuccess] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
 
@@ -619,6 +625,7 @@ export default function RedlinePageClient({ selectedId }: { selectedId: string |
     setFile(null)
     setFileName(match.original_filename)
     setFileSize(null)
+    setTooLongLength(null)
     setOriginalText(match.original_content ?? "")
     const parsed =
       typeof match.changes === "string"
@@ -649,6 +656,7 @@ export default function RedlinePageClient({ selectedId }: { selectedId: string |
   const handleFileSelected = useCallback(
     async (selectedFile: File | null) => {
       setError(null)
+      setTooLongLength(null)
       setChanges([])
       setOriginalText("")
       setCurrentStep(1)
@@ -698,13 +706,13 @@ export default function RedlinePageClient({ selectedId }: { selectedId: string |
           return
         }
 
-        const maxChars = 12000
-        const finalText =
-          normalized.length > maxChars
-            ? `${normalized.slice(0, maxChars)}\n\n[Document truncated for AI analysis due to length.]`
-            : normalized
+        // The download is built from this text, so a contract that is not read whole is refused.
+        if (exceedsDocumentTextLimit(normalized.length)) {
+          setTooLongLength(normalized.length)
+          return
+        }
 
-        setOriginalText(finalText)
+        setOriginalText(normalized)
       } catch (parseError) {
         setOriginalText("")
         setError(
@@ -1016,7 +1024,9 @@ export default function RedlinePageClient({ selectedId }: { selectedId: string |
                       {t("redline.upload.label")}
                     </p>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      PDF or DOCX (max 5MB)
+                      {t("redline.upload.limit", {
+                        limit: formatCharacterCount(DOCUMENT_TEXT_LIMIT, language),
+                      })}
                     </p>
                     <Button
                       type="button"
@@ -1049,6 +1059,21 @@ export default function RedlinePageClient({ selectedId }: { selectedId: string |
                       </div>
                     )}
                   </div>
+
+                  {tooLongLength !== null && (
+                    <div
+                      className="rounded-md border border-destructive/50 bg-destructive/10 p-4 text-sm text-foreground"
+                      role="alert"
+                    >
+                      <p className="font-semibold">{t("redline.tooLong.title")}</p>
+                      <p className="mt-1">
+                        {t("redline.tooLong.body", {
+                          length: formatCharacterCount(tooLongLength, language),
+                          limit: formatCharacterCount(DOCUMENT_TEXT_LIMIT, language),
+                        })}
+                      </p>
+                    </div>
+                  )}
 
                   <div className="grid gap-4 md:grid-cols-2">
                     <div className="space-y-2">

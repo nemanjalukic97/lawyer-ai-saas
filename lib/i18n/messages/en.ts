@@ -100,6 +100,12 @@ export const enMessages: Messages = {
       },
       upload: {
         label: "Upload contract",
+        limit: "PDF or DOCX, up to {limit} characters of text",
+      },
+      tooLong: {
+        title: "This contract is too long to redline",
+        body:
+          "It has {length} characters and the limit is {limit}. Nothing was sent and none of your quota was used. A cut contract would come back incomplete, so redlining is not available for it.",
       },
       instructions: {
         label: "Redlining instructions (optional)",
@@ -1187,9 +1193,16 @@ export const enMessages: Messages = {
       },
       uploader: {
         title: "Drag & drop a document here",
-        subtitle: "PDF, DOCX, or TXT up to 5MB.",
+        subtitle: "PDF, DOCX or TXT. The first {limit} characters are read.",
         chooseFile: "Choose file",
         extracting: "Extracting text...",
+      },
+      tooLong: {
+        title: "Only the first {limit} of {length} characters will be read",
+        body:
+          "The rest of the document will not be analyzed. You can continue, or first delete from the text below whatever does not need review. Nothing has been sent yet.",
+        submit: "Analyze the first {limit} characters",
+        resultNote: "Only the first {limit} of {length} characters were analyzed.",
       },
       form: {
         jurisdiction: {
