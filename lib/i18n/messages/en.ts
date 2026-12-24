@@ -130,6 +130,16 @@ export const enMessages: Messages = {
         position: "pos",
         scrollHint: "Scroll to see all changes",
       },
+      unplaced: {
+        title: "Accepted changes not in the document: {count}",
+        body:
+          "They could not be placed, so the preview and the downloaded DOCX do not contain them. Enter them by hand if you need them.",
+        notFound: "this text was not found in the contract",
+        overlap: "it overlaps another accepted change",
+        invalid: "the suggestion is incomplete or has no valid position",
+        original: "Original text",
+        suggested: "Suggested text",
+      },
       sessions: {
         title: "Past Sessions",
         empty: "No saved sessions yet.",

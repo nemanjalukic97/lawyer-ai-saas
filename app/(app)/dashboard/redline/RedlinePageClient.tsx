@@ -22,6 +22,12 @@ import {
   exceedsDocumentTextLimit,
   formatCharacterCount,
 } from "@/lib/documentTextLimit"
+import {
+  applyRedline,
+  type ChangeType,
+  type RedlineChange,
+  type UnplacedChange,
+} from "@/lib/redlinePlacement"
 import { useLanguage } from "@/components/LanguageProvider"
 import { saveAs } from "file-saver"
 import { Document as DocxDocument, Packer, Paragraph } from "docx"
@@ -63,18 +69,6 @@ const JURISDICTION_OPTIONS: LocalizedOption<Jurisdiction>[] = [
   { value: "montenegro", label: "Montenegro", translationKey: "analyze.jurisdictions.montenegro" },
   { value: "slovenia", label: "Slovenia", translationKey: "analyze.jurisdictions.slovenia" },
 ]
-
-type ChangeType = "addition" | "deletion" | "replacement"
-
-export type RedlineChange = {
-  id: string
-  type: ChangeType
-  original: string
-  suggested: string
-  reason: string
-  accepted: boolean | null
-  position: number
-}
 
 type WizardStep = 1 | 2 | 3
 
@@ -177,322 +171,6 @@ function normalizeChange(raw: any, index: number): RedlineChange | null {
   }
 }
 
-function findBestInsertionPoint(text: string, addition: RedlineChange): number {
-  const position = addition.position ?? 0
-  const afterPosition = text.slice(position)
-  const doubleNewline = afterPosition.indexOf("\n\n")
-  if (doubleNewline !== -1 && doubleNewline < 200) {
-    return position + doubleNewline + 2
-  }
-
-  const singleNewline = afterPosition.indexOf("\n")
-  if (singleNewline !== -1 && singleNewline < 150) {
-    return position + singleNewline + 1
-  }
-
-  const periodSpace = afterPosition.search(/\.\s/)
-  if (periodSpace !== -1 && periodSpace < 200) {
-    return position + periodSpace + 2
-  }
-
-  return Math.min(position, text.length)
-}
-
-function applyAcceptedChangesSafely(
-  originalText: string,
-  changes: RedlineChange[]
-): string {
-  try {
-    const acceptedChanges = changes
-      .filter((c) => c.accepted === true)
-      .filter((c) => c.type === "replacement" || c.type === "deletion")
-      .filter((c) => c.original && c.original.length > 0)
-
-    type Span = { start: number; end: number; replacement: string }
-    const spans: Span[] = []
-
-    for (const change of acceptedChanges) {
-      const original = change.original ?? ""
-      if (!original) continue
-
-      const idx = originalText.indexOf(original)
-      if (idx === -1) continue
-
-      const alreadyCovered = spans.some(
-        (s) => idx < s.end && idx + original.length > s.start
-      )
-      if (alreadyCovered) continue
-
-      spans.push({
-        start: idx,
-        end: idx + original.length,
-        replacement: change.type === "replacement" ? (change.suggested ?? "") : "",
-      })
-    }
-
-    spans.sort((a, b) => a.start - b.start)
-
-    let result = ""
-    let cursor = 0
-    for (const span of spans) {
-      result += originalText.slice(cursor, span.start)
-      result += span.replacement
-      cursor = span.end
-    }
-    result += originalText.slice(cursor)
-
-    const acceptedAdditions = changes
-      .filter((c) => c.accepted === true)
-      .filter((c) => c.type === "addition")
-      .filter((c) => c.suggested && c.suggested.length > 0)
-      .slice()
-      .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
-
-    for (const addition of acceptedAdditions) {
-      const insertAt = findBestInsertionPoint(result, addition)
-      const suggested = addition.suggested ?? ""
-      result = result.slice(0, insertAt) + " " + suggested + result.slice(insertAt)
-    }
-
-    return result
-  } catch {
-    return originalText
-  }
-}
-
-type Segment =
-  | { kind: "text"; text: string }
-  | {
-      kind: "addition"
-      text: string
-      state: "pending" | "accepted" | "rejected"
-      fromReplacement?: boolean
-    }
-  | {
-      kind: "deletion"
-      text: string
-      state: "pending" | "accepted" | "rejected"
-      fromReplacement?: boolean
-    }
-
-function buildPreviewSegments(
-  originalText: string,
-  changes: RedlineChange[]
-): Segment[] {
-  const stateFor = (c: RedlineChange): "pending" | "accepted" | "rejected" =>
-    c.accepted == null ? "pending" : c.accepted ? "accepted" : "rejected"
-
-  const coveredSpans: Array<{ start: number; end: number; change: RedlineChange }> = []
-
-  for (const change of changes) {
-    if (change.type === "addition") continue
-    if (!change.original) continue
-
-    const idx = originalText.indexOf(change.original)
-    if (idx === -1) continue
-
-    const alreadyCovered = coveredSpans.some(
-      (s) => idx < s.end && idx + change.original.length > s.start
-    )
-    if (alreadyCovered) continue
-
-    coveredSpans.push({
-      start: idx,
-      end: idx + change.original.length,
-      change,
-    })
-  }
-
-  coveredSpans.sort((a, b) => a.start - b.start)
-
-  const segments: Segment[] = []
-  /** 0-based index in `originalText` of the first character covered by the segment, or `null` for in-preview-only additions. */
-  const firstOrig: (number | null)[] = []
-  let cursor = 0
-
-  for (const span of coveredSpans) {
-    if (span.start > cursor) {
-      const text = originalText.slice(cursor, span.start)
-      segments.push({
-        kind: "text",
-        text,
-      })
-      firstOrig.push(cursor)
-    }
-
-    const change = span.change
-    const state = stateFor(change)
-
-    if (state === "rejected") {
-      segments.push({
-        kind: "text",
-        text: change.original,
-      })
-      firstOrig.push(span.start)
-    } else if (change.type === "replacement") {
-      segments.push({
-        kind: "deletion",
-        text: change.original,
-        fromReplacement: true,
-        state,
-      })
-      firstOrig.push(span.start)
-      if (change.suggested) {
-        segments.push({
-          kind: "addition",
-          text: change.suggested,
-          fromReplacement: true,
-          state,
-        })
-        firstOrig.push(null)
-      }
-    } else if (change.type === "deletion") {
-      if (state === "accepted") {
-        // Accepted deletion: hide it from preview
-      } else {
-        segments.push({
-          kind: "deletion",
-          text: change.original,
-          fromReplacement: false,
-          state,
-        })
-        firstOrig.push(span.start)
-      }
-    }
-
-    cursor = span.end
-  }
-
-  if (cursor < originalText.length) {
-    segments.push({
-      kind: "text",
-      text: originalText.slice(cursor),
-    })
-    firstOrig.push(cursor)
-  }
-
-  const additions = changes
-    .filter((c) => c.type === "addition")
-    .filter((c) => c.accepted !== false)
-    .filter((c) => c.suggested && c.suggested.length > 0)
-    .slice()
-    .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
-
-  function clampInsertForAcceptedDeletions(insertAt: number): number {
-    let at = Math.min(insertAt, originalText.length)
-    for (const span of coveredSpans) {
-      if (stateFor(span.change) === "accepted" && span.change.type === "deletion") {
-        if (at >= span.start && at < span.end) {
-          at = span.end
-        }
-      }
-    }
-    return Math.min(at, originalText.length)
-  }
-
-  type SplicePoint =
-    | { kind: "append" }
-    | { kind: "after"; atIndex: number }
-    | { kind: "inText"; atIndex: number; offset: number }
-
-  function findSplicePointForOriginalOffset(insertAt: number): SplicePoint {
-    if (insertAt >= originalText.length) {
-      return { kind: "append" }
-    }
-
-    for (let i = 0; i < segments.length; i++) {
-      const seg = segments[i]
-      const fo = firstOrig[i]
-      if (seg.kind === "text" && fo !== null) {
-        const a = fo
-        const b = a + seg.text.length
-        if (insertAt < b) {
-          if (insertAt < a) continue
-          return { kind: "inText", atIndex: i, offset: insertAt - a }
-        }
-        if (insertAt === b) {
-          let j = i + 1
-          while (j < segments.length) {
-            const at = segments[j]
-            if (at.kind === "addition" && at.fromReplacement !== true) {
-              j++
-            } else {
-              break
-            }
-          }
-          if (j < segments.length) {
-            const nfo = firstOrig[j]
-            if (segments[j].kind === "text" && nfo !== null) {
-              return { kind: "inText", atIndex: j, offset: 0 }
-            }
-          }
-          return { kind: "inText", atIndex: i, offset: seg.text.length }
-        }
-        continue
-      }
-      if (seg.kind === "deletion" && fo !== null) {
-        const a = fo
-        const b = a + seg.text.length
-        if (insertAt >= a && insertAt <= b) {
-          return { kind: "after", atIndex: i + 1 }
-        }
-        continue
-      }
-    }
-    return { kind: "append" }
-  }
-
-  for (const addition of additions) {
-    const insertAt = clampInsertForAcceptedDeletions(findBestInsertionPoint(originalText, addition))
-    const point = findSplicePointForOriginalOffset(insertAt)
-
-    const additionSeg: Segment = {
-      kind: "addition",
-      text: ` ${addition.suggested}`,
-      fromReplacement: false,
-      state: stateFor(addition),
-    }
-
-    if (point.kind === "append") {
-      segments.push(additionSeg)
-      firstOrig.push(null)
-      continue
-    }
-    if (point.kind === "after") {
-      segments.splice(point.atIndex, 0, additionSeg)
-      firstOrig.splice(point.atIndex, 0, null)
-      continue
-    }
-
-    const targetSeg = segments[point.atIndex]
-    if (targetSeg.kind !== "text") {
-      segments.splice(point.atIndex + 1, 0, additionSeg)
-      firstOrig.splice(point.atIndex + 1, 0, null)
-      continue
-    }
-
-    const beforeText = targetSeg.text.slice(0, point.offset)
-    const afterText = targetSeg.text.slice(point.offset)
-    const fo0 = firstOrig[point.atIndex]
-    const replacement: Segment[] = []
-    const replacementOrig: (number | null)[] = []
-    if (beforeText) {
-      replacement.push({ kind: "text", text: beforeText })
-      replacementOrig.push(fo0)
-    }
-    replacement.push(additionSeg)
-    replacementOrig.push(null)
-    if (afterText) {
-      replacement.push({ kind: "text", text: afterText })
-      replacementOrig.push(fo0 !== null ? fo0 + beforeText.length : null)
-    }
-    segments.splice(point.atIndex, 1, ...replacement)
-    firstOrig.splice(point.atIndex, 1, ...replacementOrig)
-  }
-
-  return segments
-}
-
 function docxFromText(text: string): DocxDocument {
   const paragraphs = text
     .split(/\r?\n\r?\n/)
@@ -516,6 +194,41 @@ function typeBadgeClasses(type: ChangeType): string {
   if (type === "addition") return "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
   if (type === "deletion") return "bg-red-500/10 text-red-700 dark:text-red-300"
   return "bg-amber-500/10 text-amber-700 dark:text-amber-300"
+}
+
+function UnplacedNotice({ unplaced }: { unplaced: UnplacedChange[] }) {
+  const { t } = useLanguage()
+  if (unplaced.length === 0) return null
+  return (
+    <div
+      className="mt-4 rounded-md border border-destructive/50 bg-destructive/10 p-4 text-sm text-foreground"
+      role="alert"
+    >
+      <p className="font-semibold">{t("redline.unplaced.title", { count: unplaced.length })}</p>
+      <p className="mt-1">{t("redline.unplaced.body")}</p>
+      <ul className="mt-3 max-h-[320px] space-y-3 overflow-y-auto">
+        {unplaced.map(({ change, reason }, i) => (
+          <li key={i} className="border-t border-destructive/30 pt-2">
+            <p className="font-medium">
+              {t(`redline.changes.${change.type}`)}: {t(`redline.unplaced.${reason}`)}
+            </p>
+            {change.original && (
+              <p className="mt-1 whitespace-pre-wrap">
+                <span className="text-muted-foreground">{t("redline.unplaced.original")}: </span>
+                {change.original}
+              </p>
+            )}
+            {change.suggested && (
+              <p className="mt-1 whitespace-pre-wrap">
+                <span className="text-muted-foreground">{t("redline.unplaced.suggested")}: </span>
+                {change.suggested}
+              </p>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
 }
 
 export default function RedlinePageClient({ selectedId }: { selectedId: string | null }) {
@@ -574,15 +287,12 @@ export default function RedlinePageClient({ selectedId }: { selectedId: string |
     [changes]
   )
 
-  const finalizedText = useMemo(
-    () => applyAcceptedChangesSafely(originalText, changes),
-    [originalText, changes]
-  )
-
-  const previewSegments = useMemo(
-    () => buildPreviewSegments(originalText, changes),
-    [originalText, changes]
-  )
+  // One result for the preview, the download and the saved session.
+  const {
+    segments: previewSegments,
+    finalText: finalizedText,
+    unplaced,
+  } = useMemo(() => applyRedline(originalText, changes), [originalText, changes])
 
   const loadSessions = useCallback(async () => {
     setSessionsLoading(true)
@@ -1209,6 +919,8 @@ export default function RedlinePageClient({ selectedId }: { selectedId: string |
                     </div>
                   </div>
 
+                  <UnplacedNotice unplaced={unplaced} />
+
                   {changes.length === 0 ? (
                     <p className="mt-4 text-sm text-muted-foreground">
                       {t("redline.messages.noChanges")}
@@ -1231,7 +943,6 @@ export default function RedlinePageClient({ selectedId }: { selectedId: string |
                             {previewSegments.map((seg, idx) => {
                               if (seg.kind === "text") return <span key={idx}>{seg.text}</span>
                               if (seg.kind === "addition") {
-                                if (seg.state === "rejected") return null
                                 const opacity = "opacity-100"
                                 if (seg.fromReplacement) {
                                   return (
@@ -1262,8 +973,6 @@ export default function RedlinePageClient({ selectedId }: { selectedId: string |
                                   </span>
                                 )
                               }
-                              if (seg.state === "rejected") return null
-                              if (seg.state === "accepted" && seg.fromReplacement) return null
                               const opacity = "opacity-100"
                               if (seg.fromReplacement) {
                                 return (
@@ -1417,6 +1126,8 @@ export default function RedlinePageClient({ selectedId }: { selectedId: string |
                     </Button>
                   </div>
                 </div>
+
+                <UnplacedNotice unplaced={unplaced} />
 
                 {saveSuccess && (
                   <p className="mt-3 text-sm font-medium text-emerald-600">

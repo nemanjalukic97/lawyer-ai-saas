@@ -130,6 +130,16 @@ export const srMessages: Messages = {
         position: "poz",
         scrollHint: "Skrolujte da vidite sve izmjene",
       },
+      unplaced: {
+        title: "Prihvaćene izmene kojih nema u dokumentu: {count}",
+        body:
+          "Nije bilo moguće odrediti njihovo mesto, pa ih nema ni u pregledu ni u preuzetom DOCX-u. Ako su vam potrebne, unesite ih ručno.",
+        notFound: "ovaj tekst nije pronađen u ugovoru",
+        overlap: "preklapa se sa drugom prihvaćenom izmenom",
+        invalid: "predlog je nepotpun ili nema ispravnu poziciju",
+        original: "Izvorni tekst",
+        suggested: "Predloženi tekst",
+      },
       sessions: {
         title: "Prethodne sesije",
         empty: "Nema sačuvanih sesija.",
