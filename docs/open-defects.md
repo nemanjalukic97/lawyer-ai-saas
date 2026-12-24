@@ -34,6 +34,28 @@ What happens to the answers (2026-11-30, same production arguments):
 
 ---
 
+## Failures nobody hears about: four gaps left by the OpenAI alert
+
+Recorded 2026-12-22. Not fixed. Line numbers are from PR #21 (`claude/openai-failure-visible`), which added the alert.
+
+### 1. No traffic means no alert
+
+The alert (`lib/email/openaiAlert.ts`) is sent from inside a user's failed request. If nobody uses the app, nothing fails and nobody is told. On 2026-12-22 the balance ran out at 16:27 UTC, and the only failed requests found were from our own measurement run. With no other traffic, this alert would have stayed silent until the first lawyer hit the outage.
+
+A synthetic check, meaning a scheduled small call that alerts when it fails, would be the only real monitor. None is built. It would also need its own failure to be noticed: the quarterly sync failed twice unseen because `if: failure()` does not run for a cancelled job.
+
+### 2. A request killed at 60 seconds leaves no trace
+
+`app/api/ai/route.ts` and `app/api/research/search/route.ts` set `maxDuration = 60`. When the platform stops the function, its catch never runs: no `[openai] call failed` line, no email, and the page shows its general error instead of the timeout text. Contracts stop their own model calls at 55 s. Predictions have no deadline of their own, so a hanging OpenAI ends this way.
+
+### 3. Redline upload errors are in English only
+
+`app/(app)/dashboard/redline/RedlinePageClient.tsx`: "File is too large (max 5MB)." (665), "Unsupported file type. Upload a PDF or DOCX." (677), "No readable text could be extracted from this file." (696), "Failed to extract text from file." (711), "Upload a contract and wait for extraction to finish." (740). All six interface languages see the English text.
+
+### 4. Source previews show untranslated text with no message
+
+When translation fails, `app/api/translate-rag-previews/route.ts` returns 502 `translation_failed`. `components/RagSourcesPanel.tsx` (request at line 60) ignores the status and keeps the original excerpt. The lawyer is not told that the text is untranslated or why.
+
 ## The limitation guard reads a correct split answer as a conclusion
 
 Recorded 2026-12-23. Fixed for the readings below the same day, with the nearest wrong answer pinned beside each in `lib/predictionLimitation.overrejection.test.ts`. The rows for RS-D#2 and RS-D#3 name the wrong sentence: the trigger was a reported ruling ("Sud je potvrdio odbijanje zahtjeva zbog zastarjelosti u predmetu…"), not the denial.
