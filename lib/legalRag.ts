@@ -2548,6 +2548,8 @@ async function matchCaseLawWithEmbedding(args: {
   embedError?: string | null
   /** When set, embedMs is attributed to a shared upstream embedding call. */
   embedMs?: number
+  /** false: vector search only. See lib/caseLawKeywordArm.ts. */
+  keywordArm?: boolean
 }): Promise<{
   cases: CaseLawChunk[]
   usedThreshold: number
@@ -2577,7 +2579,7 @@ async function matchCaseLawWithEmbedding(args: {
   const matchCount = args.matchCount ?? 6
 
   const keywordPromise =
-    args.query && args.query.trim().length >= 2
+    args.keywordArm !== false && args.query && args.query.trim().length >= 2
       ? searchCaseLawByKeyword({
           query: args.query,
           jurisdiction: args.jurisdiction,
@@ -2812,6 +2814,7 @@ type CaseLawRetrievalArgs = {
   embedMs: number
   embedError?: string | null
   signal?: AbortSignal
+  keywordArm?: boolean
 }
 
 async function retrieveCaseLawForJurisdiction(
@@ -2854,6 +2857,7 @@ async function retrieveCaseLawForJurisdiction(
     embedMs: 0,
     embedError: args.embedError,
     signal: args.signal,
+    keywordArm: args.keywordArm,
   })
 
   const venuePromise = runVenueChannel
@@ -2875,6 +2879,7 @@ async function retrieveCaseLawForJurisdiction(
           embedMs: 0,
           embedError: args.embedError,
           signal: args.signal,
+          keywordArm: args.keywordArm,
         })
         // Without the first embedding a second one fails too, and its throw would
         // drop the keyword rows of both channels.
@@ -2905,6 +2910,7 @@ async function retrieveCaseLawForJurisdiction(
           ),
           embedMs: 0,
           signal: args.signal,
+          keywordArm: args.keywordArm,
         })
       })()
     : null
@@ -3832,6 +3838,8 @@ export async function retrieveCaseLawContext(
     similarityThreshold?: number
     rpcTimeoutMs?: number
     signal?: AbortSignal
+    /** false: vector search only. Default is both. See lib/caseLawKeywordArm.ts. */
+    keywordArm?: boolean
   },
 ): Promise<CaseLawContextResult & { timing?: RagStageTiming }> {
   const thresholds = getJurisdictionRpcThresholds(jurisdiction)
@@ -3871,6 +3879,7 @@ export async function retrieveCaseLawContext(
     embedMs,
     embedError,
     signal: options?.signal,
+    keywordArm: options?.keywordArm,
   })
 }
 
