@@ -122,6 +122,77 @@ function tryAddSlot(
   usedSpans.push({ start, end })
 }
 
+/** One slot's texts. `original` is null when a synonym spells the same as the text it replaces. */
+type SlotOptions = { start: number; end: number; original: string | null; synonyms: string[] }
+
+/**
+ * Options that read the same after normalising give the same phrase, and only the first such phrase
+ * is kept: the one with more substitutions, then the earlier synonym. Dropping the others here
+ * keeps the walk from stepping through runs of duplicates.
+ */
+function distinctSlotOptions(trimmed: string, slot: SynonymSlot): SlotOptions {
+  const original = trimmed.slice(slot.start, slot.end)
+  const seen = new Set<string>()
+  const synonyms = slot.singleWordSynonyms.filter((synonym) => {
+    const norm = normalizePhrase(synonym)
+    if (seen.has(norm)) return false
+    seen.add(norm)
+    return true
+  })
+  return {
+    start: slot.start,
+    end: slot.end,
+    original: seen.has(normalizePhrase(original)) ? null : original,
+    synonyms,
+  }
+}
+
+/**
+ * Every combination of slot options, one at a time: most substitutions first, then slot by slot with
+ * the original before its synonyms. A choice is 0 for the original, i for the i-th synonym.
+ *
+ * The number of combinations doubles or more with each slot (an ordinary property dispute has more
+ * than twenty), so they must never be collected. Each step costs one pass over the slots.
+ */
+function* slotChoices(slots: SlotOptions[]): Generator<readonly number[]> {
+  const n = slots.length
+  // Slots from i on that have no original to fall back to.
+  const forcedFrom = new Array<number>(n + 1).fill(0)
+  for (let i = n - 1; i >= 0; i--) {
+    forcedFrom[i] = forcedFrom[i + 1]! + (slots[i]!.original === null ? 1 : 0)
+  }
+
+  const choice = new Array<number>(n).fill(0)
+  /** The first arrangement of `substitutions` over the slots from `from` on. */
+  const fill = (from: number, substitutions: number) => {
+    let left = substitutions
+    for (let i = from; i < n; i++) {
+      const keepOriginal = slots[i]!.original !== null && n - i - 1 >= left
+      choice[i] = keepOriginal ? 0 : 1
+      if (!keepOriginal) left--
+    }
+  }
+
+  for (let total = n; total >= Math.max(1, forcedFrom[0]!); total--) {
+    fill(0, total)
+    for (;;) {
+      yield choice
+      // Advance the last slot that can move while the slots after it still make up the total.
+      let after = 0
+      let i = n - 1
+      for (; i >= 0; i--) {
+        const current = choice[i]!
+        if (current === 0 ? after > forcedFrom[i + 1]! : current < slots[i]!.synonyms.length) break
+        if (current > 0) after++
+      }
+      if (i < 0) break
+      if (choice[i] === 0) after--
+      choice[i]!++
+      fill(i + 1, after)
+    }
+  }
+}
+
 /** Full substitution first; drop fewest-swap (longest-tail) combinations at the cap. */
 function cartesianSingleWordExpansions(
   trimmed: string,
@@ -129,48 +200,30 @@ function cartesianSingleWordExpansions(
   maxExpansions: number,
   seen: Set<string>,
 ): string[] {
-  const spliceSlots = slots.filter((s) => s.singleWordSynonyms.length > 0)
-  if (spliceSlots.length === 0 || maxExpansions <= 0) return []
+  const options = slots
+    .filter((s) => s.singleWordSynonyms.length > 0)
+    .map((s) => distinctSlotOptions(trimmed, s))
+  if (options.length === 0 || maxExpansions <= 0) return []
 
-  type Combo = { replacements: string[]; substitutions: number }
-  const combos: Combo[] = []
-
-  const walk = (index: number, replacements: string[], substitutions: number) => {
-    if (index === spliceSlots.length) {
-      combos.push({ replacements, substitutions })
-      return
-    }
-    const slot = spliceSlots[index]!
-    const original = trimmed.slice(slot.start, slot.end)
-    walk(index + 1, [...replacements, original], substitutions)
-    for (const synonym of slot.singleWordSynonyms) {
-      walk(index + 1, [...replacements, synonym], substitutions + 1)
-    }
-  }
-  walk(0, [], 0)
-
-  combos.sort((a, b) => b.substitutions - a.substitutions || 0)
-
+  const inTextOrder = options.map((_, i) => i).sort((a, b) => options[a]!.start - options[b]!.start)
   const expansions: string[] = []
   const originalNorm = normalizePhrase(trimmed)
-  for (const combo of combos) {
-    if (combo.substitutions === 0) continue
-    if (expansions.length >= maxExpansions) break
-    const parts = spliceSlots.map((slot, i) => ({
-      start: slot.start,
-      end: slot.end,
-      text: combo.replacements[i]!,
-    }))
-    parts.sort((a, b) => b.start - a.start)
-    let phrase = trimmed
-    for (const part of parts) {
-      phrase = phrase.slice(0, part.start) + part.text + phrase.slice(part.end)
+  for (const choice of slotChoices(options)) {
+    const parts: string[] = []
+    let cursor = 0
+    for (const i of inTextOrder) {
+      const slot = options[i]!
+      const picked = choice[i]!
+      parts.push(trimmed.slice(cursor, slot.start), picked === 0 ? slot.original! : slot.synonyms[picked - 1]!)
+      cursor = slot.end
     }
-    phrase = phrase.trim().replace(/\s+/g, " ")
+    parts.push(trimmed.slice(cursor))
+    const phrase = parts.join("").trim().replace(/\s+/g, " ")
     const norm = normalizePhrase(phrase)
     if (!norm || norm === originalNorm || seen.has(norm)) continue
     seen.add(norm)
     expansions.push(phrase)
+    if (expansions.length >= maxExpansions) break
   }
   return expansions
 }
