@@ -137,6 +137,8 @@ The panel names the term to the lawyer as not coming from their input. That is t
 
 The two gpt-6.2-sol contracts with a redraft ran while two others were being drafted, which may have slowed them; the 38 s one ran alone.
 
+**First contract on production after the swap,** 24 December, Slovenian employment contract, run alone: 54.5 s at the browser, 53.8 s on the server. It was redrafted, and the redraft was checked and used, just inside the deadline. So the slow path does not need other contracts running beside it.
+
 So on gpt-6.2-sol a redraft, which exists to remove invented or missing terms, has little or no time to finish. gpt-6.2-sol has answered in production since PR 27 (`973cace`).
 
 ## The limitation guard still misreads some right answers outside the outcome section
@@ -189,13 +191,42 @@ One invented software contract of 43,894 characters, on gpt-6.2-sol through the 
 | 2 | 10.9 s | 39.8 s | 50.7 s |
 | 3 | 9.8 s | 34.6 s | 44.4 s |
 
-- **A longer document does not take longer.** The page cuts the text to 12,000 characters before sending it, so this is the largest input there is.
+- **An uploaded document longer than this does not take longer,** because the page cuts it to 12,000 characters. Correction: this entry first called that the largest input there is. It is not. The text box can be edited and has no limit, and one saved analysis is 23,181 characters long. That size has not been timed.
 - **The length of the answer decides.** The model writes about 55 to 60 tokens a second and may write 4,000, which alone is about 70 s. After 11 s of retrieval, an answer of roughly 2,700 tokens reaches the limit. These three were about 1,900 to 2,300.
-- **About 8 s of each run is the case-law search**, whose keyword part hits its own 8 s limit.
+- **About 8 s of each run is the case-law search:** see "Case-law keyword search hits its 8-second limit" below.
 - This path has no deadline of its own. At 60 s the platform stops it, with no log line and no alert.
 
-## Document analysis and redline read only the first 12,000 characters
+## Redline's downloaded DOCX loses everything after 12,000 characters
 
-Recorded 2026-12-24. Not fixed, and not caused by the model change.
+Recorded 2026-12-24. **Confirmed on production by downloading the file.** Not fixed, and not caused by the model change.
 
-`DocumentAnalysisPage.tsx` and `RedlinePageClient.tsx` cut the extracted text at 12,000 characters and append "[Document truncated for AI analysis due to length.]" in English. Of the 43,894-character contract above, 73% is never read. Redline keeps the cut text as its original text, so the downloaded DOCX would also end there; that was read in the code, not tried.
+`RedlinePageClient.tsx` and `DocumentAnalysisPage.tsx` cut the extracted text at 12,000 characters and append "[Document truncated for AI analysis due to length.]". Redline then treats the cut text as the contract, so the download is built from it.
+
+**The test.** An invented software contract, 28 articles, 43,970 characters, uploaded on www.legantis.app, one proposed change accepted, DOCX downloaded and its text read:
+
+- It holds 12,171 characters: articles 1 to 6 and part of 7. The rest of article 7, articles 8 to 28 and the signature block are gone.
+- It ends in the middle of a word: "...datum predaje i posledicu propušta" (the original goes on "propuštanja").
+- The last paragraph is the English sentence above, now part of the contract.
+- The file has no tracked changes: the accepted change is ordinary text, so Word does not show what was altered either.
+
+**What the lawyer is told.** Nothing, on either page, at upload, in the results or at download. No catalogue has a text for it, in any language. The only sign is that English sentence at the very end of the extracted text, about 5,800 pixels down on document analysis and inside a scrolling box on redline. Both pages state only the 5 MB limit.
+
+**How many past uploads were cut** (lengths only were read):
+
+| | Saved | Cut |
+| --- | --- | --- |
+| Document analyses | 8 | 3 |
+| Redline sessions | 3 | 0 |
+
+This is a minimum, not the total. Uploads that were never saved, and redlines downloaded without saving, leave no record of their length. The original length of the three cut documents is not stored either.
+
+## Case-law keyword search hits its 8-second limit
+
+Recorded 2026-12-24. Not fixed, no limit changed. It had no entry here before; it was described only in comments in `lib/legalRag.ts`.
+
+When it hits `KEYWORD_CASE_LAW_BUDGET_MS` (8,000), the lawyer waits the full 8 s and the keyword results are thrown away. The answer then uses the vector results only, and the page does not say so.
+
+- **Seen on production:** the redline above, 24 December, stopped at 8,088 ms. Its case-law search took 8.3 of 18.6 s, longer than the model (6.5 s).
+- Also in all three timed document analyses, from a local machine.
+- **Not on every request.** Three earlier runs logged on production under document analysis (29 November and 1 December) spent 0.5, 3.3 and 1.6 s on case law. The prediction and contract run on production the same day took 1.3 and 1.6 s.
+- What separates the slow requests from the fast ones has not been measured.
