@@ -13,6 +13,7 @@ import {
   type CaseLawContextResult,
   type RagStageTiming,
 } from "@/lib/legalRag"
+import { runsCaseLawKeywordArm } from "@/lib/caseLawKeywordArm"
 import { isUnofficialConsolidation } from "@/lib/unofficialConsolidation"
 import { statuteDisplayBody } from "@/lib/excerptTrim"
 import { showsExcerptCard } from "@/lib/researchExcerptFlags"
@@ -407,7 +408,12 @@ export async function POST(req: NextRequest) {
             k: number
             legalArea?: string
             legalAreaMode: "hint"
-          } = { k, legalAreaMode: "hint" }
+            keywordArm: boolean
+          } = {
+            k,
+            legalAreaMode: "hint",
+            keywordArm: runsCaseLawKeywordArm(featureType),
+          }
           if (categoryFilter) caseLawOpts.legalArea = categoryFilter
           const caseLawStarted = Date.now()
           caseLawResult = await retrieveCaseLawContext(

@@ -193,12 +193,12 @@ One invented software contract of 43,894 characters, on gpt-6.2-sol through the 
 
 - **An uploaded document longer than this does not take longer,** because the page cuts it to 12,000 characters. Correction: this entry first called that the largest input there is. It is not. The text box can be edited and has no limit, and one saved analysis is 23,181 characters long. That size has not been timed.
 - **The length of the answer decides.** The model writes about 55 to 60 tokens a second and may write 4,000, which alone is about 70 s. After 11 s of retrieval, an answer of roughly 2,700 tokens reaches the limit. These three were about 1,900 to 2,300.
-- **About 8 s of each run is the case-law search:** see "Case-law keyword search hits its 8-second limit" below.
+- **About 8 s of each run is the case-law search:** see "Case-law keyword search hits its 8-second limit" below. Its keyword part no longer runs on this page.
 - This path has no deadline of its own. At 60 s the platform stops it, with no log line and no alert.
 
 ## Redline's downloaded DOCX loses everything after 12,000 characters
 
-Recorded 2026-12-24. **Confirmed on production by downloading the file.** Not fixed, and not caused by the model change.
+Recorded 2026-12-24. **Confirmed on production by downloading the file.** Since PR 30, the same day, redline refuses a contract longer than this and document analysis warns first. The limit itself is unchanged, and what follows describes the state before PR 30. Not caused by the model change.
 
 `RedlinePageClient.tsx` and `DocumentAnalysisPage.tsx` cut the extracted text at 12,000 characters and append "[Document truncated for AI analysis due to length.]". Redline then treats the cut text as the contract, so the download is built from it.
 
@@ -220,13 +220,36 @@ Recorded 2026-12-24. **Confirmed on production by downloading the file.** Not fi
 
 This is a minimum, not the total. Uploads that were never saved, and redlines downloaded without saving, leave no record of their length. The original length of the three cut documents is not stored either.
 
+## The case-law keyword search is misconnected on five pages, not useless
+
+Recorded 2026-12-24. Switched off on predictions, document analysis, redline, contracts and Generate (`lib/caseLawKeywordArm.ts`). The research page is unchanged.
+
+**It was starved, not broken.** These pages passed it their whole prompt. It only matches a decision that contains that text, or a stemmed version, as written, so it had nothing to find.
+
+| Page | Requests with the source recorded | Decisions | From the keyword search, alone or with vector |
+| --- | --- | --- | --- |
+| Predictions | 1,330 | 10,640 | 0 |
+| Contracts | 109 | 727 | 0 |
+| Document analysis | 7 | 35 | 0 |
+| Redline | 4 | 22 | 0 |
+| Generate | 5 | 24 | 0 |
+
+Its own database query, run again on stored text:
+
+| Text | Tried | Found any decision |
+| --- | --- | --- |
+| 40 characters or more | 127 | 0 |
+| Short phrases of 2 to 5 words | 45 | 29 |
+
+**Open question, not measured:** are the decisions that short phrases find relevant, and do they add anything to the vector results? Predictions already generate such phrases for the statute search (`lib/distillCaseInstitutes.ts`; the 45 above are a sample of them), and they ran in about 0.15 s (median). The other pages do not generate them today; Generate has a short label for some document types, used only by the statute search. Answer this before turning the search back on, and then give it the phrases, not the document.
+
 ## Case-law keyword search hits its 8-second limit
 
-Recorded 2026-12-24. Not fixed, no limit changed. It had no entry here before; it was described only in comments in `lib/legalRag.ts`.
+Recorded 2026-12-24. No longer happens on the five pages above, where this search is switched off. The research page still runs it, with the same limit. It had no entry here before; it was described only in comments in `lib/legalRag.ts`.
 
 When it hits `KEYWORD_CASE_LAW_BUDGET_MS` (8,000), the lawyer waits the full 8 s and the keyword results are thrown away. The answer then uses the vector results only, and the page does not say so.
 
 - **Seen on production:** the redline above, 24 December, stopped at 8,088 ms. Its case-law search took 8.3 of 18.6 s, longer than the model (6.5 s).
 - Also in all three timed document analyses, from a local machine.
 - **Not on every request.** Three earlier runs logged on production under document analysis (29 November and 1 December) spent 0.5, 3.3 and 1.6 s on case law. The prediction and contract run on production the same day took 1.3 and 1.6 s.
-- What separates the slow requests from the fast ones has not been measured.
+- The slow ones had long text: all four long-text tests on production on 24 December hit the limit, while the median case-law step on predictions is 0.84 s.
