@@ -18,6 +18,14 @@ import {
 import { FileSearch, Loader2, UploadCloud } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import type { Json } from "@/database.types"
+import { aiErrorText, aiRequestError } from "@/lib/aiErrorMessage"
+import {
+  DOCUMENT_TEXT_LIMIT,
+  exceedsDocumentTextLimit,
+  formatCharacterCount,
+  partialDocumentNote,
+  textToAnalyze,
+} from "@/lib/documentTextLimit"
 import { useLanguage } from "@/components/LanguageProvider"
 import { LawCaseLawRagTabs } from "@/components/LawCaseLawRagTabs"
 import type { RagMetadata } from "@/types/rag"
@@ -134,13 +142,14 @@ Use formal but clear language suitable for lawyers.
 function buildUserPrompt(
   jurisdictionLabel: string,
   analysisFocusLabel: string,
-  documentText: string
+  documentText: string,
+  partialNote = ""
 ): string {
   return `
 Analyze this document for a ${jurisdictionLabel} jurisdiction:
 
 ${documentText}
-
+${partialNote ? `\n${partialNote}\n` : ""}
 Focus on: ${analysisFocusLabel}
 Provide detailed analysis with risk score and recommendations.
 `.trim()
@@ -297,6 +306,8 @@ export default function DocumentAnalysisPage({
     useState<AnalysisFocus>("General Review")
   const [extractedText, setExtractedText] = useState("")
   const [analysisContent, setAnalysisContent] = useState("")
+  /** Full length of the document when only its first part was analyzed. */
+  const [analyzedPartOf, setAnalyzedPartOf] = useState<number | null>(null)
   const [riskScore, setRiskScore] = useState<number | null>(null)
   const [isAnalyzing, setIsAnalyzing] = useState(false)
   const [isParsing, setIsParsing] = useState(false)
@@ -404,16 +415,7 @@ export default function DocumentAnalysisPage({
           return
         }
 
-        const maxChars = 12000
-        const finalText =
-          normalized.length > maxChars
-            ? `${normalized.slice(
-                0,
-                maxChars
-              )}\n\n[Document truncated for AI analysis due to length.]`
-            : normalized
-
-        setExtractedText(finalText)
+        setExtractedText(normalized)
       } catch (parseError) {
         setExtractedText("")
         setError(
@@ -522,6 +524,8 @@ export default function DocumentAnalysisPage({
     event.preventDefault()
   }
 
+  const isTooLong = exceedsDocumentTextLimit(extractedText.length)
+
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
 
@@ -539,6 +543,8 @@ export default function DocumentAnalysisPage({
     }
 
     setIsAnalyzing(true)
+    const sentText = textToAnalyze(extractedText)
+    const partialOf = isTooLong ? extractedText.length : null
 
     try {
       const jurisdictionOption = JURISDICTION_OPTIONS.find((opt) => opt.value === jurisdiction)
@@ -569,7 +575,8 @@ export default function DocumentAnalysisPage({
       const userPrompt = buildUserPrompt(
         jurisdictionLabel,
         analysisFocusLabel,
-        extractedText
+        sentText,
+        partialDocumentNote(extractedText.length)
       )
 
       const response = await fetch("/api/ai", {
@@ -587,18 +594,7 @@ export default function DocumentAnalysisPage({
       })
 
       if (!response.ok) {
-        let message = `Failed to analyze document (status ${response.status})`
-
-        try {
-          const data = (await response.json()) as { error?: string }
-          if (data?.error) {
-            message = data.error
-          }
-        } catch {
-          // ignore JSON parse errors and use default message
-        }
-
-        throw new Error(message)
+        throw await aiRequestError(response)
       }
 
       const data = (await response.json()) as {
@@ -609,6 +605,7 @@ export default function DocumentAnalysisPage({
       if (data.rag) setRagData(data.rag)
 
       setAnalysisContent(cleanMarkdown(content))
+      setAnalyzedPartOf(partialOf)
       const score = extractRiskScore(content)
       setRiskScore(score)
 
@@ -628,7 +625,7 @@ export default function DocumentAnalysisPage({
           matter_id: matterId === "none" ? null : (matterId || null),
           original_file_url: `local://${file.name}`,
           original_filename: file.name,
-          document_text: extractedText,
+          document_text: sentText,
           risk_score: score ?? null,
           full_report: content,
           status: "completed",
@@ -645,11 +642,7 @@ export default function DocumentAnalysisPage({
         }
       }
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : t("analyze.errors.analyzeFailed")
-      )
+      setError(aiErrorText(err, t, "analyze.errors.analyzeFailed"))
     } finally {
       setIsAnalyzing(false)
     }
@@ -705,6 +698,10 @@ export default function DocumentAnalysisPage({
     }
   }
 
+  const lengthVars = (length: number) => ({
+    length: formatCharacterCount(length, language),
+    limit: formatCharacterCount(DOCUMENT_TEXT_LIMIT, language),
+  })
   const canAnalyze = !!file && !!extractedText.trim() && !isParsing
 
   return (
@@ -750,7 +747,9 @@ export default function DocumentAnalysisPage({
                     {t("analyze.uploader.title")}
                   </p>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {t("analyze.uploader.subtitle")}
+                    {t("analyze.uploader.subtitle", {
+                      limit: formatCharacterCount(DOCUMENT_TEXT_LIMIT, language),
+                    })}
                   </p>
                   <Button
                     type="button"
@@ -783,6 +782,16 @@ export default function DocumentAnalysisPage({
                     </div>
                   )}
                 </div>
+
+                {isTooLong && (
+                  <div
+                    className="rounded-md border border-amber-500/50 bg-amber-500/10 p-4 text-sm text-foreground"
+                    role="alert"
+                  >
+                    <p className="font-semibold">{t("analyze.tooLong.title", lengthVars(extractedText.length))}</p>
+                    <p className="mt-1">{t("analyze.tooLong.body", lengthVars(extractedText.length))}</p>
+                  </div>
+                )}
 
                 <div className="grid gap-4 md:grid-cols-2">
                   <div className="space-y-2">
@@ -878,6 +887,7 @@ export default function DocumentAnalysisPage({
                     value={extractedText}
                     onChange={(event) => setExtractedText(event.target.value)}
                     rows={5}
+                    className="max-h-[420px]"
                     placeholder={t("analyze.form.extractedPreview.placeholder")}
                   />
                   <p className="text-xs text-muted-foreground">
@@ -896,7 +906,11 @@ export default function DocumentAnalysisPage({
                     {(isAnalyzing || isParsing) && (
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                     )}
-                    {isAnalyzing ? t("analyze.form.actions.loading") : t("analyze.form.actions.submit")}
+                    {isAnalyzing
+                      ? t("analyze.form.actions.loading")
+                      : isTooLong
+                        ? t("analyze.tooLong.submit", lengthVars(extractedText.length))
+                        : t("analyze.form.actions.submit")}
                   </Button>
                   <p className="text-xs text-muted-foreground">
                     {t("analyze.form.actions.note")}
@@ -932,6 +946,12 @@ export default function DocumentAnalysisPage({
                   </div>
                 )}
               </div>
+
+              {analysisContent && analyzedPartOf !== null && (
+                <p className="mt-3 text-sm font-medium text-amber-600 dark:text-amber-400">
+                  {t("analyze.tooLong.resultNote", lengthVars(analyzedPartOf))}
+                </p>
+              )}
 
               {successMessage && (
                 <p className="mt-3 text-xs font-medium text-emerald-600">

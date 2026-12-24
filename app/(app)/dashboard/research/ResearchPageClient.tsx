@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/select"
 import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { AiRequestError, aiErrorText, searchNoticeKey } from "@/lib/aiErrorMessage"
 import { useLanguage } from "@/components/LanguageProvider"
 import { cn } from "@/lib/utils"
 import { ExcerptText } from "@/components/ExcerptText"
@@ -152,6 +153,7 @@ type SearchResponse = {
   abandoned?: Array<{
     arm: string
     jurisdiction: string | null
+    reason?: string
   }>
 }
 
@@ -933,9 +935,7 @@ export function ResearchPageClient({
       })
       const json = await resp.json().catch(() => null)
       if (!resp.ok) {
-        const message =
-          (json && typeof json.error === "string" && json.error) ||
-          t("research.errors.searchFailed")
+        const message = aiErrorText(new AiRequestError(resp.status, json), t, "research.errors.searchFailed")
         setError(message)
         trackSearchError(message, input)
         return
@@ -988,11 +988,7 @@ export function ResearchPageClient({
       })
       const json = (await resp.json().catch(() => null)) as SearchResponse | null
       if (!resp.ok || !json) {
-        setError(
-          (json && typeof (json as { error?: string }).error === "string" &&
-            (json as { error: string }).error) ||
-            t("research.errors.searchFailed"),
-        )
+        setError(aiErrorText(new AiRequestError(resp.status, json), t, "research.errors.searchFailed"))
         return
       }
 
@@ -1394,7 +1390,7 @@ export function ResearchPageClient({
                 <>
                   {results.incomplete ? (
                     <p className="text-sm text-amber-900 dark:text-amber-100" role="status">
-                      {t("research.errors.incomplete")}
+                      {t(searchNoticeKey(results.abandoned))}
                     </p>
                   ) : null}
                   <ResearchResultsTabs

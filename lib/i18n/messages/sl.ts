@@ -100,6 +100,12 @@ export const slMessages: Messages = {
       },
       upload: {
         label: "Naloži pogodbo",
+        limit: "PDF ali DOCX, do {limit} znakov besedila",
+      },
+      tooLong: {
+        title: "Pogodba je predolga za redlajniranje",
+        body:
+          "Dolžina pogodbe v znakih je {length}, omejitev pa je {limit}. Nič ni bilo poslano in kvota ni bila porabljena. Skrajšana pogodba bi bila vrnjena nepopolna, zato redlajniranje zanjo ni na voljo.",
       },
       instructions: {
         label: "Navodila za redlajniranje (neobvezno)",
@@ -123,6 +129,20 @@ export const slMessages: Messages = {
         replacements: "Zamenjave",
         position: "poz",
         scrollHint: "Pomikajte za vse spremembe",
+      },
+      unplaced: {
+        title: "Spremembe, ki jih ni v dokumentu: {count}",
+        body:
+          "Njihovega mesta ni bilo mogoče zanesljivo določiti, zato jih ni ne v predogledu ne v prenesenem DOCX-u, tudi če jih sprejmete. Če jih potrebujete, jih vnesite ročno.",
+        notFound: "tega besedila v pogodbi ni bilo mogoče najti",
+        ambiguous:
+          "to besedilo se v pogodbi pojavi večkrat in ni gotovo, na katero mesto se sprememba nanaša",
+        atStart:
+          "predlog kaže na sam začetek pogodbe, zato njegovo mesto ni gotovo",
+        overlap: "prekriva se z drugo sprejeto spremembo",
+        invalid: "predlog je nepopoln ali nima veljavnega položaja",
+        original: "Izvirno besedilo",
+        suggested: "Predlagano besedilo",
       },
       sessions: {
         title: "Pretekle seje",
@@ -325,6 +345,14 @@ export const slMessages: Messages = {
         signing: "Podpisovanje…",
       },
     },
+    aiErrors: {
+      unavailable: "Storitev AI trenutno ni na voljo. Nič ni bilo ustvarjeno. Poskusite znova pozneje.",
+      timeout: "Obdelava je trajala predolgo in je bila prekinjena. Poskusite znova.",
+      failed: "Zahteva AI ni uspela. Poskusite znova.",
+      planRequired: "Za to funkcijo potrebujete plačljiv paket. Nadgradite ga v razdelku Obračun.",
+      dailyLimit: "Dosegli ste današnjo omejitev AI za svoj paket.",
+      signIn: "Vaša seja je potekla. Prijavite se znova.",
+    },
     rag: {
       title: "Pridobljeni pravni viri",
       articleSingular: "člen",
@@ -459,6 +487,10 @@ export const slMessages: Messages = {
         searchFailed: "Iskanje ni uspelo. Poskusite znova.",
         incomplete:
           "Nekateri viri se niso končali pravočasno. To so rezultati, ki so bili pridobljeni.",
+        unavailable:
+          "Del iskanja trenutno ni na voljo. Prikazani so zadetki iskanja po ključnih besedah, zato lahko nekatere pomembne določbe manjkajo.",
+        partlyFailed:
+          "Nekaterih virov ni bilo mogoče preiskati. Prikazani so najdeni zadetki.",
         historyFailed: "Ni mogoče naložiti nedavnih iskanj.",
         saveFailed: "Ni mogoče shraniti raziskave.",
         deleteFailed: "Ni mogoče izbrisati raziskave.",
@@ -1619,9 +1651,16 @@ export const slMessages: Messages = {
       },
       uploader: {
         title: "Povlecite in spustite dokument sem",
-        subtitle: "PDF, DOCX ali TXT do 5MB.",
+        subtitle: "PDF, DOCX ali TXT. Prebere se prvih {limit} znakov.",
         chooseFile: "Izberi datoteko",
         extracting: "Izvlečem besedilo...",
+      },
+      tooLong: {
+        title: "Prebranih bo samo prvih {limit} znakov, od skupno {length}",
+        body:
+          "Preostali del dokumenta ne bo analiziran. Lahko nadaljujete ali pa iz spodnjega besedila najprej izbrišete, česar ni treba pregledati. Nič še ni bilo poslano.",
+        submit: "Analiziraj prvih {limit} znakov",
+        resultNote: "Analiziranih je bilo samo prvih {limit} znakov, od skupno {length}.",
       },
       form: {
         jurisdiction: {

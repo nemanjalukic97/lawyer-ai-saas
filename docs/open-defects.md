@@ -55,3 +55,147 @@ A synthetic check, meaning a scheduled small call that alerts when it fails, wou
 ### 4. Source previews show untranslated text with no message
 
 When translation fails, `app/api/translate-rag-previews/route.ts` returns 502 `translation_failed`. `components/RagSourcesPanel.tsx` (request at line 60) ignores the status and keeps the original excerpt. The lawyer is not told that the text is untranslated or why.
+
+## The limitation guard reads a correct split answer as a conclusion
+
+Recorded 2026-12-23. Fixed for the readings below the same day, with the nearest wrong answer pinned beside each in `lib/predictionLimitation.overrejection.test.ts`. The rows for RS-D#2 and RS-D#3 name the wrong sentence: the trigger was a reported ruling ("Sud je potvrdio odbijanje zahtjeva zbog zastarjelosti u predmetu…"), not the denial.
+
+When two limitation periods apply and the facts settle only one, the right answer is split: one period has not run, the other cannot be decided without a missing date, so the outcome is open. The guard (`checkLimitationIssues` in `lib/predictionLimitation.ts`) reads the sentence about the settled period as the conclusion about the whole claim, rejects the answer twice, and the lawyer gets the fallback instead of a correct answer.
+
+Seen in gpt-6.2-sol's tuned run of 2026-12-22 (63 predictions, test cases). All 4 of its fallbacks were this defect. In each case the 3-year period from knowledge had not run and the 5-year period could not be decided, because the facts do not give the date the damage arose. The final attempts were read by hand and all four were correct.
+
+| Case | Guard's reason | What the answer says | What the guard did not read |
+| --- | --- | --- | --- |
+| RS-D#1 | `expired`, `not_barred_missing` | "Prigovor zastarjelosti nije osnovan u pogledu roka od 3 godine…" and, about the other period, "rok od 5 godina bio istekao" | The next sentence: the final outcome cannot be determined |
+| RS-D#2 | `barred_arith` (that it concluded barred) | "Tužbeni zahtjev ne bi trebalo odbiti zbog isteka subjektivnog roka…" | The sentence denies that this period bars the claim, and the answer leaves the outcome open |
+| RS-D#3 | `barred_arith` (that it concluded barred) | "Prigovor zastarjelosti nije osnovan po subjektivnom roku…" | "ne može se zaključiti da je potraživanje zastarjelo": a denial, not a conclusion |
+| HRV-D#3 | `not_barred_missing` | "Prigovor zastare nije osnovan u odnosu na rok od 3 godine…" | The next sentence: the final outcome cannot be determined |
+
+Two separate misreadings:
+
+1. **Scope.** "Not founded as regards the 3-year period" is taken as "not barred". `isUnhedgedNotBarred` tests one sentence at a time and has no notion of a conclusion limited to one period.
+2. **Negation.** "It should not be rejected because the period ran out" and "it cannot be concluded that the claim is barred" are taken as "barred".
+
+It also costs time where it does not end in a fallback: `expired` (8) and `barred_arith` (4) rejected first attempts in FBIH-C, HRV-D, RS-D and SLO-D in the same run, not all read by hand. Each rejection is a second full model call.
+
+A fix has to keep the guard's purpose. An answer that says "not barred" on one period and stays silent about the other is still wrong and must still be rejected; what makes these four right is that they say the other period is open.
+
+Seen again in gpt-6-luna's run of 2026-12-23: 4 of its 8 fallbacks (HRV-D#1, HRV-D#2, RS-D#1, RS-D#3) are this defect. The other 4 also follow answers that read as correct.
+
+## The limitation guard missed a wrong "barred", in all six languages
+
+Recorded and fixed 2026-12-23. Live on gpt-4o until then.
+
+**The rule it broke is not new.** On 7 December we wrote: "Negations now match whole words only" (`docs/prediction-start-dates-results-2026-12-07.md`, "The two gaps, closed", 1), after "nije" was found inside "najvjerovatnije". It was applied to the negations and not to the hedge list of the same guard. There `če\s` ("if") matched the end of "Sodišče" and `ako\s` the end of any word ending in "ako", so "Sodišče bo zavrnilo zahtevek zaradi zastaranja" counted as hedged and passed. The rule covers every word list the guard reads, not negations only.
+
+Separately, each of the other five languages had wordings the guard did not read ("Nastupila je zastarelost", "Zastara je nastupila", "Prigovor zastarjelosti će uspjeti", "barred by the statute of limitations", …). All probed forms are pinned in `lib/predictionLimitation.underrejection.test.ts`. A wording outside that list can still be missed.
+
+Reading them exposed another fault: a date written "1. 9. 2023" or "1. septembra 2023" was not found, so a right answer that named its start date was sent back for not naming it. Fixed with it.
+
+The prompt contradicted the guard: it asked for the outcome "in words only", and the guard rejects a "barred" that names no start date. In gpt-4o's baseline of 2026-12-21, 4 of the 29 rejected first attempts were for that reason, and 2 of them ended in the fallback. The prompt now asks for the date. Its effect on gpt-4o's answers has not been measured.
+
+Replay on 607 older gpt-4o answers (1,214 checks): of the old guard's 579 rejections 576 stand; the 3 freed conclude "barred" correctly and name the start date.
+
+Left: a commercial case whose facts say "v eni dobavi" is not recognised as one delivery (only "ena / eno dobavo" is), so a right "barred" there is sent back. "Vrhovni sud …, broj …, odbio je …, da je zahtjev zastario", with no other words between, is still read as this answer's own conclusion.
+
+## No user script preference exists
+
+Recorded 2026-12-23. The app stores a language (`en`, `sr`, `bs`, `hr`, `sl`, `me`), not a script, so "convert the answer to the user's script" is not available today. Converting every prediction to Latin was tried on the branch and removed: it also rewrote quoted statute text, and a transliterated quote is no longer the statute's words. A Serbian answer can therefore quote a statute in Cyrillic inside Latin text.
+
+## Slovenian employment contract: the "blank unless named" rule is in the prompt only
+
+Recorded 2026-12-24.
+
+ZDR-1, 31. člen, odst. 2 lets 8 obligatory items be replaced by a reference to laws, collective agreements or the employer's acts. The prompt used to allow that or `{{blank}}` without saying which, and gpt-6.2-sol gave 4 blank / 8 by reference in one run and 11 / 1 in the next, from an identical prompt. The prompt now allows a reference only where the lawyer's own input names the agreement or act: a reference asserts that the agreement covers this employer, which the details do not show, and it reads as finished where a blank is seen.
+
+Measured on gpt-6.2-sol, low effort: 12 blank / 0 by reference in 3 of 3 runs. With a collective agreement named by the lawyer, one run: 2 by reference, both to that agreement. The drafting prompts of the other six jurisdictions are byte-identical to before, and so is the outcome of every item in one run each. **Not measured on gpt-4o.**
+
+**What is left:** the program does not enforce it. `decideChecklist` still accepts any reference of an allowed kind for those 8 items, so a draft that broke the rule would be shown under "Urejeno s sklicevanjem na drug akt" and not sent back.
+
+This differs from invented values (E10), which have both: the prompt forbids them, and the program compares every stated value with the lawyer's input, marks the rest "unverified", asks for one redraft and shows the lawyer what remains. The Slovenian rule has the prompt and nothing behind it.
+
+## The 55-second contract deadline has fired, and an invented term stayed in the contract
+
+Recorded 2026-12-24. Not fixed.
+
+**Correction.** The descriptions of PR 7 and PR 8 say the 55-second deadline "has never fired in a real run". That is no longer true. This register did not carry the line.
+
+**What happened.** 24 December 2026, a measurement run of the route's own functions on gpt-6.2-sol with invented parties, not a lawyer's contract. Slovenian employment contract, collective agreement named in the lawyer's instructions:
+
+1. The first draft said "Plačilno obdobje je en mesec". Nobody gave a pay period.
+2. The program marked it "unverified" and asked for a redraft, which came back in 13.7 s with the pay period left blank, as it should be.
+3. The check of that redraft was cut off when the 55 seconds ran out. An unchecked redraft is not used, so the first draft was returned, with the invented pay period in it.
+
+The panel names the term to the lawyer as not coming from their input. That is the only thing left between it and a signed contract.
+
+**Why now.** gpt-6.2-sol's slower calls made a dormant failure live. A contract that needs a redraft makes four calls: draft, check, redraft, check.
+
+| | gpt-4o, 21 December | gpt-6.2-sol, 22 to 24 December |
+| --- | --- | --- |
+| Without a redraft, slowest | 16 s | 38 s |
+| With a redraft | 27 s (1 contract) | 51 s, and cut off at 55 s (2 contracts) |
+
+The two gpt-6.2-sol contracts with a redraft ran while two others were being drafted, which may have slowed them; the 38 s one ran alone.
+
+So on gpt-6.2-sol a redraft, which exists to remove invented or missing terms, has little or no time to finish. gpt-6.2-sol has answered in production since PR 27 (`973cace`).
+
+## The limitation guard still misreads some right answers outside the outcome section
+
+Recorded 2026-12-23. Not fixed.
+
+The guard reads the whole answer, not only its outcome section. Fixed the same day: a period named before "če", "ako" or "ukoliko" was joined to a verb inside the condition ("po 3-letnem roku uspe, če se izkaže, da je … že potekel 5-letni rok"), and the right answer was sent back.
+
+**Why the reading was not limited to the outcome section.** Of the 87 answers PR 24 stopped sending back, that limit alone would have freed 33; the other 54 were misread inside the outcome section. It would also let through 4 older gpt-4o answers (SLO-C once, RS-C three times) that leave the outcome open and then advise as if the claim were barred.
+
+**What stays misread:** 22 stored right answers, 4 from gpt-6.2-sol before tuning and 18 from gpt-6-luna. None in gpt-4o's baseline or in tuned sol's 155 answers. The wordings:
+
+- "ne može se isključiti da je petogodišnji rok istekao" and "ne pokazuju da je … istekao";
+- "datum isteka trogodišnjeg roka", which only names a date;
+- "rok je istekao 1.12.2026." where that date is after the filing and the sentence does not say so;
+- Brčko answers saying that no conclusion is possible.
+
+Cost: one retry each, and the fallback if the second answer does it again.
+
+## Croatian motor insurance act: rows numbered by position, not by article
+
+Recorded 2026-12-23. Not fixed, no data changed.
+
+Zakon o obveznim osiguranjima u prometu (`legal_articles`, croatia, 41 rows, all `is_excerpt = true`). `article_num` is the position of the text chunk, not the article:
+
+| Row id | Stored as | Its text is headed |
+| --- | --- | --- |
+| `47455e88-4a30-4e78-9ca4-7bff947c4a1d` | 14 | Članak 24. |
+| `abeaf4dc-b9cb-4f8e-84be-da551dbabdef` | 18 | Članak 31., 32. |
+| `5883dfc7-4fa3-4a47-8b53-e3220545c125` | 30 | Članak 50., 51., 52. |
+
+In only 3 of the 41 rows is the stored number among the row's own headings. A model that reads the text and cites the right article is marked invalid by `validateCitations`, which compares with the stored number: 3 answers in luna's second run of 2026-12-23 (HRV-D#1: 24; HRV-D#2: 24 and 50; HRV-D#3: 24).
+
+## Still to do before gpt-4o and gpt-4o-mini shut down (14 January 2027)
+
+Recorded 2026-12-23. gpt-6.2-sol is the decision for gpt-4o. Not done:
+
+- **gpt-4o-mini has no replacement chosen** and stops the same day. It is used by `lib/distillCaseInstitutes.ts` in every prediction, and by the article builders and the template translator.
+- **Document analysis, redline and source-preview translation have no comparison with gpt-4o.** They go through `callAI`, so they switched with the model string. Smoke test on gpt-6.2-sol, 2026-12-24, two short invented contracts: 6 of 6 calls finished within the token cap and parsed. Translation took 7 to 8 s, redline 23 and 28 s, document analysis 39 and 44 s with retrieval. The content of the answers was not assessed. A gpt-4o baseline can only be taken before the shutdown.
+
+## Document analysis runs close to the 60-second limit
+
+Recorded 2026-12-24. Not fixed, no limit changed.
+
+One invented software contract of 43,894 characters, on gpt-6.2-sol through the route's own functions, run three times from a local machine: **46.8, 50.7 and 44.4 s** against the route's 60 s. All seven sections were present each time.
+
+| Run | Retrieval | Model | Total |
+| --- | --- | --- | --- |
+| 1 | 12.2 s | 34.6 s | 46.8 s |
+| 2 | 10.9 s | 39.8 s | 50.7 s |
+| 3 | 9.8 s | 34.6 s | 44.4 s |
+
+- **A longer document does not take longer.** The page cuts the text to 12,000 characters before sending it, so this is the largest input there is.
+- **The length of the answer decides.** The model writes about 55 to 60 tokens a second and may write 4,000, which alone is about 70 s. After 11 s of retrieval, an answer of roughly 2,700 tokens reaches the limit. These three were about 1,900 to 2,300.
+- **About 8 s of each run is the case-law search**, whose keyword part hits its own 8 s limit.
+- This path has no deadline of its own. At 60 s the platform stops it, with no log line and no alert.
+
+## Document analysis and redline read only the first 12,000 characters
+
+Recorded 2026-12-24. Not fixed, and not caused by the model change.
+
+`DocumentAnalysisPage.tsx` and `RedlinePageClient.tsx` cut the extracted text at 12,000 characters and append "[Document truncated for AI analysis due to length.]" in English. Of the 43,894-character contract above, 73% is never read. Redline keeps the cut text as its original text, so the downloaded DOCX would also end there; that was read in the code, not tried.

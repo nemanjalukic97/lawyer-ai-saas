@@ -1,5 +1,7 @@
 import OpenAI from "openai"
 
+import { reportOpenAIFailure } from "./openaiFailure"
+
 import type { DistillLog, DistillSkipReason } from "./legalRag"
 
 export const DISTILL_TIMEOUT_MS = 4000
@@ -151,6 +153,7 @@ export async function distillCaseInstitutes(args: {
       latencyMs: Date.now() - started,
     }
   } catch (err) {
+    reportOpenAIFailure(err, "distill")
     const aborted =
       controller.signal.aborted ||
       (err instanceof Error && err.name === "AbortError")

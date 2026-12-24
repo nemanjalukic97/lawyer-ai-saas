@@ -11,7 +11,7 @@
  * debounce. The facts are never logged.
  */
 import { NextRequest } from "next/server"
-import { callAI } from "@/lib/openai"
+import { callAI, CHAT_MODEL } from "@/lib/openai"
 import { createClient } from "@/lib/supabase/server"
 import { getSubscriptionContextForUser } from "@/app/(app)/dashboard/lib/getEntitlementPlan"
 import type { TablesInsert } from "@/lib/supabase/types"
@@ -25,8 +25,6 @@ import {
 import { parseCaseDates } from "@/lib/predictionLimitation"
 
 export const maxDuration = 20
-
-const MODEL = "gpt-4o" // lib/openai.ts callAI
 
 const MAX_CHARS = 8000
 
@@ -65,7 +63,6 @@ export async function POST(req: NextRequest) {
         userPrompt: buildClaimKindUserPrompt(facts, context),
         maxTokens: 450,
         jsonMode: true,
-        temperature: 0,
       })
       usage = { tokensUsed, costUsd }
       // A start date after the filing date is not a start date.
@@ -88,7 +85,7 @@ export async function POST(req: NextRequest) {
         cost_usd: usage?.costUsd ?? null,
         entity_type: null,
         entity_id: null,
-        model_used: MODEL,
+        model_used: CHAT_MODEL,
         // usage_date is GENERATED ALWAYS ((created_at)::date): do not pass it.
         metadata: { outcome: result.kind ?? "withheld", withheld: result.withheld, ms, jurisdiction, ...(result.report ?? {}), dateRoles: Object.keys(result.dates ?? {}) },
       }

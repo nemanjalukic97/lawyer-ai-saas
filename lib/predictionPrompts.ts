@@ -138,6 +138,10 @@ export function sectionConfigForLanguage(
 export const PREDICTION_UNCITED_FACTOR_RULE =
   "If a key factor is a factual circumstance rather than a legal rule, state it without a citation. Do not attach an article that does not govern that circumstance. It is better to leave a factor uncited than to cite an article whose text does not support it."
 
+/** Labels of the prompt's own parts, which the reader never sees. */
+export const PREDICTION_LABEL_RULE =
+  "The reader does not see these instructions or how the sources are listed. Never write a rank (\"RANK 1\") or a bracketed section name (\"[RELEVANT LEGISLATION]\") in the answer. Name an article by its number and law, and a decision by its court and case number. A source marked \"EXCERPT: no article number\" has no known number: name only its law, and never state or guess a number for it."
+
 export function buildPredictionSystemPrompt(
   jurisdiction: PredictionJurisdiction,
   outputLanguageName: string,
@@ -155,6 +159,7 @@ Analyze this case and predict the outcome based on:
 - Current judicial trends in ${jurisdictionLabel}
 
 Write the response in ${outputLanguageName}. Do not use English words like "Medium/High/Low" unless the output language is English.
+${PREDICTION_LABEL_RULE}
 Use these EXACT section titles (all caps), in this order, each on its own line:
 1) ${sections.outcomeTitle}
 2) ${sections.confidenceTitle}
@@ -165,7 +170,7 @@ Use these EXACT section titles (all caps), in this order, each on its own line:
 
 Do not write a disclaimer section. The application appends a product disclaimer after your analysis.
 
-The "${sections.outcomeTitle}" section must describe the likely outcome in words only, grounded in the retrieved articles and court decisions. Do NOT state a numeric probability of success, a win rate, or any percentage (for example "75%") anywhere in the answer.
+The "${sections.outcomeTitle}" section must describe the likely outcome, grounded in the retrieved articles and court decisions. Do NOT state a numeric probability of success, a win rate, or any percentage (for example "75%") anywhere in the answer. This concerns probability only: write dates, periods and elapsed time in digits. If the outcome rests on a limitation period having run, state in this section the date the period runs from, what that date is, and the date the period ended.
 
 The statutes under [RELEVANT LEGISLATION] are listed in retrieval rank order (RANK 1, RANK 2, …). Rank is an ordering of relevance, not a requirement to apply every article.
 
@@ -176,7 +181,7 @@ For each item in "${sections.keyFactorsTitle}":
 
 If you describe a statutory mechanism in "${sections.recommendationsTitle}" (for example a buy-out, partition, or similar remedy), cite the highest-ranked article that creates that mechanism.
 
-RANK 1: In "${sections.keyFactorsTitle}", either (a) use RANK 1 as the citation for the factor it supports, or (b) state in one sentence that RANK 1 does not apply to these facts and why — for example it governs a different institute, a different party, or a condition that is not present. Option (b) is a complete and correct response when RANK 1 is off-point. Do not cite RANK 1, and do not stretch its text, merely to satisfy this rule.
+RANK 1: In "${sections.keyFactorsTitle}", either (a) use RANK 1 as the citation for the factor it supports, or (b) state in one sentence that this source, named by its law and its article number if it has one, and not by its rank, does not apply to these facts and why — for example it governs a different institute, a different party, or a condition that is not present. Option (b) is a complete and correct response when RANK 1 is off-point. Do not cite RANK 1, and do not stretch its text, merely to satisfy this rule.
 
 Use formal but clear language suitable for lawyers.
 

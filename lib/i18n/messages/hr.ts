@@ -100,6 +100,12 @@ export const hrMessages: Messages = {
       },
       upload: {
         label: "Učitaj ugovor",
+        limit: "PDF ili DOCX, do {limit} znakova teksta",
+      },
+      tooLong: {
+        title: "Ugovor je predugačak za redlajnanje",
+        body:
+          "Duljina ugovora u znakovima je {length}, a granica je {limit}. Ništa nije poslano i kvota nije potrošena. Skraćeni ugovor bio bi vraćen nepotpun, pa redlajnanje za njega nije dostupno.",
       },
       instructions: {
         label: "Upute za redlajnanje (opcionalno)",
@@ -123,6 +129,20 @@ export const hrMessages: Messages = {
         replacements: "Zamjene",
         position: "poz",
         scrollHint: "Skrolajte za sve izmjene",
+      },
+      unplaced: {
+        title: "Izmjene kojih nema u dokumentu: {count}",
+        body:
+          "Njihovo mjesto nije se moglo pouzdano odrediti, pa ih nema ni u pregledu ni u preuzetom DOCX-u, čak i ako ih prihvatite. Ako su vam potrebne, unesite ih ručno.",
+        notFound: "ovaj tekst nije pronađen u ugovoru",
+        ambiguous:
+          "ovaj se tekst u ugovoru pojavljuje više puta i nije sigurno na koje se mjesto izmjena odnosi",
+        atStart:
+          "prijedlog upućuje na sam početak ugovora, pa njegovo mjesto nije sigurno",
+        overlap: "preklapa se s drugom prihvaćenom izmjenom",
+        invalid: "prijedlog je nepotpun ili nema ispravan položaj",
+        original: "Izvorni tekst",
+        suggested: "Predloženi tekst",
       },
       sessions: {
         title: "Prethodne sesije",
@@ -325,6 +345,14 @@ export const hrMessages: Messages = {
         signing: "Potpisivanje…",
       },
     },
+    aiErrors: {
+      unavailable: "AI servis trenutačno nije dostupan. Ništa nije generirano. Pokušajte ponovno kasnije.",
+      timeout: "Obrada je trajala predugo i prekinuta je. Pokušajte ponovno.",
+      failed: "AI zahtjev nije uspio. Pokušajte ponovno.",
+      planRequired: "Za ovu funkciju potreban je plaćeni plan. Nadogradite plan u odjeljku Naplata.",
+      dailyLimit: "Dosegnuli ste današnji AI limit za svoj plan.",
+      signIn: "Vaša je sesija istekla. Prijavite se ponovno.",
+    },
     rag: {
       title: "Dohvaćeni pravni izvori",
       articleSingular: "članak",
@@ -459,6 +487,10 @@ export const hrMessages: Messages = {
         searchFailed: "Pretraga nije uspjela. Pokušajte ponovo.",
         incomplete:
           "Neki izvori nisu dovršeni na vrijeme. Ovo su rezultati koji su dohvaćeni.",
+        unavailable:
+          "Dio pretraživanja trenutačno nije dostupan. Prikazani su rezultati pretraživanja po ključnim riječima, pa neke relevantne odredbe mogu nedostajati.",
+        partlyFailed:
+          "Neke izvore nije bilo moguće pretražiti. Prikazani su rezultati koji su pronađeni.",
         historyFailed: "Nije moguće učitati nedavne pretrage.",
         saveFailed: "Nije moguće spremiti istraživanje.",
         deleteFailed: "Nije moguće obrisati istraživanje.",
@@ -2151,9 +2183,16 @@ export const hrMessages: Messages = {
       },
       uploader: {
         title: "Povucite i ispustite dokument ovdje",
-        subtitle: "PDF, DOCX ili TXT do 5MB.",
+        subtitle: "PDF, DOCX ili TXT. Čita se prvih {limit} znakova.",
         chooseFile: "Odaberi datoteku",
         extracting: "Izdvajam tekst...",
+      },
+      tooLong: {
+        title: "Bit će pročitano samo prvih {limit} znakova, od ukupno {length}",
+        body:
+          "Ostatak dokumenta neće biti analiziran. Možete nastaviti ili prvo iz teksta ispod izbrisati ono što ne treba provjeravati. Još ništa nije poslano.",
+        submit: "Analiziraj prvih {limit} znakova",
+        resultNote: "Analizirano je samo prvih {limit} znakova, od ukupno {length}.",
       },
       form: {
         jurisdiction: {

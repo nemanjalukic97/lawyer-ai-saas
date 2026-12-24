@@ -100,6 +100,12 @@ export const enMessages: Messages = {
       },
       upload: {
         label: "Upload contract",
+        limit: "PDF or DOCX, up to {limit} characters of text",
+      },
+      tooLong: {
+        title: "This contract is too long to redline",
+        body:
+          "It has {length} characters and the limit is {limit}. Nothing was sent and none of your quota was used. A cut contract would come back incomplete, so redlining is not available for it.",
       },
       instructions: {
         label: "Redlining instructions (optional)",
@@ -123,6 +129,20 @@ export const enMessages: Messages = {
         replacements: "Replacements",
         position: "pos",
         scrollHint: "Scroll to see all changes",
+      },
+      unplaced: {
+        title: "Changes not in the document: {count}",
+        body:
+          "Their place could not be determined with certainty, so the preview and the downloaded DOCX do not contain them, even if you accept them. Enter them by hand if you need them.",
+        notFound: "this text was not found in the contract",
+        ambiguous:
+          "this text appears more than once in the contract and it is not certain which one is meant",
+        atStart:
+          "the suggestion points to the very start of the contract, so its place is not certain",
+        overlap: "it overlaps another accepted change",
+        invalid: "the suggestion is incomplete or has no valid position",
+        original: "Original text",
+        suggested: "Suggested text",
       },
       sessions: {
         title: "Past Sessions",
@@ -325,6 +345,14 @@ export const enMessages: Messages = {
         signing: "Signing…",
       },
     },
+    aiErrors: {
+      unavailable: "The AI service is currently unavailable. Nothing was generated. Please try again later.",
+      timeout: "Processing took too long and was stopped. Please try again.",
+      failed: "The AI request failed. Please try again.",
+      planRequired: "This feature requires a paid plan. Upgrade from Billing to continue.",
+      dailyLimit: "You have reached today's AI limit for your plan.",
+      signIn: "Your session has expired. Please log in again.",
+    },
     rag: {
       title: "Legal sources retrieved",
       articleSingular: "article",
@@ -459,6 +487,10 @@ export const enMessages: Messages = {
         searchFailed: "Search failed. Please try again.",
         incomplete:
           "Some sources did not finish in time. These are the results that were retrieved.",
+        unavailable:
+          "Part of the search is currently unavailable. These are keyword search results, so some relevant provisions may be missing.",
+        partlyFailed:
+          "Some sources could not be searched. These are the results that were found.",
         historyFailed: "Could not load recent searches.",
         saveFailed: "Could not save research session.",
         deleteFailed: "Could not delete research session.",
@@ -1175,9 +1207,16 @@ export const enMessages: Messages = {
       },
       uploader: {
         title: "Drag & drop a document here",
-        subtitle: "PDF, DOCX, or TXT up to 5MB.",
+        subtitle: "PDF, DOCX or TXT. The first {limit} characters are read.",
         chooseFile: "Choose file",
         extracting: "Extracting text...",
+      },
+      tooLong: {
+        title: "Only the first {limit} of {length} characters will be read",
+        body:
+          "The rest of the document will not be analyzed. You can continue, or first delete from the text below whatever does not need review. Nothing has been sent yet.",
+        submit: "Analyze the first {limit} characters",
+        resultNote: "Only the first {limit} of {length} characters were analyzed.",
       },
       form: {
         jurisdiction: {
