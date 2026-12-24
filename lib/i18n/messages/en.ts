@@ -130,6 +130,20 @@ export const enMessages: Messages = {
         position: "pos",
         scrollHint: "Scroll to see all changes",
       },
+      unplaced: {
+        title: "Changes not in the document: {count}",
+        body:
+          "Their place could not be determined with certainty, so the preview and the downloaded DOCX do not contain them, even if you accept them. Enter them by hand if you need them.",
+        notFound: "this text was not found in the contract",
+        ambiguous:
+          "this text appears more than once in the contract and it is not certain which one is meant",
+        atStart:
+          "the suggestion points to the very start of the contract, so its place is not certain",
+        overlap: "it overlaps another accepted change",
+        invalid: "the suggestion is incomplete or has no valid position",
+        original: "Original text",
+        suggested: "Suggested text",
+      },
       sessions: {
         title: "Past Sessions",
         empty: "No saved sessions yet.",

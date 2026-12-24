@@ -130,6 +130,20 @@ export const bsMessages: Messages = {
         position: "poz",
         scrollHint: "Skrolujte da vidite sve izmjene",
       },
+      unplaced: {
+        title: "Izmjene kojih nema u dokumentu: {count}",
+        body:
+          "Njihovo mjesto nije se moglo pouzdano odrediti, pa ih nema ni u pregledu ni u preuzetom DOCX-u, čak i ako ih prihvatite. Ako su vam potrebne, unesite ih ručno.",
+        notFound: "ovaj tekst nije pronađen u ugovoru",
+        ambiguous:
+          "ovaj tekst se u ugovoru pojavljuje više puta i nije sigurno na koje mjesto se izmjena odnosi",
+        atStart:
+          "prijedlog upućuje na sam početak ugovora, pa njegovo mjesto nije sigurno",
+        overlap: "preklapa se s drugom prihvaćenom izmjenom",
+        invalid: "prijedlog je nepotpun ili nema ispravnu poziciju",
+        original: "Izvorni tekst",
+        suggested: "Predloženi tekst",
+      },
       sessions: {
         title: "Prethodne sesije",
         empty: "Nema sačuvanih sesija.",
