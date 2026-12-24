@@ -100,6 +100,12 @@ export const slMessages: Messages = {
       },
       upload: {
         label: "Naloži pogodbo",
+        limit: "PDF ali DOCX, do {limit} znakov besedila",
+      },
+      tooLong: {
+        title: "Pogodba je predolga za redlajniranje",
+        body:
+          "Dolžina pogodbe v znakih je {length}, omejitev pa je {limit}. Nič ni bilo poslano in kvota ni bila porabljena. Skrajšana pogodba bi bila vrnjena nepopolna, zato redlajniranje zanjo ni na voljo.",
       },
       instructions: {
         label: "Navodila za redlajniranje (neobvezno)",
@@ -1631,9 +1637,16 @@ export const slMessages: Messages = {
       },
       uploader: {
         title: "Povlecite in spustite dokument sem",
-        subtitle: "PDF, DOCX ali TXT do 5MB.",
+        subtitle: "PDF, DOCX ali TXT. Prebere se prvih {limit} znakov.",
         chooseFile: "Izberi datoteko",
         extracting: "Izvlečem besedilo...",
+      },
+      tooLong: {
+        title: "Prebranih bo samo prvih {limit} znakov, od skupno {length}",
+        body:
+          "Preostali del dokumenta ne bo analiziran. Lahko nadaljujete ali pa iz spodnjega besedila najprej izbrišete, česar ni treba pregledati. Nič še ni bilo poslano.",
+        submit: "Analiziraj prvih {limit} znakov",
+        resultNote: "Analiziranih je bilo samo prvih {limit} znakov, od skupno {length}.",
       },
       form: {
         jurisdiction: {

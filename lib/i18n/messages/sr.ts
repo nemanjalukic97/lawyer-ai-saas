@@ -100,6 +100,12 @@ export const srMessages: Messages = {
       },
       upload: {
         label: "Otpremi ugovor",
+        limit: "PDF ili DOCX, do {limit} karaktera teksta",
+      },
+      tooLong: {
+        title: "Ugovor je predugačak za redlajning",
+        body:
+          "Dužina ugovora u karakterima je {length}, a granica je {limit}. Ništa nije poslato i kvota nije potrošena. Skraćen ugovor bi bio vraćen nepotpun, pa redlajning za njega nije dostupan.",
       },
       instructions: {
         label: "Uputstva za redlajning (opciono)",
@@ -1632,9 +1638,16 @@ export const srMessages: Messages = {
       },
       uploader: {
         title: "Prevucite i pustite dokument ovdje",
-        subtitle: "PDF, DOCX ili TXT do 5MB.",
+        subtitle: "PDF, DOCX ili TXT. Čita se prvih {limit} karaktera.",
         chooseFile: "Izaberite fajl",
         extracting: "Izdvajam tekst...",
+      },
+      tooLong: {
+        title: "Biće pročitano samo prvih {limit} karaktera, od ukupno {length}",
+        body:
+          "Ostatak dokumenta neće biti analiziran. Možete nastaviti ili prvo iz teksta ispod obrisati ono što ne treba proveravati. Još ništa nije poslato.",
+        submit: "Analiziraj prvih {limit} karaktera",
+        resultNote: "Analizirano je samo prvih {limit} karaktera, od ukupno {length}.",
       },
       form: {
         jurisdiction: {
