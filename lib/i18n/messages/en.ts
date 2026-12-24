@@ -131,10 +131,14 @@ export const enMessages: Messages = {
         scrollHint: "Scroll to see all changes",
       },
       unplaced: {
-        title: "Accepted changes not in the document: {count}",
+        title: "Changes not in the document: {count}",
         body:
-          "They could not be placed, so the preview and the downloaded DOCX do not contain them. Enter them by hand if you need them.",
+          "Their place could not be determined with certainty, so the preview and the downloaded DOCX do not contain them, even if you accept them. Enter them by hand if you need them.",
         notFound: "this text was not found in the contract",
+        ambiguous:
+          "this text appears more than once in the contract and it is not certain which one is meant",
+        atStart:
+          "the suggestion points to the very start of the contract, so its place is not certain",
         overlap: "it overlaps another accepted change",
         invalid: "the suggestion is incomplete or has no valid position",
         original: "Original text",

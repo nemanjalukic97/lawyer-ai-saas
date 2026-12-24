@@ -30,6 +30,10 @@ export type Segment =
 export type UnplacedReason =
   /** The text to change does not stand in the contract, letter for letter. */
   | "notFound"
+  /** It stands there more than once and the position does not say which one is meant. */
+  | "ambiguous"
+  /** An addition at the very start: what the model gives when it has no place for it. */
+  | "atStart"
   /** Another accepted change already covers that text. */
   | "overlap"
   /** The change has nothing to insert or remove, or its position is not in the text. */
@@ -40,22 +44,78 @@ export type UnplacedChange = { change: RedlineChange; reason: UnplacedReason }
 export type RedlineResult = {
   segments: Segment[]
   finalText: string
-  /** Accepted changes that are NOT in `finalText`. The lawyer has to be told. */
+  /**
+   * Changes that are not in the preview or in `finalText`. The lawyer has to be told.
+   * Undecided ones are listed too, except an overlap, which exists only once both are accepted.
+   */
   unplaced: UnplacedChange[]
 }
 
 type Span = { start: number; end: number; change: RedlineChange }
 type Insertion = { at: number; text: string; change: RedlineChange }
 
-/** Start of the occurrence of `needle` closest to `position`; the earlier one on a tie. */
-export function nearestOccurrence(text: string, needle: string, position: number): number {
-  if (!needle) return -1
-  let best = -1
-  for (let i = text.indexOf(needle); i !== -1; i = text.indexOf(needle, i + 1)) {
-    if (best !== -1 && Math.abs(i - position) >= Math.abs(best - position)) break
-    best = i
+/**
+ * How far from the start of a repeated text the position may be and still name it.
+ *
+ * In the saved redlines the position of a text that stands once was either off by
+ * 1 character or by 1,417 to 1,984, in a contract of 3,624. So it is either a real
+ * index or no information at all. 10 accepts the first kind, and leaves a stray
+ * position about a 0.6% chance (21 in 3,624) of naming a given wrong occurrence.
+ */
+export const REPEATED_TEXT_BOUND = 10
+
+/**
+ * Start of the text a change is about. A text that stands once needs no position.
+ * One that is repeated is never matched to the nearest: the wrong article is worse
+ * than no change.
+ */
+export function locate(
+  text: string,
+  needle: string,
+  position: number
+): number | "notFound" | "ambiguous" {
+  const starts: number[] = []
+  for (let i = text.indexOf(needle); i !== -1; i = text.indexOf(needle, i + 1)) starts.push(i)
+  if (starts.length === 0) return "notFound"
+  if (starts.length === 1) return starts[0]
+  // 0 is also what the model gives when it does not know, and -1 is unreadable: neither is "near".
+  const bound = position > 0 ? REPEATED_TEXT_BOUND : 0
+  const named = starts.filter((i) => Math.abs(i - position) <= bound)
+  return named.length === 1 ? named[0] : "ambiguous"
+}
+
+/**
+ * One item of the model's answer. Whatever holds any text is kept, so that it is
+ * placed or listed; a position that cannot be read becomes -1, which is no place.
+ */
+export function readChange(raw: unknown, newId: () => string): RedlineChange | null {
+  if (!raw || typeof raw !== "object") return null
+  const r = raw as Record<string, unknown>
+  const str = (v: unknown) => (typeof v === "string" ? v : "")
+  const original = str(r.original)
+  const suggested = str(r.suggested)
+  if (!original.trim() && !suggested.trim()) return null
+
+  const known = r.type === "addition" || r.type === "deletion" || r.type === "replacement"
+  const type = known
+    ? (r.type as ChangeType)
+    : !original.trim()
+      ? "addition"
+      : suggested.trim()
+        ? "replacement"
+        : "deletion"
+  const position =
+    typeof r.position === "number" || str(r.position).trim() ? Number(r.position) : NaN
+
+  return {
+    id: str(r.id).trim() || newId(),
+    type,
+    original,
+    suggested,
+    reason: str(r.reason),
+    position: Number.isFinite(position) ? Math.trunc(position) : -1,
+    accepted: null,
   }
-  return best
 }
 
 /** The first place at or after `position` where a new clause can stand. */
@@ -105,7 +165,7 @@ export function applyRedline(originalText: string, changes: RedlineChange[]): Re
   const ordered = [...accepted, ...pending]
 
   const reject = (change: RedlineChange, reason: UnplacedReason) => {
-    if (change.accepted === true) unplaced.push({ change, reason })
+    if (change.accepted === true || reason !== "overlap") unplaced.push({ change, reason })
   }
 
   for (const change of ordered) {
@@ -114,9 +174,9 @@ export function applyRedline(originalText: string, changes: RedlineChange[]): Re
       reject(change, "invalid")
       continue
     }
-    const start = nearestOccurrence(originalText, change.original, change.position)
-    if (start === -1) {
-      reject(change, "notFound")
+    const start = locate(originalText, change.original, change.position)
+    if (typeof start === "string") {
+      reject(change, start)
       continue
     }
     const end = start + change.original.length
@@ -134,6 +194,10 @@ export function applyRedline(originalText: string, changes: RedlineChange[]): Re
     const suggested = change.suggested.trim()
     if (!suggested || change.position < 0) {
       reject(change, "invalid")
+      continue
+    }
+    if (change.position === 0) {
+      reject(change, "atStart")
       continue
     }
     let at = findInsertionPoint(originalText, change.position)

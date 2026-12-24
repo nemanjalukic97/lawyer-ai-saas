@@ -131,10 +131,14 @@ export const srMessages: Messages = {
         scrollHint: "Skrolujte da vidite sve izmjene",
       },
       unplaced: {
-        title: "Prihvaćene izmene kojih nema u dokumentu: {count}",
+        title: "Izmene kojih nema u dokumentu: {count}",
         body:
-          "Nije bilo moguće odrediti njihovo mesto, pa ih nema ni u pregledu ni u preuzetom DOCX-u. Ako su vam potrebne, unesite ih ručno.",
+          "Njihovo mesto nije moglo pouzdano da se odredi, pa ih nema ni u pregledu ni u preuzetom DOCX-u, čak i ako ih prihvatite. Ako su vam potrebne, unesite ih ručno.",
         notFound: "ovaj tekst nije pronađen u ugovoru",
+        ambiguous:
+          "ovaj tekst se u ugovoru pojavljuje više puta i nije sigurno na koje mesto se izmena odnosi",
+        atStart:
+          "predlog upućuje na sam početak ugovora, pa njegovo mesto nije sigurno",
         overlap: "preklapa se sa drugom prihvaćenom izmenom",
         invalid: "predlog je nepotpun ili nema ispravnu poziciju",
         original: "Izvorni tekst",

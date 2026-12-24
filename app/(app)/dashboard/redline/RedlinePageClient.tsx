@@ -24,6 +24,7 @@ import {
 } from "@/lib/documentTextLimit"
 import {
   applyRedline,
+  readChange,
   type ChangeType,
   type RedlineChange,
   type UnplacedChange,
@@ -141,34 +142,12 @@ function extractJson(raw: string): string {
   return cleaned.slice(start, end + 1)
 }
 
-function normalizeChange(raw: any, index: number): RedlineChange | null {
-  if (!raw || typeof raw !== "object") return null
-
-  const type = raw.type as ChangeType
-  if (type !== "addition" && type !== "deletion" && type !== "replacement") return null
-
-  const original = typeof raw.original === "string" ? raw.original : ""
-  const suggested = typeof raw.suggested === "string" ? raw.suggested : ""
-  const reason = typeof raw.reason === "string" ? raw.reason : ""
-  const position = typeof raw.position === "number" ? raw.position : Number(raw.position)
-  if (!Number.isFinite(position)) return null
-
-  const id =
-    typeof raw.id === "string" && raw.id.trim()
-      ? raw.id.trim()
-      : typeof crypto !== "undefined" && "randomUUID" in crypto
-        ? crypto.randomUUID()
-        : `change_${index}_${Math.random().toString(16).slice(2)}`
-
-  return {
-    id,
-    type,
-    original,
-    suggested,
-    reason,
-    position: Math.trunc(position),
-    accepted: null,
-  }
+function normalizeChange(raw: unknown, index: number): RedlineChange | null {
+  return readChange(raw, () =>
+    typeof crypto !== "undefined" && "randomUUID" in crypto
+      ? crypto.randomUUID()
+      : `change_${index}_${Math.random().toString(16).slice(2)}`
+  )
 }
 
 function docxFromText(text: string): DocxDocument {
@@ -224,6 +203,7 @@ function UnplacedNotice({ unplaced }: { unplaced: UnplacedChange[] }) {
                 {change.suggested}
               </p>
             )}
+            {change.reason && <p className="mt-1 text-xs text-muted-foreground">{change.reason}</p>}
           </li>
         ))}
       </ul>
@@ -516,17 +496,7 @@ export default function RedlinePageClient({ selectedId }: { selectedId: string |
         if (!Array.isArray(parsed)) {
           throw new Error("No JSON array found in response")
         }
-        type ChangeObject = {
-          type: "addition" | "deletion" | "replacement"
-          position: number
-          [key: string]: unknown
-        }
-
-        const validChanges = (parsed as ChangeObject[]).filter(
-          (c: ChangeObject) => !(c.type === "addition" && c.position === 0)
-        )
-
-        arr = validChanges
+        arr = parsed
       } catch {
         throw new Error(
           "AI could not parse the document. Please try again or simplify your instructions."

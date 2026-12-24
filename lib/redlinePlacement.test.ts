@@ -5,7 +5,9 @@ import fs from "node:fs"
 import {
   applyRedline,
   findInsertionPoint,
-  nearestOccurrence,
+  locate,
+  readChange,
+  REPEATED_TEXT_BOUND,
   type RedlineChange,
   type Segment,
 } from "./redlinePlacement"
@@ -41,8 +43,7 @@ test("a repeated clause is changed in the article the position points at", () =>
       type: "replacement",
       original: TERM,
       suggested: "Rok plaćanja je 15 dana.",
-      // The model's index is rarely exact.
-      position: CONTRACT.lastIndexOf(TERM) - 12,
+      position: CONTRACT.lastIndexOf(TERM) - 1,
     }),
   ])
   const second = CONTRACT.lastIndexOf(TERM)
@@ -59,12 +60,54 @@ test("both occurrences can be changed, each to its own text", () => {
   assert.ok(finalText.includes("Član 3.\nTREĆI"))
 })
 
-test("nearest occurrence: exact, between, tie, none", () => {
-  assert.equal(nearestOccurrence("ab--ab--ab", "ab", 4), 4)
-  assert.equal(nearestOccurrence("ab--ab--ab", "ab", 99), 8)
-  assert.equal(nearestOccurrence("ab--ab--ab", "ab", 2), 0)
-  assert.equal(nearestOccurrence("ab--ab--ab", "x", 2), -1)
-  assert.equal(nearestOccurrence("ab", "", 0), -1)
+test("a repeated text is matched only within the bound, a single one from anywhere", () => {
+  const first = CONTRACT.indexOf(TERM)
+  const second = CONTRACT.lastIndexOf(TERM)
+  assert.equal(locate(CONTRACT, TERM, second - REPEATED_TEXT_BOUND), second)
+  assert.equal(locate(CONTRACT, TERM, second + REPEATED_TEXT_BOUND), second)
+  assert.equal(locate(CONTRACT, TERM, second - REPEATED_TEXT_BOUND - 1), "ambiguous")
+  assert.equal(locate(CONTRACT, TERM, first + REPEATED_TEXT_BOUND + 1), "ambiguous")
+  assert.equal(locate(CONTRACT, TERM, -1), "ambiguous")
+  assert.equal(locate(CONTRACT, TERM, 0), "ambiguous", "0 is no evidence for a clause near the top")
+  assert.equal(locate("ab--ab", "ab", 0), 0)
+  assert.equal(locate("ab--ab", "ab", 2), "ambiguous", "two within the bound")
+  assert.equal(locate(CONTRACT, LEASE, 9999), CONTRACT.indexOf(LEASE))
+  assert.equal(locate(CONTRACT, "Ovoga nema.", 0), "notFound")
+})
+
+test("a repeated clause the position does not settle is listed, before and after accepting", () => {
+  for (const accepted of [null, true]) {
+    const c = change({ type: "replacement", original: TERM, suggested: "X", position: 70, accepted })
+    const { finalText, segments, unplaced } = applyRedline(CONTRACT, [c])
+    assert.equal(finalText, CONTRACT)
+    assert.deepEqual(segments, [{ kind: "text", text: CONTRACT }])
+    assert.deepEqual(unplaced, [{ change: c, reason: "ambiguous" }])
+  }
+})
+
+test("an addition at the start of the contract is listed, before and after accepting", () => {
+  for (const accepted of [null, true]) {
+    const c = change({ type: "addition", suggested: "Novo.", position: 0, accepted })
+    const { finalText, unplaced } = applyRedline(CONTRACT, [c])
+    assert.equal(finalText, CONTRACT)
+    assert.deepEqual(unplaced, [{ change: c, reason: "atStart" }])
+  }
+  const rejected = change({ type: "addition", suggested: "Novo.", position: 0, accepted: false })
+  assert.deepEqual(applyRedline(CONTRACT, [rejected]).unplaced, [])
+})
+
+test("no item of the model's answer that holds text is dropped", () => {
+  const read = (raw: unknown) => readChange(raw, () => "new")
+  assert.equal(read({ type: "addition", suggested: "N", position: 0 })?.position, 0)
+  for (const position of [undefined, null, "", "abc", Infinity]) {
+    assert.equal(read({ type: "addition", suggested: "N", position })?.position, -1)
+  }
+  assert.equal(read({ type: "deletion", original: "O", position: "12" })?.position, 12)
+  assert.equal(read({ type: "insertion", suggested: "N", position: 5 })?.type, "addition")
+  assert.equal(read({ original: "O", suggested: "N", position: 5 })?.type, "replacement")
+  assert.equal(read({ original: "O", position: 5 })?.type, "deletion")
+  assert.equal(read({ type: "addition", reason: "r", position: 5 }), null)
+  assert.equal(read("x"), null)
 })
 
 for (const [name, suggested] of [
@@ -153,11 +196,11 @@ test("an accepted change that cannot be placed is reported, and the rest is appl
   )
 })
 
-test("a rejected or undecided change is not reported and does not block an accepted one", () => {
+test("a rejected or undecided change does not block an accepted one", () => {
   for (const accepted of [false, null]) {
     const { finalText, unplaced } = applyRedline(CONTRACT, [
       change({ type: "deletion", original: LEASE, accepted, position: 40 }),
-      change({ type: "deletion", original: "Ovoga nema.", accepted, position: 40 }),
+      change({ type: "deletion", original: "Ovoga nema.", accepted: false, position: 40 }),
       change({ type: "replacement", original: LEASE, suggested: "Zakup.", position: 40 }),
     ])
     assert.equal(finalText, CONTRACT.replace(LEASE, "Zakup."))
@@ -179,7 +222,7 @@ test("preview and download agree, and only accepted changes affect the download"
         type: types[rand(3)],
         original: rand(8) ? CONTRACT.slice(start, start + 1 + rand(60)) : "Ovoga nema.",
         suggested: `<${i}>`,
-        position: Math.max(0, start + rand(41) - 20),
+        position: Math.max(0, start + rand(31) - 15),
         accepted: [true, true, false, null][rand(4)],
       })
     })
@@ -213,13 +256,15 @@ test("the page takes the preview, the download and the notice from this one resu
   assert.match(page, /redlined_content: finalizedText/)
   assert.equal(page.match(/<UnplacedNotice unplaced=\{unplaced\}/g)?.length, 2)
   assert.doesNotMatch(page, /originalText\.indexOf/)
+  assert.doesNotMatch(page, /position === 0/)
+  assert.match(page, /arr = parsed\n|arr = parsed\r\n/)
 })
 
 test("the notice has its text in all six catalogues", () => {
   const langs = Object.keys(MESSAGES) as LanguageCode[]
   assert.equal(langs.length, 6)
   for (const lang of langs) {
-    for (const key of ["title", "body", "notFound", "overlap", "invalid", "original", "suggested"]) {
+    for (const key of ["title", "body", "notFound", "ambiguous", "atStart", "overlap", "invalid", "original", "suggested"]) {
       const text = readMessage(MESSAGES[lang], `redline.unplaced.${key}`)
       assert.ok(text, `${lang}: ${key}`)
       if (key === "title") assert.match(text, /\{count\}/)

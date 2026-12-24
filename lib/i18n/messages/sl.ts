@@ -131,10 +131,14 @@ export const slMessages: Messages = {
         scrollHint: "Pomikajte za vse spremembe",
       },
       unplaced: {
-        title: "Sprejete spremembe, ki jih ni v dokumentu: {count}",
+        title: "Spremembe, ki jih ni v dokumentu: {count}",
         body:
-          "Njihovega mesta ni bilo mogoče določiti, zato jih ni ne v predogledu ne v prenesenem DOCX-u. Če jih potrebujete, jih vnesite ročno.",
+          "Njihovega mesta ni bilo mogoče zanesljivo določiti, zato jih ni ne v predogledu ne v prenesenem DOCX-u, tudi če jih sprejmete. Če jih potrebujete, jih vnesite ročno.",
         notFound: "tega besedila v pogodbi ni bilo mogoče najti",
+        ambiguous:
+          "to besedilo se v pogodbi pojavi večkrat in ni gotovo, na katero mesto se sprememba nanaša",
+        atStart:
+          "predlog kaže na sam začetek pogodbe, zato njegovo mesto ni gotovo",
         overlap: "prekriva se z drugo sprejeto spremembo",
         invalid: "predlog je nepopoln ali nima veljavnega položaja",
         original: "Izvirno besedilo",
