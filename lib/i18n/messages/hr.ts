@@ -1755,6 +1755,8 @@ export const hrMessages: Messages = {
         tenantName: "Najmoprimac",
         principalName: "Ime davaoca punomoći (mandant)",
         agentName: "Ime ovlaštenika (punomoćnik)",
+        principalAddress: "Adresa davaoca punomoći",
+        agentAddress: "Adresa ovlaštenika",
         scopeOfAuthority: "Opseg ovlasti",
         serviceProvider: "Pružatelj usluga",
         clientName: "Ime klijenta",

@@ -43,3 +43,38 @@ invalid replies can add one. Free accounts included. It still counts as one agai
 contract that is slower is preferred to an unchecked one that is faster.
 
 Not provable without OpenAI credit: the text a real model writes. The proof is that it is asked the same thing.
+
+## Results, 28 December 2026 (criteria above unchanged)
+
+Method: master `ecc8b2d` and the branch each ran as a real server with a stand-in database and a stand-in model that
+record every request. The stand-in's rows depend on the exact query, so a different search would change the prompt. Master
+recorded twice is identical to itself. No OpenAI call was made.
+
+**Wizard first.**
+
+| | Result |
+|---|---|
+| W1, 91 requests through the shared code | 91 identical |
+| W1, the wizard page in the browser, one contract of each of the 6 types | 6 identical (SHA-256) |
+| W2, database, embedding and model calls | 91 identical |
+| W3, status, reply, error details, log and usage rows | 91 identical |
+| W4, 35 other contracts and 8 employment cases in each of 7 jurisdictions | covered by the 91 |
+| W5 | pass; the only assertions changed are those that a page has to ask for the checklist |
+
+**Then Generate, in all 7 jurisdictions.**
+
+| | Result |
+|---|---|
+| G1 | same prompts, same calls and same check as the wizard for the same facts |
+| G2, G3 | pass, pinned by tests and read in the browser's own request |
+| G4 | panel shown for employment, gone for the sales contract generated after it |
+| G5 | 400 |
+| G6 | search and route unchanged; **the prompt is not word for word the same**, because its party lines now say principal and agent once instead of Party 1, Party 2 and both again |
+| G7 | free account: 200 on Generate, 403 on the wizard's feature |
+
+Model calls for one employment contract on Generate: 1 before, 4 now when a redraft is needed, 2 when it is not.
+
+Also changed by deciding on type: sales, lease, service and NDA on Generate are now searched inside the governing act, as
+in the wizard. They get no content check, on either page.
+
+Still owed when there is credit: one real employment contract from Generate.

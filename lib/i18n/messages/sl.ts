@@ -1223,6 +1223,8 @@ export const slMessages: Messages = {
         tenantName: "Najemnik",
         principalName: "Ime pooblaščevalca",
         agentName: "Ime pooblaščenca",
+        principalAddress: "Naslov pooblaščevalca",
+        agentAddress: "Naslov pooblaščenca",
         scopeOfAuthority: "Obseg pooblastila",
         serviceProvider: "Izvajalec storitev",
         clientName: "Ime naročnika",

@@ -32,7 +32,7 @@ test("other languages do not depend on the jurisdiction", () => {
 test("one decision drives prompt and amount words together", () => {
   const base = {
     documentKind: "Lease/Rental Agreement",
-    documentKey: "lease",
+    documentKey: "lease" as const,
     secondaryJurisdiction: null,
     language: "sr" as const,
     documentNumber: "",

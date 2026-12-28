@@ -120,11 +120,27 @@ export type ContractDateInput = {
 /** The contract's own date, available to the text as {{date:contractDate}}. */
 export const CONTRACT_DATE_KEY = "contractDate"
 
+/** Every type a page can ask for as a typed contract. The route refuses a request that names none of them. */
+export const CONTRACT_DOCUMENT_KEYS = [
+  "employment",
+  "service",
+  "sales",
+  "lease",
+  "nda",
+  "partnership",
+  "power_of_attorney",
+] as const
+export type ContractDocumentKey = (typeof CONTRACT_DOCUMENT_KEYS)[number]
+
+export function isContractDocumentKey(v: unknown): v is ContractDocumentKey {
+  return typeof v === "string" && (CONTRACT_DOCUMENT_KEYS as readonly string[]).includes(v)
+}
+
 export type ContractGenerationInput = {
   /** English name of the document type, e.g. "Lease Agreement" */
   documentKind: string
-  /** stable key, e.g. "lease", "employment" */
-  documentKey: string
+  /** Decides the rules: "employment" always brings the content checklist, whichever page asks. */
+  documentKey: ContractDocumentKey
   jurisdiction: ContractJurisdiction
   secondaryJurisdiction: ContractJurisdiction | null
   language: ContractLanguage
@@ -141,15 +157,11 @@ export type ContractGenerationInput = {
   /** What the user typed; never shown to the model. */
   courtVenue: string | null
   additionalInstructions?: string
-  /**
-   * Employment only: put the labour act's content article into the prompt as a checklist and let the
-   * employer's work rulebook be named (lib/employmentChecklist.ts). The contracts wizard sets it; the
-   * generate page does not.
-   */
-  contentChecklist?: boolean
 }
 
 export type PreparedContractRequest = {
+  /** Sent with the request: the route picks the checks and the search from it. */
+  documentKey: ContractDocumentKey
   systemPrompt: string
   userPrompt: string
   validation: ValidationContext
@@ -213,7 +225,8 @@ export function prepareContractRequest(input: ContractGenerationInput): Prepared
       : null
   const isEmployment = input.documentKey === "employment"
   // Employment: the labour act's content article, as the list it is (lib/employmentChecklist.ts).
-  const checklist = isEmployment && input.contentChecklist ? employmentChecklist(input.jurisdiction) : null
+  // By type, never by page: Generate went without it for months because each page had to ask.
+  const checklist = isEmployment ? employmentChecklist(input.jurisdiction) : null
 
   const { rendered } = renderAmounts(input.amounts, input.currency, dialect.amountLocale)
   const amountKeys = Object.keys(rendered)
@@ -354,6 +367,7 @@ export function prepareContractRequest(input: ContractGenerationInput): Prepared
   }
 
   return {
+    documentKey: input.documentKey,
     systemPrompt: system.filter((l, i, arr) => l !== "" || arr[i - 1] !== "").join("\n"),
     userPrompt: user.join("\n").replace(/\n{3,}/g, "\n\n"),
     validation: {

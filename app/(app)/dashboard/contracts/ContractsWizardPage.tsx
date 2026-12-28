@@ -37,6 +37,7 @@ import {
   type ContractDateInput,
 } from "@/lib/contractGeneration"
 import { ContractValidationError, requestContractDocument } from "@/lib/contractClient"
+import { CONTRACT_FIELD_LABELS } from "@/lib/contractFieldLabels"
 import { downloadContractDocx, printContractPdf } from "@/lib/contractDownload"
 import {
   renderContractHtmlFragment,
@@ -213,57 +214,6 @@ function buildFileNameBase(contractType: ContractType, jurisdiction: Jurisdictio
     .replace(/^_+|_+$/g, "")
 }
 
-/** English labels for the model; the form shows translated labels. */
-const WIZARD_FIELD_LABELS: Record<string, string> = {
-  employerName: "Employer full name",
-  employerAddress: "Employer address",
-  employeeName: "Employee full name",
-  employeeAddress: "Employee address",
-  jobTitle: "Job title",
-  startDate: "Start date",
-  grossSalary: "Gross monthly salary",
-  workLocation: "Place of work (full address)",
-  contractDuration: "Contract duration",
-  clientName: "Client full name",
-  clientAddress: "Client address",
-  serviceProviderName: "Service provider full name",
-  serviceProviderAddress: "Service provider address",
-  serviceDescription: "Service description",
-  paymentAmount: "Payment amount",
-  paymentSchedule: "Payment schedule",
-  endDate: "End date",
-  sellerName: "Seller full name",
-  sellerAddress: "Seller address",
-  buyerName: "Buyer full name",
-  buyerAddress: "Buyer address",
-  itemDescription: "Item description",
-  purchasePrice: "Purchase price",
-  paymentTerms: "Payment terms",
-  deliveryDate: "Delivery date",
-  landlordName: "Landlord full name",
-  landlordAddress: "Landlord address",
-  tenantName: "Tenant full name",
-  tenantAddress: "Tenant address",
-  propertyAddress: "Property address",
-  monthlyRent: "Monthly rent",
-  depositAmount: "Deposit amount",
-  leaseStartDate: "Lease start date",
-  leaseDuration: "Lease duration",
-  disclosingParty: "Disclosing party full name",
-  disclosingPartyAddress: "Disclosing party address",
-  receivingParty: "Receiving party full name",
-  receivingPartyAddress: "Receiving party address",
-  purpose: "Purpose",
-  confidentialInfoDescription: "Confidential information",
-  duration: "Duration",
-  partner1Name: "Partner 1 full name",
-  partner1Address: "Partner 1 address",
-  partner2Name: "Partner 2 full name",
-  partner2Address: "Partner 2 address",
-  businessPurpose: "Business purpose",
-  profitSplit: "Profit split (percent to partner 1)",
-}
-
 /** Monetary fields per contract type: parsed, rendered in figures and words, sent as placeholders. */
 const AMOUNT_FIELDS: Record<ContractType, string[]> = {
   employment: ["grossSalary"],
@@ -299,19 +249,19 @@ function buildWizardContractInput(details: ContractDetails): {
   const out: Array<{ label: string; value: string }> = []
   for (const [key, value] of Object.entries(data)) {
     if (amountKeys.has(key) || dateKeys.has(key) || key === "courtVenue") continue
-    const label = WIZARD_FIELD_LABELS[key] ?? key
+    const label = CONTRACT_FIELD_LABELS[key] ?? key
     out.push({ label, value: key === "profitSplit" && value ? `${value}%` : value })
   }
   return {
     details: out,
     amounts: [...amountKeys].map((key) => ({
       key,
-      label: WIZARD_FIELD_LABELS[key] ?? key,
+      label: CONTRACT_FIELD_LABELS[key] ?? key,
       raw: data[key] ?? "",
     })),
     dates: [...dateKeys].map((key) => ({
       key,
-      label: WIZARD_FIELD_LABELS[key] ?? key,
+      label: CONTRACT_FIELD_LABELS[key] ?? key,
       iso: data[key] ?? "",
     })),
     courtVenue: details.type === "lease" ? data.courtVenue ?? "" : "",
@@ -861,7 +811,6 @@ export default function ContractsWizardPage({
         dates: wizardInput.dates,
         courtVenue: wizardInput.courtVenue,
         additionalInstructions,
-        contentChecklist: true,
       })
 
       const contractCategoryMap: Record<ContractType, string> = {
@@ -879,7 +828,6 @@ export default function ContractsWizardPage({
         jurisdiction,
         category: contractCategoryMap[contractType] ?? "civil",
         outputLanguage: outputLanguageName,
-        documentKey: contractType,
       })
 
       // All together: the new contract must never appear with the old one's sources or check.

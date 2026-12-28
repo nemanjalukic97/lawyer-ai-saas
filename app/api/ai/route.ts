@@ -37,6 +37,8 @@ import {
   CONTRACT_DEADLINE_MS,
   generateContractDocument,
   generateEmploymentWithChecklist,
+  isContractDocumentKey,
+  type ContractDocumentKey,
   type ContractGenerationResult,
   type EmploymentGenerationResult,
 } from "@/lib/contractGeneration"
@@ -117,14 +119,15 @@ interface AiRequestBody {
    */
   responseFormat?: "contract_document"
   contract?: {
-    /** The wizard's contract type (employment, sales, …): selects the contract anchor. */
-    documentKey?: string | null
+    /**
+     * The contract type (employment, sales, …). Required: it alone selects the content checklist and
+     * the search in the governing act, whichever page sent the request.
+     */
+    documentKey: ContractDocumentKey
     requiredAmountKeys: string[]
     requiredDateKeys?: string[]
     optionalDateKeys?: string[]
     forbidNet?: boolean
-    /** Employment in the wizard: the content checklist runs and the employer's rulebook may be named. */
-    allowEmployerActs?: boolean
     /** Content checklist: the details the user typed, to tell their values from the model's. */
     givenValues?: string[]
     reflex?: "ekavian" | "ijekavian" | null
@@ -143,6 +146,7 @@ interface AiRequestBody {
 function readContractSpec(body: AiRequestBody): AiRequestBody["contract"] | null {
   const c = body.contract
   if (!c || typeof c !== "object") return null
+  if (!isContractDocumentKey(c.documentKey)) return null
   if (!Array.isArray(c.requiredAmountKeys) || !c.requiredAmountKeys.every((k) => typeof k === "string")) return null
   const f = c.fixed
   if (!f || typeof f !== "object" || typeof f.place !== "string" || typeof f.date !== "string") return null
@@ -153,12 +157,11 @@ function readContractSpec(body: AiRequestBody): AiRequestBody["contract"] | null
   const optionalDateKeys = keyList(c.optionalDateKeys)
   if (!requiredDateKeys || !optionalDateKeys) return null
   return {
-    documentKey: typeof c.documentKey === "string" && c.documentKey.trim() ? c.documentKey.trim() : null,
+    documentKey: c.documentKey,
     requiredAmountKeys: c.requiredAmountKeys,
     requiredDateKeys,
     optionalDateKeys,
     forbidNet: c.forbidNet === true,
-    allowEmployerActs: c.allowEmployerActs === true,
     givenValues: Array.isArray(c.givenValues)
       ? c.givenValues.filter((v): v is string => typeof v === "string").map((v) => v.slice(0, 300)).slice(0, 60)
       : [],
@@ -352,20 +355,22 @@ export async function POST(req: NextRequest) {
 
     if (JURISDICTION_FEATURES.has(featureType) && ragJurisdiction) {
       try {
-        const k = FEATURE_K[featureType] ?? 6
+        // Typed contract: the type as the act names it, searched only inside the governing act and
+        // range (lib/contractAnchor.ts), whichever page asks. No anchor for the pair (Brčko except
+        // employment, power of attorney): the page's own search, unchanged.
+        const contractPlan: ContractRetrievalPlan | null =
+          contractMode && contractSpec
+            ? contractRetrievalPlan(contractSpec.documentKey, ragJurisdiction, userPrompt)
+            : null
+        const k = FEATURE_K[contractPlan?.anchored ? "contract_generation" : featureType] ?? 6
         const documentRetrievalQuery =
+          !contractPlan?.anchored &&
           featureType === "document_generation" &&
           typeof body.retrievalQuery === "string" &&
           body.retrievalQuery.trim()
             ? body.retrievalQuery.trim()
             : null
-        // Contract wizard: the type as the act names it, searched only inside the governing act and
-        // range (lib/contractAnchor.ts). No anchor for the pair: today's call, unchanged.
-        const contractPlan: ContractRetrievalPlan | null =
-          featureType === "contract_generation" && contractMode && contractSpec
-            ? contractRetrievalPlan(contractSpec.documentKey, ragJurisdiction, userPrompt)
-            : null
-        const statuteQuery = contractPlan?.query ?? documentRetrievalQuery ?? userPrompt
+        const statuteQuery = documentRetrievalQuery ?? contractPlan?.query ?? userPrompt
         const statuteStarted = Date.now()
         const ragResult =
           featureType === "case_prediction"
@@ -590,6 +595,10 @@ export async function POST(req: NextRequest) {
     // Covers both branches below, including every contract retry.
     const aiStarted = Date.now()
     if (contractMode && contractSpec) {
+      // Employment, from any page: the labour act's content article as a checklist the program
+      // checks (lib/employmentChecklist.ts): draft, report, redraft once, name what is still missing.
+      const checklist =
+        contractSpec.documentKey === "employment" ? employmentChecklist(ragJurisdiction) : null
       const contractOpts = {
         call: (s: string, u: string) => callAI({ systemPrompt: s, userPrompt: u, maxTokens: 8000, jsonMode: true }),
         systemPrompt: finalSystemPrompt,
@@ -599,7 +608,8 @@ export async function POST(req: NextRequest) {
           requiredDateKeys: contractSpec.requiredDateKeys,
           optionalDateKeys: contractSpec.optionalDateKeys,
           forbidNet: contractSpec.forbidNet,
-          allowEmployerActs: contractSpec.allowEmployerActs,
+          // The checklist lets some items be covered by naming the employer's rulebook.
+          allowEmployerActs: checklist !== null,
           reflex: contractSpec.reflex,
           reflexAllow: contractSpec.reflexAllow,
           variety: contractSpec.variety,
@@ -616,14 +626,6 @@ export async function POST(req: NextRequest) {
           }
         },
       }
-      // Employment in the wizard: the labour act's content article as a checklist the program
-      // checks (lib/employmentChecklist.ts): draft, report, redraft once, name what is still missing.
-      const checklist =
-        featureType === "contract_generation" &&
-        contractSpec.documentKey === "employment" &&
-        contractSpec.allowEmployerActs
-          ? employmentChecklist(ragJurisdiction)
-          : null
       let checklistLog: EmploymentGenerationResult["checklistLog"] = null
       if (checklist) {
         // Every model call is cut CONTRACT_DEADLINE_MS after the request started; what is left of
