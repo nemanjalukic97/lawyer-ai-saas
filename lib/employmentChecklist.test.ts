@@ -344,6 +344,7 @@ test("complete first draft: two calls, nothing missing", async () => {
   assert.equal(r.checklist?.missing.length, 0)
   assert.equal(r.checklist?.redrafted, false)
   assert.equal(r.checklistLog?.report_calls, 1)
+  assert.equal(r.checklist?.redraftDropped, null)
 })
 
 test("an item missing: one redraft, a second report, the redraft is kept when it is better", async () => {
@@ -355,6 +356,7 @@ test("an item missing: one redraft, a second report, the redraft is kept when it
   assert.deepEqual(r.checklist?.missing, [])
   assert.deepEqual(r.checklistLog?.missing_first, ["sr33.3"])
   assert.ok("document" in r && r.document.articles.length === 3)
+  assert.equal(r.checklist?.redraftDropped, null)
 })
 
 test("still missing after the redraft: named, never redrafted twice", async () => {
@@ -362,6 +364,7 @@ test("still missing after the redraft: named, never redrafted twice", async () =
   const { r, calls } = await runWrapper([JSON.stringify(d), JSON.stringify(d)], [reportFor(d, ["sr33.3"]), reportFor(d, ["sr33.3"])])
   assert.equal(calls.filter((c) => c === "draft:redraft").length, 1)
   assert.deepEqual(r.checklist?.missing, ["sr33.3"])
+  assert.equal(r.checklist?.redraftDropped, null)
 })
 
 test("a redraft that fails validation keeps the first draft and names its gaps", async () => {
@@ -373,6 +376,20 @@ test("a redraft that fails validation keeps the first draft and names its gaps",
   assert.ok(r.ok)
   assert.deepEqual(r.checklist?.missing, ["sr33.3"])
   assert.equal(r.checklistLog?.redraft_skipped, "validation_failed")
+  assert.equal(r.checklist?.redraftDropped, "unfinished")
+})
+
+test("a redraft with more flagged items than the first draft is dropped as no better", async () => {
+  const d = doc(completeBodies)
+  const { r } = await runWrapper([JSON.stringify(d), JSON.stringify(d)], [reportFor(d, ["sr33.3"]), reportFor(d, ["sr33.3", "sr33.4a"])])
+  assert.equal(r.checklist?.redrafted, false)
+  assert.equal(r.checklist?.redraftDropped, "not_better")
+})
+
+test("a redraft whose check cannot be read was never compared: unfinished, not 'no better'", async () => {
+  const d = doc(completeBodies)
+  const { r } = await runWrapper([JSON.stringify(d), JSON.stringify(d)], [reportFor(d, ["sr33.3"]), "not json"])
+  assert.equal(r.checklist?.redraftDropped, "unfinished")
 })
 
 test("deadline: no redraft starts without time for one attempt and its report", async () => {
@@ -387,6 +404,7 @@ test("deadline: no redraft starts without time for one attempt and its report", 
   assert.deepEqual(calls, ["draft:first", "report"])
   assert.equal(r.checklistLog?.redraft_skipped, "time_budget")
   assert.deepEqual(r.checklist?.missing, ["sr33.3"])
+  assert.equal(r.checklist?.redraftDropped, "unfinished")
 })
 
 test("deadline: with time left the redraft runs; 25 s is enough to start", async () => {
@@ -416,6 +434,7 @@ test("deadline: aborted during the redraft, the first draft stands with its gaps
   assert.deepEqual(r.checklist?.missing, ["sr33.3"])
   assert.equal(r.checklist?.redrafted, false)
   assert.equal(r.checklistLog?.redraft_skipped, "deadline")
+  assert.equal(r.checklist?.redraftDropped, "unfinished")
 })
 
 test("deadline: aborted during the redraft's report, the first draft stands", async () => {
@@ -432,6 +451,7 @@ test("deadline: aborted during the redraft's report, the first draft stands", as
   assert.ok("document" in r && r.document.articles.length === 2, "first draft kept")
   assert.deepEqual(r.checklist?.missing, ["sr33.3"])
   assert.equal(r.checklistLog?.redraft_skipped, "deadline")
+  assert.equal(r.checklist?.redraftDropped, "unfinished")
 })
 
 // The slowest value of each phase over the 23 contracts logged on gpt-6.2-sol (22 to 24 Dec 2026).

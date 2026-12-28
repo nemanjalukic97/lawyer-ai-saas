@@ -2492,6 +2492,8 @@ export const slMessages: Messages = {
         allPresent: "Pogodba vsebuje vse sestavine, ki jih zahteva {article} ({stated} navedenih, {blank} za ročno izpolnitev, {ref} s sklicevanjem na drug akt).",
         allStated: "Pogodba navaja vse sestavine, ki jih zahteva {article} ({act}) ({stated}).",
         redrafted: "Pogodba je bila enkrat ponovno pripravljena, da so bile dodane sestavine, ki jih prva različica ni vsebovala.",
+        redraftUnfinished: "Samodejni popravek teh sestavin ni bil dokončan, zato je prikazana prva različica pogodbe. Vrnite se na prejšnji korak in pogodbo ustvarite znova ali pa te sestavine pred podpisom popravite ročno.",
+        redraftNotBetter: "Program je poskušal popraviti te sestavine, vendar nova različica ni bila boljša, zato je prikazana prva. Pred podpisom jih popravite ročno.",
         missingHeading: "Manjka — dodajte pred podpisom",
         missingNotCurable: "zakon ne dovoljuje, da se to nadomesti s sklicevanjem na drug akt",
         missingCurable: "lahko se uredi tudi s sklicevanjem na drug akt, kot dovoljuje {where}",

@@ -515,6 +515,9 @@ export async function generateContractDocument(opts: {
  * 22 to 24 December 2026: before the first call 4.1 s, draft 18.2 s, check 17.4 s, redraft counted
  * as a full draft 18.2 s, second check 17.4 s. Together 75.3 s; the rest is for retrieval slower
  * than those 23 showed. It was 55 s, set for gpt-4o. A slower model needs it derived again.
+ *
+ * Only 2 of the 23 needed a redraft, both Slovenian (53.8 and 54.2 s in all), and the case for a
+ * longer deadline rests on those two: the other 21 ended within 37.5 s.
  */
 export const CONTRACT_DEADLINE_MS = 80_000
 
@@ -622,6 +625,7 @@ export async function generateEmploymentWithChecklist(opts: {
   let decision = firstDecision
   let redrafted = false
   let redraftSkipped: ChecklistLog["redraft_skipped"] = null
+  let comparedWorse = false
 
   if (firstDecision && flagged(firstDecision) > 0) {
     if (deadlineAt - now() < needs || opts.signal?.aborted) {
@@ -653,6 +657,7 @@ export async function generateEmploymentWithChecklist(opts: {
             decision = secondDecision
             redrafted = true
           } else {
+            comparedWorse = secondDecision !== null
             redraftSkipped = !secondDecision && opts.signal?.aborted ? "deadline" : "not_better"
           }
         }
@@ -669,7 +674,7 @@ export async function generateEmploymentWithChecklist(opts: {
     attempts,
     tokensUsed,
     costUsd: Number(costUsd.toFixed(6)),
-    checklist: checklistResult(c, decision, redrafted),
+    checklist: checklistResult(c, decision, redrafted, redraftSkipped ? (comparedWorse ? "not_better" : "unfinished") : null),
     checklistLog: {
       jurisdiction: c.jurisdiction,
       missing_first: firstDecision?.missing ?? [],

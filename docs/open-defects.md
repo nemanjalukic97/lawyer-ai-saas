@@ -118,7 +118,7 @@ This differs from invented values (E10), which have both: the prompt forbids the
 
 Recorded 2026-12-24.
 
-**Changed 2026-12-28, not yet confirmed on production:** the deadline is 80 s and the route's `maxDuration` 85 s. The number comes from the slowest value of each phase over the 23 employment contracts logged on gpt-6.2-sol: 4.1 s before the first call, draft 18.2 s, check 17.4 s, redraft counted as a full draft 18.2 s, second check 17.4 s, together 75.3 s. It does not make a contract faster. The slow part is still that a redraft rewrites the whole contract and checks all of it again.
+**Changed 2026-12-28, not yet confirmed on production:** the deadline is 80 s and the route's `maxDuration` 85 s. The number comes from the slowest value of each phase over the 23 employment contracts logged on gpt-6.2-sol: 4.1 s before the first call, draft 18.2 s, check 17.4 s, redraft counted as a full draft 18.2 s, second check 17.4 s, together 75.3 s. **Only 2 of the 23 needed a redraft, both Slovenian (53.8 and 54.2 s in all), and the whole case for 80 s rests on those two.** The other 21 ended within 37.5 s, half of them within 25 s, and fit under 55 s. It does not make a contract faster. The slow part is still that a redraft rewrites the whole contract and checks all of it again.
 
 **Correction.** The descriptions of PR 7 and PR 8 say the 55-second deadline "has never fired in a real run". That is no longer true. This register did not carry the line.
 
@@ -128,7 +128,7 @@ Recorded 2026-12-24.
 2. The program marked it "unverified" and asked for a redraft, which came back in 13.7 s with the pay period left blank, as it should be.
 3. The check of that redraft was cut off when the 55 seconds ran out. An unchecked redraft is not used, so the first draft was returned, with the invented pay period in it.
 
-The panel names the term to the lawyer as not coming from their input. That is the only thing left between it and a signed contract.
+The panel names the term to the lawyer as not coming from their input. That is the only thing left between it and a signed contract. Since 2026-12-28 the panel also says that the automatic correction was not completed and that the contract can be generated again.
 
 **Why now.** gpt-6.2-sol's slower calls made a dormant failure live. A contract that needs a redraft makes four calls: draft, check, redraft, check.
 

@@ -60,6 +60,12 @@ export function ContractChecklistPanel({ result }: { result: ContractChecklistRe
         {result.redrafted ? <p className="text-muted-foreground">{t("contractForm.checklist.redrafted")}</p> : null}
       </div>
 
+      {flagged && result.redraftDropped ? (
+        <p className="font-medium">
+          {t(result.redraftDropped === "not_better" ? "contractForm.checklist.redraftNotBetter" : "contractForm.checklist.redraftUnfinished")}
+        </p>
+      ) : null}
+
       {missing.length ? (
         <div>
           <p className="font-medium">{t("contractForm.checklist.missingHeading")}</p>

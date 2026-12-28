@@ -2494,6 +2494,8 @@ export const meMessages: Messages = {
         allPresent: "Ugovor sadrži sve elemente koje propisuje {article} ({stated} navedeno, {blank} za ručno popunjavanje, {ref} upućivanjem na drugi akt).",
         allStated: "Ugovor navodi sve elemente koje propisuje {article} ({act}) ({stated}).",
         redrafted: "Ugovor je jednom ponovo izrađen da bi se dodali elementi koje prva verzija nije sadržala.",
+        redraftUnfinished: "Automatska ispravka ovih elemenata nije dovršena, pa je prikazana prva verzija ugovora. Vratite se na prethodni korak i ponovo generišite ugovor, ili ove elemente ispravite ručno prije potpisivanja.",
+        redraftNotBetter: "Program je pokušao da ispravi ove elemente, ali nova verzija nije bila bolja, pa je prikazana prva. Ispravite ih ručno prije potpisivanja.",
         missingHeading: "Nedostaje — dodati prije potpisivanja",
         missingNotCurable: "zakon ne dozvoljava da se ovo zamijeni upućivanjem na drugi akt",
         missingCurable: "može se obuhvatiti i upućivanjem na drugi akt, kako dozvoljava {where}",

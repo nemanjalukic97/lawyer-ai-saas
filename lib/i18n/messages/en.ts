@@ -2486,6 +2486,8 @@ export const enMessages: Messages = {
         allPresent: "Every item {article} requires is in the contract ({stated} stated, {blank} to fill in by hand, {ref} by reference to another act).",
         allStated: "Every item {article} of {act} requires is stated in the contract ({stated}).",
         redrafted: "The contract was redrafted once to add items the first draft left out.",
+        redraftUnfinished: "The automatic correction of these items was not completed, so this is the first version of the contract. Go back one step and generate it again, or correct these items by hand before signing.",
+        redraftNotBetter: "The program tried to correct these items, but the new version was no better, so this is the first one. Correct them by hand before signing.",
         missingHeading: "Missing — add before signing",
         missingNotCurable: "the law does not allow this to be replaced by a reference",
         missingCurable: "may also be covered by a reference, as {where} allows",
