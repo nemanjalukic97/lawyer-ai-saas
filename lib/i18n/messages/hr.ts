@@ -1953,6 +1953,7 @@ export const hrMessages: Messages = {
       actions: {
         generating: "Generiram ugovor...",
         generate: "Generiraj ugovor",
+        duration: "Izrada obično traje od 15 do 40 sekundi, a dulje kada program mora ispraviti ugovor.",
         note:
           "Koristi Legantis kvotu vašeg plana. Rezultat je nacrt i ne predstavlja pravni savjet.",
         downloadPdf: "Preuzmi PDF",
@@ -2495,7 +2496,7 @@ export const hrMessages: Messages = {
         allPresent: "Ugovor sadrži sve podatke koje propisuje {article} ({stated} navedeno, {blank} za ručno popunjavanje, {ref} upućivanjem na drugi akt).",
         allStated: "Ugovor navodi sve podatke koje propisuje {article} ({act}) ({stated}).",
         redrafted: "Ugovor je jednom ponovno izrađen kako bi se dodali podaci koje prva verzija nije sadržavala.",
-        redraftUnfinished: "Automatski ispravak ovih podataka nije dovršen, pa je prikazana prva verzija ugovora. Vratite se na prethodni korak i ponovno generirajte ugovor ili ove podatke ispravite ručno prije potpisivanja.",
+        redraftUnfinished: "Automatski ispravak ovih podataka nije dovršen, pa je prikazana prva verzija ugovora. Ispravite ove podatke ručno prije potpisivanja ili se vratite na prethodni korak i ponovno generirajte ugovor. Prije toga spremite ili preuzmite ovu verziju jer je novo generiranje uklanja sa zaslona.",
         redraftNotBetter: "Program je pokušao ispraviti ove podatke, ali nova verzija nije bila bolja, pa je prikazana prva. Ispravite ih ručno prije potpisivanja.",
         missingHeading: "Nedostaje — dodati prije potpisivanja",
         missingNotCurable: "zakon ne dopušta da se ovo zamijeni upućivanjem na drugi akt",
