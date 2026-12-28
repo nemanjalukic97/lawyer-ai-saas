@@ -1468,9 +1468,12 @@ export default function ContractsWizardPage({
                 ? t("contracts.actions.generating")
                 : t("contracts.actions.generate")}
             </Button>
-            <p className="text-xs text-muted-foreground">
-              {t("contracts.actions.note")}
-            </p>
+            <div className="space-y-1 text-xs text-muted-foreground">
+              {/* A range from logged times, not a countdown: the page does not know the phase
+                  (docs/open-defects.md, "The contract page cannot say which phase it is in"). */}
+              <p>{t("contracts.actions.duration")}</p>
+              <p>{t("contracts.actions.note")}</p>
+            </div>
           </div>
         </div>
       )

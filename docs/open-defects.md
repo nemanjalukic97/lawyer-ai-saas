@@ -118,7 +118,7 @@ This differs from invented values (E10), which have both: the prompt forbids the
 
 Recorded 2026-12-24.
 
-**Changed 2026-12-28, not yet confirmed on production:** the deadline is 80 s and the route's `maxDuration` 85 s. The number comes from the slowest value of each phase over the 23 employment contracts logged on gpt-6.2-sol: 4.1 s before the first call, draft 18.2 s, check 17.4 s, redraft counted as a full draft 18.2 s, second check 17.4 s, together 75.3 s. It does not make a contract faster. The slow part is still that a redraft rewrites the whole contract and checks all of it again.
+**Changed 2026-12-28, not yet confirmed on production:** the deadline is 80 s and the route's `maxDuration` 85 s. The number comes from the slowest value of each phase over the 23 employment contracts logged on gpt-6.2-sol: 4.1 s before the first call, draft 18.2 s, check 17.4 s, redraft counted as a full draft 18.2 s, second check 17.4 s, together 75.3 s. **Only 2 of the 23 needed a redraft, both Slovenian (53.8 and 54.2 s in all), and the whole case for 80 s rests on those two.** The other 21 ended within 37.5 s, half of them within 25 s, and fit under 55 s. It does not make a contract faster. The slow part is still that a redraft rewrites the whole contract and checks all of it again.
 
 **Correction.** The descriptions of PR 7 and PR 8 say the 55-second deadline "has never fired in a real run". That is no longer true. This register did not carry the line.
 
@@ -128,7 +128,7 @@ Recorded 2026-12-24.
 2. The program marked it "unverified" and asked for a redraft, which came back in 13.7 s with the pay period left blank, as it should be.
 3. The check of that redraft was cut off when the 55 seconds ran out. An unchecked redraft is not used, so the first draft was returned, with the invented pay period in it.
 
-The panel names the term to the lawyer as not coming from their input. That is the only thing left between it and a signed contract.
+The panel names the term to the lawyer as not coming from their input. That is the only thing left between it and a signed contract. Since 2026-12-28 the panel also says that the automatic correction was not completed, and that the contract can be generated again once this version is saved or downloaded, because generating clears it from the screen.
 
 **Why now.** gpt-6.2-sol's slower calls made a dormant failure live. A contract that needs a redraft makes four calls: draft, check, redraft, check.
 
@@ -142,6 +142,18 @@ The two gpt-6.2-sol contracts with a redraft ran while two others were being dra
 **First contract on production after the swap,** 24 December, Slovenian employment contract, run alone: 54.5 s at the browser, 53.8 s on the server. It was redrafted, and the redraft was checked and used, just inside the deadline. So the slow path does not need other contracts running beside it.
 
 So on gpt-6.2-sol a redraft, which exists to remove invented or missing terms, has little or no time to finish. gpt-6.2-sol has answered in production since PR 27 (`973cace`).
+
+## The contract page cannot say which phase it is in, and why that is left so
+
+Recorded 2026-12-28. Scoped, deliberately not built.
+
+While a contract is generated the page shows a spinner and one static line: usually 15 to 40 seconds, longer when the program has to correct the contract. The 21 employment contracts logged on gpt-6.2-sol without a redraft took 16 to 38 s, median about 25; the two with a redraft took 54 s. Other contract types have only two logged runs on that model, 18 and 21 s.
+
+The server knows the phase (searching the law, drafting, checking, correcting), but `/api/ai` sends one reply at the end. Showing the phase means streaming the reply.
+
+**The blocker is not effort. It is what happens to errors.** Once the first byte is sent, the status code is fixed at 200. A failure after that (no OpenAI credit, a timeout, a contract that fails validation, the platform stopping the function) can no longer be a 503, 504 or 422. It has to travel inside the stream, and when the platform stops the function, nothing is sent at all. A page that mishandles either case shows a partial contract with no error. That would add a new silent failure to the feature that produces documents people sign, in exchange for a progress message.
+
+**If this is taken up again:** the page must treat a stream without an explicit final "complete" line as a failure, and must show no contract text before that line. Messages that change on a timer are not an alternative: they would claim a phase the page does not know.
 
 ## The limitation guard still misreads some right answers outside the outcome section
 

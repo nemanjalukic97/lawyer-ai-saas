@@ -610,13 +610,24 @@ export type ContractChecklistResult = {
   /** false: the report could not be read; nothing was decided. */
   checked: boolean
   redrafted: boolean
+  /**
+   * The first draft was flagged and its redraft was not used. "unfinished": never started, cut off,
+   * unusable, or never checked, so generating again may help. "not_better": it was checked and had
+   * more flagged items than the first draft.
+   */
+  redraftDropped: null | "unfinished" | "not_better"
   items: ChecklistItemResult[]
   missing: string[]
   /** Stated values that are not in the user's details: for the lawyer to check. */
   unverified: string[]
 }
 
-export function checklistResult(c: Checklist, decision: ChecklistDecision | null, redrafted: boolean): ContractChecklistResult {
+export function checklistResult(
+  c: Checklist,
+  decision: ChecklistDecision | null,
+  redrafted: boolean,
+  redraftDropped: ContractChecklistResult["redraftDropped"] = null,
+): ContractChecklistResult {
   return {
     jurisdiction: c.jurisdiction,
     actLabel: c.actLabel,
@@ -624,6 +635,7 @@ export function checklistResult(c: Checklist, decision: ChecklistDecision | null
     cure: c.cure ? { where: c.cure.where, points: c.items.filter((i) => i.curable).map((i) => i.point), mustName: c.cure.mustName } : null,
     checked: decision !== null,
     redrafted,
+    redraftDropped,
     items: decision?.items ?? [],
     missing: decision?.missing ?? [],
     unverified: decision?.unverified ?? [],

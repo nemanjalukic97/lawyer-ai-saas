@@ -1421,6 +1421,7 @@ export const slMessages: Messages = {
       actions: {
         generating: "Ustvarjam pogodbo...",
         generate: "Ustvari pogodbo",
+        duration: "Priprava običajno traja od 15 do 40 sekund, dlje pa, kadar mora program pogodbo popraviti.",
         note:
           "Uporablja kvoto Legantisa vašega paketa. Rezultat je osnutek in ne predstavlja pravnega nasveta.",
         downloadPdf: "Prenesi PDF",
@@ -2492,6 +2493,8 @@ export const slMessages: Messages = {
         allPresent: "Pogodba vsebuje vse sestavine, ki jih zahteva {article} ({stated} navedenih, {blank} za ročno izpolnitev, {ref} s sklicevanjem na drug akt).",
         allStated: "Pogodba navaja vse sestavine, ki jih zahteva {article} ({act}) ({stated}).",
         redrafted: "Pogodba je bila enkrat ponovno pripravljena, da so bile dodane sestavine, ki jih prva različica ni vsebovala.",
+        redraftUnfinished: "Samodejni popravek teh sestavin ni bil dokončan, zato je prikazana prva različica pogodbe. Te sestavine pred podpisom popravite ročno ali pa se vrnite na prejšnji korak in pogodbo ustvarite znova. Pred tem to različico shranite ali prenesite, ker jo novo ustvarjanje odstrani z zaslona.",
+        redraftNotBetter: "Program je poskušal popraviti te sestavine, vendar nova različica ni bila boljša, zato je prikazana prva. Pred podpisom jih popravite ročno.",
         missingHeading: "Manjka — dodajte pred podpisom",
         missingNotCurable: "zakon ne dovoljuje, da se to nadomesti s sklicevanjem na drug akt",
         missingCurable: "lahko se uredi tudi s sklicevanjem na drug akt, kot dovoljuje {where}",
