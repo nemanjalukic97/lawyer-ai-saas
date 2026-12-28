@@ -169,6 +169,21 @@ Recorded 2026-12-28. Scoped, not built. The Generate page got the same fix for a
 
 **The party-names trap.** Saving used to take the party names, the title, the contract type and the jurisdiction from the form, not from the contract. Change the employee's name after generating, and the old contract would be saved under the new name. Keeping the old contract after a failed regeneration made that easy to reach, so it is fixed: `generatedFrom` in `ContractsWizardPage.tsx` holds what the form had at generation, and saving and file names read it. A second kept version needs its own `generatedFrom`; sharing one brings the trap back.
 
+## Generate asks for the parties twice and can tell the model a name is missing when it was given
+
+Recorded 2026-12-28. Not fixed. Not cosmetic.
+
+The form asks for "Party 1" and "Party 2" (required) and then, by document type, for the same people again: employer and employee, landlord and tenant, seller and buyer, service provider and client, principal and agent (all optional). `GeneratePageClient.tsx` sends both sets. Fill in only the required ones and an employment prompt says:
+
+    - Party 1 full name: Alfa d.o.o.
+    - Employer Name: not given — write {{blank}} where it belongs
+
+The model has the name and an instruction to leave it blank, and nothing says whether Party 1 is the employer or the employee. If both sets are filled in differently, nothing notices.
+
+**Why this matters.** Contradictory instructions have already cost us once, on predictions: the prompt asked for dates "in words only" while the limitation guard required the start date to be named. On gpt-6.2-sol, 19 of 63 predictions fell back to the fixed text; removing the contradiction left 4 (2026-12-22, `scripts/corpus/`). What it costs on Generate has not been measured: that page has no logged run on gpt-6.2-sol.
+
+The contract wizard asks for each party once, by role.
+
 ## The limitation guard still misreads some right answers outside the outcome section
 
 Recorded 2026-12-23. Not fixed.

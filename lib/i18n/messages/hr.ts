@@ -1805,6 +1805,7 @@ export const hrMessages: Messages = {
         oldWhileGenerating: "Izrađuje se nova verzija. Dokument ispod još je STARA verzija.",
         oldVersion: "Ovo je PRETHODNA verzija dokumenta. Nova je nije zamijenila, a kasnije izmjene podataka nisu u njoj.",
         saved: "Dokument je spremljen u vaš prostor.",
+        notSaved: "Dokument NIJE spremljen u vaš prostor. Preuzmite ga prije nego što napustite stranicu ili generirate novi.",
         templateLoaded: {
           prefix: "Učitani predložak:",
           suffix:

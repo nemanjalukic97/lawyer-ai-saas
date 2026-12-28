@@ -1274,6 +1274,7 @@ export const bsMessages: Messages = {
         oldWhileGenerating: "Izrađuje se nova verzija. Dokument ispod je i dalje STARA verzija.",
         oldVersion: "Ovo je PRETHODNA verzija dokumenta. Nova je nije zamijenila, a kasnije izmjene podataka nisu u njoj.",
         saved: "Dokument je sačuvan u vaš prostor.",
+        notSaved: "Dokument NIJE sačuvan u vaš prostor. Preuzmite ga prije nego što napustite stranicu ili generišete novi.",
         templateLoaded: {
           prefix: "Učitan šablon:",
           suffix:
