@@ -155,6 +155,20 @@ The server knows the phase (searching the law, drafting, checking, correcting), 
 
 **If this is taken up again:** the page must treat a stream without an explicit final "complete" line as a failure, and must show no contract text before that line. Messages that change on a timer are not an alternative: they would claim a phase the page does not know.
 
+## A successful regeneration still replaces the previous contract
+
+Recorded 2026-12-28. Scoped, not built. Contract wizard only.
+
+**Fixed the same day:** a regeneration that failed used to leave nothing, because the contract was cleared when it started. It now stays until the new one arrives, marked as the old version, and can be opened again to save or download.
+
+**What is left:** when the regeneration succeeds, the new contract replaces the old one. If the old one was not saved or downloaded, it is gone.
+
+**The warning in the panel stays until this is built.** "Save or download this version first" (`redraftUnfinished`, six languages) is now only about this case, and nothing else covers it.
+
+**What it would take:** keep the last version beside the new one, as one unit: the contract, its content check, its sources and what the form held when it was generated. Add a button to switch between the two. Browser state only, no server or database change; it would last until the page is closed or reloaded.
+
+**The party-names trap.** Saving used to take the party names, the title, the contract type and the jurisdiction from the form, not from the contract. Change the employee's name after generating, and the old contract would be saved under the new name. Keeping the old contract after a failed regeneration made that easy to reach, so it is fixed: `generatedFrom` in `ContractsWizardPage.tsx` holds what the form had at generation, and saving and file names read it. A second kept version needs its own `generatedFrom`; sharing one brings the trap back.
+
 ## The limitation guard still misreads some right answers outside the outcome section
 
 Recorded 2026-12-23. Not fixed.

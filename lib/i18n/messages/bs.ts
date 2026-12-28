@@ -1423,6 +1423,9 @@ export const bsMessages: Messages = {
         generating: "Generišem ugovor...",
         generate: "Generiši ugovor",
         duration: "Izrada obično traje od 15 do 40 sekundi, a duže kada program mora ispraviti ugovor.",
+        oldWhileGenerating: "Izrađuje se nova verzija. Ugovor ispod je i dalje STARA verzija.",
+        oldVersion: "Ovo je PRETHODNA verzija ugovora. Nova je nije zamijenila, a kasnije izmjene podataka nisu u njoj.",
+        openOldVersion: "Otvori prethodnu verziju (čuvanje, preuzimanje)",
         note:
           "Koristi Legantis kvotu vašeg plana. Rezultat je nacrt i ne predstavlja pravni savjet.",
         downloadPdf: "Preuzmi PDF",

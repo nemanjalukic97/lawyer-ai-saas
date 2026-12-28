@@ -978,6 +978,9 @@ export const enMessages: Messages = {
         generating: "Generating contract...",
         generate: "Generate contract",
         duration: "This usually takes 15 to 40 seconds, and longer when the program has to correct the contract.",
+        oldWhileGenerating: "A new version is being generated. The contract below is still the OLD version.",
+        oldVersion: "This is the PREVIOUS version of the contract. It has not been replaced, and later changes to the details are not in it.",
+        openOldVersion: "Open the previous version (save, download)",
         note:
           "Uses your Legantis quota. Output is a draft only and does not constitute legal advice.",
         downloadPdf: "Download PDF",
