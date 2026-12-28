@@ -190,6 +190,10 @@ What it cost on Generate was never measured.
 
 So 4 and 0 are both right, for different states. The step to 4 had two changes in it and cannot be credited to the prompt alone; the step to 0 is the guard's, not the prompt's.
 
+## A Generate tab opened before the PR 40 deploy shows an error until it is reloaded
+
+Recorded 2026-12-28. Accepted, not fixed. Since PR 40 the server refuses a contract request that does not name its contract type (400). A Generate page loaded before that deploy does not send one, so generating from it fails until the page is reloaded. A document already on that page stays there. Nothing is lost and no AI call is made. It ends by itself as old tabs are closed.
+
 ## Generate's help text promises standard clauses for empty fields
 
 Recorded 2026-12-28. Not fixed. Under the form it says "Legantis will fill in standard clauses" when a field is left blank (`generate.form.details.help`, six languages). The prompt does the opposite: a missing detail is left as a line to fill in by hand, and in an employment contract the check then lists it.
