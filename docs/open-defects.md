@@ -157,7 +157,7 @@ The server knows the phase (searching the law, drafting, checking, correcting), 
 
 ## A successful regeneration still replaces the previous contract
 
-Recorded 2026-12-28. Scoped, not built. Contract wizard only.
+Recorded 2026-12-28. Scoped, not built. The Generate page got the same fix for a failed regeneration. There a successful one also replaces the document on screen, but the page saves each document automatically, so the previous one should be among the saved documents.
 
 **Fixed the same day:** a regeneration that failed used to leave nothing, because the contract was cleared when it started. It now stays until the new one arrives, marked as the old version, and can be opened again to save or download.
 

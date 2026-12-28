@@ -381,6 +381,11 @@ export default function GeneratePageClient({ selectedId, templateId }: Props) {
   const [error, setError] = useState<string | null>(null)
   const [errorDetails, setErrorDetails] = useState<string[]>([])
   const [stored, setStored] = useState<StoredContractDocument | null>(null)
+  // File names read this, not the form: the form can change while `stored` stays.
+  const [generatedFrom, setGeneratedFrom] = useState<{
+    documentType: DocumentType
+    jurisdiction: Jurisdiction
+  } | null>(null)
   const [ragData, setRagData] = useState<RagMetadata | null>(null)
   const [saveSuccess, setSaveSuccess] = useState(false)
 
@@ -556,10 +561,9 @@ export default function GeneratePageClient({ selectedId, templateId }: Props) {
 
     setError(null)
     setErrorDetails([])
+    // The document on screen and its sources stay until the new one arrives, so a failed
+    // generation leaves the lawyer with what they had.
     setIsGenerating(true)
-    setStored(null)
-    setRagData(null)
-    setSaveSuccess(false)
 
     const courtVenue = documentType === "lease" ? formValues.courtVenue ?? "" : ""
 
@@ -616,8 +620,11 @@ export default function GeneratePageClient({ selectedId, templateId }: Props) {
       })
 
       const nextStored = toStoredContract(document, uiLanguage, prepared.amounts, courtVenue, prepared.dates)
-      if (rag) setRagData(rag)
+      // All together: the new document must never appear with the old one's sources.
+      setRagData(rag)
       setStored(nextStored)
+      setGeneratedFrom({ documentType, jurisdiction })
+      setSaveSuccess(false)
 
       try {
         const {
@@ -677,14 +684,14 @@ export default function GeneratePageClient({ selectedId, templateId }: Props) {
   )
 
   function handleDownloadPdf() {
-    if (!stored) return
-    printContractPdf(stored, buildFileNameBase(documentType, jurisdiction) || "document")
+    if (!stored || !generatedFrom) return
+    printContractPdf(stored, buildFileNameBase(generatedFrom.documentType, generatedFrom.jurisdiction) || "document")
   }
 
   async function handleDownloadDocx() {
-    if (!stored) return
+    if (!stored || !generatedFrom) return
     try {
-      await downloadContractDocx(stored, buildFileNameBase(documentType, jurisdiction) || "document")
+      await downloadContractDocx(stored, buildFileNameBase(generatedFrom.documentType, generatedFrom.jurisdiction) || "document")
     } catch (downloadError) {
       if (process.env.NODE_ENV !== "production") {
         // eslint-disable-next-line no-console
@@ -970,9 +977,19 @@ export default function GeneratePageClient({ selectedId, templateId }: Props) {
                 </p>
               )}
 
+              {stored && (isGenerating || error) ? (
+                <p
+                  className="mt-4 flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm font-medium dark:border-amber-700 dark:bg-amber-950/40"
+                  role="status"
+                >
+                  {isGenerating && <Loader2 className="mt-0.5 h-4 w-4 shrink-0 animate-spin" />}
+                  {t(isGenerating ? "generate.result.oldWhileGenerating" : "generate.result.oldVersion")}
+                </p>
+              ) : null}
+
               <div className="mt-4 flex-1 rounded-md border bg-muted/40 p-4">
                 {stored ? (
-                  <div className="max-h-[720px] overflow-y-auto">
+                  <div className={`max-h-[720px] overflow-y-auto ${isGenerating ? "opacity-40" : ""}`} aria-busy={isGenerating}>
                     <ContractDocumentView stored={stored} />
                     {caseLawAppendix ? (
                       <pre className="mt-4 whitespace-pre-wrap text-xs font-serif leading-relaxed text-muted-foreground">

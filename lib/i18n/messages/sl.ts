@@ -1270,6 +1270,8 @@ export const slMessages: Messages = {
           "Preden besedilo pošljete strankam ali organom, ga preglejte, prilagodite in lokalizirajte.",
         downloadPdf: "Prenesi PDF",
         downloadDocx: "Prenesi DOCX",
+        oldWhileGenerating: "Pripravlja se nova različica. Spodnji dokument je še vedno STARA različica.",
+        oldVersion: "To je PREJŠNJA različica dokumenta. Nova je ni nadomestila, poznejše spremembe podatkov pa niso v njej.",
         saved: "Dokument je shranjen v vaš prostor.",
         templateLoaded: {
           prefix: "Naložen predlog:",

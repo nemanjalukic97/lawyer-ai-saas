@@ -1271,6 +1271,8 @@ export const meMessages: Messages = {
           "Pregledajte, prilagodite i lokalizujte generisani tekst prije slanja klijentima ili podnošenja organima.",
         downloadPdf: "Preuzmi PDF",
         downloadDocx: "Preuzmi DOCX",
+        oldWhileGenerating: "Izrađuje se nova verzija. Dokument ispod je i dalje STARA verzija.",
+        oldVersion: "Ovo je PRETHODNA verzija dokumenta. Nova je nije zamijenila, a kasnije izmjene podataka nisu u njoj.",
         saved: "Dokument je sačuvan u vaš prostor.",
         templateLoaded: {
           prefix: "Učitan šablon:",
