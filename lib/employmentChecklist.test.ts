@@ -4,11 +4,13 @@
  * Run: npx tsx --test lib/employmentChecklist.test.ts
  */
 import assert from "node:assert/strict"
+import { readFileSync } from "node:fs"
 import test from "node:test"
 
 import { CONTRACT_ANCHORS } from "./contractAnchor"
 import { validateContractDocument, type ContractDocument } from "./contractDocument"
 import {
+  CONTRACT_DEADLINE_MS,
   generateEmploymentWithChecklist,
   givenValueList,
   prepareContractRequest,
@@ -430,6 +432,40 @@ test("deadline: aborted during the redraft's report, the first draft stands", as
   assert.ok("document" in r && r.document.articles.length === 2, "first draft kept")
   assert.deepEqual(r.checklist?.missing, ["sr33.3"])
   assert.equal(r.checklistLog?.redraft_skipped, "deadline")
+})
+
+// The slowest value of each phase over the 23 contracts logged on gpt-6.2-sol (22 to 24 Dec 2026).
+async function runAtSlowestPhases(deadlineMs: number) {
+  let t = 4_100
+  const ctrl = new AbortController()
+  const d1 = doc(completeBodies)
+  const d2 = doc([...completeBodies, "Stručna sprema: {{blank}}."])
+  const { r } = await runWrapper([JSON.stringify(d1), JSON.stringify(d2)], [reportFor(d1, ["sr33.3"]), reportFor(d2, [])], {
+    now: () => t,
+    deadlineAt: deadlineMs,
+    signal: ctrl.signal,
+    onCall: (k) => {
+      t += k === "report" ? 17_400 : 18_200
+      if (t > deadlineMs) ctrl.abort()
+    },
+  })
+  return r
+}
+
+test("route deadline: the slowest phases seen, one after another, still end in a checked redraft", async () => {
+  const r = await runAtSlowestPhases(CONTRACT_DEADLINE_MS)
+  assert.equal(r.checklist?.redrafted, true)
+  assert.deepEqual(r.checklist?.missing, [])
+  // The former 55 s did not allow it.
+  assert.equal((await runAtSlowestPhases(55_000)).checklist?.redrafted, false)
+})
+
+test("route deadline: maxDuration leaves 5 s after it, within the plan's 300 s", () => {
+  // Next reads maxDuration from the source, so it has to be a literal and cannot be computed.
+  const route = readFileSync(new URL("../app/api/ai/route.ts", import.meta.url), "utf8")
+  const maxDuration = Number(/^export const maxDuration = (\d+)\r?$/m.exec(route)?.[1])
+  assert.ok(maxDuration * 1000 >= CONTRACT_DEADLINE_MS + 5_000, `maxDuration ${maxDuration}`)
+  assert.ok(maxDuration <= 300)
 })
 
 test("given values: a stated value must be a placeholder or one of the user's details", () => {

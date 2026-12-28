@@ -508,6 +508,16 @@ export async function generateContractDocument(opts: {
 /* Employment: draft, report, the program decides, redraft once         */
 /* ------------------------------------------------------------------ */
 
+/**
+ * How long after the request started the route aborts an employment contract's model calls.
+ *
+ * From the slowest value of each phase over the 23 employment contracts logged on gpt-6.2-sol,
+ * 22 to 24 December 2026: before the first call 4.1 s, draft 18.2 s, check 17.4 s, redraft counted
+ * as a full draft 18.2 s, second check 17.4 s. Together 75.3 s; the rest is for retrieval slower
+ * than those 23 showed. It was 55 s, set for gpt-4o. A slower model needs it derived again.
+ */
+export const CONTRACT_DEADLINE_MS = 80_000
+
 export type ChecklistLog = {
   jurisdiction: string
   /** Missing after the first draft, then after the redraft (if any). */
@@ -542,8 +552,8 @@ export type EmploymentGenerationResult = ContractGenerationResult & {
  * the better of the two drafts (fewer flagged; a tie goes to the redraft). Whatever is still flagged
  * is returned to be named to the user. The contract is never withheld for a flagged item.
  *
- * Time: every model call gets `signal`, which the route aborts at its deadline (55 s after the
- * request started, inside maxDuration 60). The redraft starts only with `redraftNeedsMs` left before
+ * Time: every model call gets `signal`, which the route aborts CONTRACT_DEADLINE_MS after the
+ * request started, inside its maxDuration. The redraft starts only with `redraftNeedsMs` left before
  * `deadlineAt`, makes ONE attempt (no validation retry), and is dropped if the deadline cuts it or
  * its report off: the first draft stands, its gaps named.
  */
