@@ -34,6 +34,7 @@ import { NextRequest } from "next/server"
 import { callAI, CHAT_MODEL, OpenAIConfigError, OpenAICallError } from "@/lib/openai"
 import {
   buildContractRagSystemPrompt,
+  CONTRACT_DEADLINE_MS,
   generateContractDocument,
   generateEmploymentWithChecklist,
   type ContractGenerationResult,
@@ -52,9 +53,11 @@ import { LANGUAGE_CODE_TO_DISPLAY } from "@/lib/i18n/normalizeLanguage"
 import { resolveRequestUiLanguage } from "@/lib/resolve-request-language"
 import { UI_LANGUAGE_CHOSEN_COOKIE, UI_LANGUAGE_COOKIE } from "@/lib/resolve-initial-language"
 
-export const maxDuration = 60
-/** Employment checklist: model calls are aborted this long after the request started. */
-const CONTRACT_DEADLINE_MS = 55_000
+/**
+ * For every feature on this route, not only contracts. CONTRACT_DEADLINE_MS plus 5 s for the
+ * response and the log write; a test holds the two together. Vercel allows 300 on this plan.
+ */
+export const maxDuration = 85
 
 type FeatureType =
   | "contract_generation"
@@ -623,9 +626,9 @@ export async function POST(req: NextRequest) {
           : null
       let checklistLog: EmploymentGenerationResult["checklistLog"] = null
       if (checklist) {
-        // Every model call is cut at 55 s after the request started (maxDuration is 60): what is
-        // left covers the response, the log write and a cold start. The redraft starts only with
-        // enough time left for one attempt and its report.
+        // Every model call is cut CONTRACT_DEADLINE_MS after the request started; what is left of
+        // maxDuration covers the response, the log write and a cold start. The redraft starts only
+        // with enough time left for one attempt and its report.
         const deadlineAt = requestStarted + CONTRACT_DEADLINE_MS
         const signal = AbortSignal.timeout(Math.max(1, deadlineAt - Date.now()))
         const employment = await generateEmploymentWithChecklist({

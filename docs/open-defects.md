@@ -44,9 +44,9 @@ The alert (`lib/email/openaiAlert.ts`) is sent from inside a user's failed reque
 
 A synthetic check, meaning a scheduled small call that alerts when it fails, would be the only real monitor. None is built. It would also need its own failure to be noticed: the quarterly sync failed twice unseen because `if: failure()` does not run for a cancelled job.
 
-### 2. A request killed at 60 seconds leaves no trace
+### 2. A request killed at the platform limit leaves no trace
 
-`app/api/ai/route.ts` and `app/api/research/search/route.ts` set `maxDuration = 60`. When the platform stops the function, its catch never runs: no `[openai] call failed` line, no email, and the page shows its general error instead of the timeout text. Contracts stop their own model calls at 55 s. Predictions have no deadline of their own, so a hanging OpenAI ends this way.
+`app/api/ai/route.ts` sets `maxDuration = 85` (60 until the contract deadline was raised) and `app/api/research/search/route.ts` sets 60. When the platform stops the function, its catch never runs: no `[openai] call failed` line, no email, and the page shows its general error instead of the timeout text. Employment contracts from the wizard stop their own model calls at 80 s. Everything else on the AI route, predictions included, has no deadline of its own, so a hanging OpenAI ends this way.
 
 ### 3. Redline upload errors are in English only
 
@@ -116,7 +116,9 @@ This differs from invented values (E10), which have both: the prompt forbids the
 
 ## The 55-second contract deadline has fired, and an invented term stayed in the contract
 
-Recorded 2026-12-24. Not fixed.
+Recorded 2026-12-24.
+
+**Changed 2026-12-28, not yet confirmed on production:** the deadline is 80 s and the route's `maxDuration` 85 s. The number comes from the slowest value of each phase over the 23 employment contracts logged on gpt-6.2-sol: 4.1 s before the first call, draft 18.2 s, check 17.4 s, redraft counted as a full draft 18.2 s, second check 17.4 s, together 75.3 s. It does not make a contract faster. The slow part is still that a redraft rewrites the whole contract and checks all of it again.
 
 **Correction.** The descriptions of PR 7 and PR 8 say the 55-second deadline "has never fired in a real run". That is no longer true. This register did not carry the line.
 
@@ -181,6 +183,8 @@ Recorded 2026-12-23. gpt-6.2-sol is the decision for gpt-4o. Not done:
 
 ## Document analysis runs close to the 60-second limit
 
+**Changed 2026-12-28:** the limit on this route is now 85 s, raised for employment contracts. The measurements below were made against 60 s.
+
 Recorded 2026-12-24. Not fixed, no limit changed.
 
 One invented software contract of 43,894 characters, on gpt-6.2-sol through the route's own functions, run three times from a local machine: **46.8, 50.7 and 44.4 s** against the route's 60 s. All seven sections were present each time.
@@ -194,7 +198,7 @@ One invented software contract of 43,894 characters, on gpt-6.2-sol through the 
 - **An uploaded document longer than this does not take longer,** because the page cuts it to 12,000 characters. Correction: this entry first called that the largest input there is. It is not. The text box can be edited and has no limit, and one saved analysis is 23,181 characters long. That size has not been timed.
 - **The length of the answer decides.** The model writes about 55 to 60 tokens a second and may write 4,000, which alone is about 70 s. After 11 s of retrieval, an answer of roughly 2,700 tokens reaches the limit. These three were about 1,900 to 2,300.
 - **About 8 s of each run is the case-law search:** see "Case-law keyword search hits its 8-second limit" below. Its keyword part no longer runs on this page.
-- This path has no deadline of its own. At 60 s the platform stops it, with no log line and no alert.
+- This path has no deadline of its own. At the limit the platform stops it, with no log line and no alert.
 
 ## Redline's downloaded DOCX loses everything after 12,000 characters
 
