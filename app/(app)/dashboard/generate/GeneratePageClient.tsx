@@ -19,6 +19,7 @@ import { createClient } from "@/lib/supabase/client"
 import type { TablesInsert } from "@/lib/supabase/types"
 import { aiErrorText } from "@/lib/aiErrorMessage"
 import { useLanguage } from "@/components/LanguageProvider"
+import { ContractChecklistPanel } from "@/components/ContractChecklistPanel"
 import { ContractDocumentView } from "@/components/ContractDocumentView"
 import {
   ContractCommonFields,
@@ -26,17 +27,24 @@ import {
   type ContractCommonValues,
 } from "@/components/ContractCommonFields"
 import type { StoredContractDocument } from "@/lib/contractDocument"
+import type { ContractChecklistResult } from "@/lib/employmentChecklist"
 import {
   DEFAULT_CURRENCY_BY_JURISDICTION,
   prepareContractRequest,
   readStoredContract,
   renderAmounts,
   toStoredContract,
-  type ContractAmountInput,
-  type ContractDateInput,
 } from "@/lib/contractGeneration"
 import { ContractValidationError, requestContractDocument } from "@/lib/contractClient"
 import { downloadContractDocx, printContractPdf } from "@/lib/contractDownload"
+import {
+  ADDITIONAL_FIELDS,
+  DATE_FIELD,
+  generateFormInput,
+  PARTY_FIELDS,
+  type DocumentType,
+  type FieldConfig,
+} from "@/lib/generateFormFields"
 import {
   renderContractHtmlFragment,
   renderContractPlainText,
@@ -49,14 +57,6 @@ import {
   retrievalQueryForDocument,
   SHORT_RETRIEVAL_DOCUMENT_TYPES,
 } from "@/lib/documentRetrievalQuery"
-
-type DocumentType =
-  | "nda"
-  | "employment"
-  | "power_of_attorney"
-  | "sales"
-  | "lease"
-  | "service"
 
 type Jurisdiction =
   | "serbia"
@@ -120,188 +120,6 @@ const JURISDICTION_OPTIONS: Option<Jurisdiction>[] = [
   { value: "slovenia", label: "Slovenia" },
 ]
 
-type FieldConfig = {
-  name: string
-  label: string
-  type?: "text" | "date"
-  translationKey?: string
-  /** A monetary amount: parsed, rendered in figures and words, sent as a placeholder. */
-  amount?: boolean
-}
-
-const BASE_FIELDS: FieldConfig[] = [
-  {
-    name: "party1FullName",
-    label: "Party 1 Full name",
-    translationKey: "generate.form.fields.party1FullName",
-  },
-  {
-    name: "party1Address",
-    label: "Party 1 Address",
-    translationKey: "generate.form.fields.party1Address",
-  },
-  {
-    name: "party2FullName",
-    label: "Party 2 Full name",
-    translationKey: "generate.form.fields.party2FullName",
-  },
-  {
-    name: "party2Address",
-    label: "Party 2 Address",
-    translationKey: "generate.form.fields.party2Address",
-  },
-  {
-    name: "date",
-    label: "Date",
-    type: "date",
-    translationKey: "generate.form.fields.date",
-  } as FieldConfig,
-]
-
-const ADDITIONAL_FIELDS: Record<DocumentType, FieldConfig[]> = {
-  employment: [
-    {
-      name: "employeeName",
-      label: "Employee Name",
-      translationKey: "generate.fields.employeeName",
-    },
-    {
-      name: "employerName",
-      label: "Employer Name",
-      translationKey: "generate.fields.employerName",
-    },
-    {
-      name: "position",
-      label: "Position",
-      translationKey: "generate.fields.position",
-    },
-    {
-      name: "startDate",
-      label: "Start Date",
-      type: "date",
-      translationKey: "generate.fields.startDate",
-    },
-    {
-      name: "grossSalary",
-      label: "Gross salary",
-      translationKey: "contractForm.grossSalary",
-      amount: true,
-    },
-    {
-      name: "workLocation",
-      label: "Place of work (full address)",
-      translationKey: "contractForm.workLocationAddress",
-    },
-  ],
-  nda: [
-    {
-      name: "confidentialDescription",
-      label: "Confidential Information Description",
-      translationKey: "generate.form.fields.confidentialDescription",
-    },
-    {
-      name: "ndaDuration",
-      label: "Duration",
-      translationKey: "generate.form.fields.ndaDuration",
-    },
-  ],
-  lease: [
-    {
-      name: "propertyAddress",
-      label: "Property Address",
-      translationKey: "contractForm.propertyAddressOptional",
-    },
-    {
-      name: "monthlyRent",
-      label: "Monthly Rent",
-      translationKey: "generate.fields.monthlyRent",
-      amount: true,
-    },
-    {
-      name: "leaseDuration",
-      label: "Duration",
-      translationKey: "generate.fields.duration",
-    },
-    {
-      name: "landlordName",
-      label: "Landlord Name",
-      translationKey: "generate.fields.landlordName",
-    },
-    {
-      name: "tenantName",
-      label: "Tenant Name",
-      translationKey: "generate.fields.tenantName",
-    },
-    {
-      name: "courtVenue",
-      label: "Competent court",
-      translationKey: "contractForm.courtVenue",
-    },
-  ],
-  sales: [
-    {
-      name: "sellerName",
-      label: "Seller Name",
-      translationKey: "generate.fields.sellerName",
-    },
-    {
-      name: "buyerName",
-      label: "Buyer Name",
-      translationKey: "generate.fields.buyerName",
-    },
-    {
-      name: "itemDescription",
-      label: "Item Description",
-      translationKey: "generate.fields.itemDescription",
-    },
-    {
-      name: "price",
-      label: "Price",
-      translationKey: "generate.fields.price",
-      amount: true,
-    },
-  ],
-  service: [
-    {
-      name: "serviceProvider",
-      label: "Service Provider",
-      translationKey: "generate.fields.serviceProvider",
-    },
-    {
-      name: "clientName",
-      label: "Client Name",
-      translationKey: "generate.fields.clientName",
-    },
-    {
-      name: "serviceDescription",
-      label: "Service Description",
-      translationKey: "generate.fields.serviceDescription",
-    },
-    {
-      name: "paymentTerms",
-      label: "Payment Terms",
-      translationKey: "generate.fields.paymentTerms",
-    },
-  ],
-  power_of_attorney: [
-    {
-      name: "principalName",
-      label: "Principal Name",
-      translationKey: "generate.fields.principalName",
-    },
-    {
-      name: "agentName",
-      label: "Agent Name",
-      translationKey: "generate.fields.agentName",
-    },
-    {
-      name: "scopeOfAuthority",
-      label: "Scope of Authority",
-      translationKey: "generate.fields.scopeOfAuthority",
-    },
-  ],
-}
-
 type FormValues = Record<string, string>
 
 function outputLanguageNameFromUiLanguage(
@@ -356,9 +174,6 @@ function buildFileNameBase(documentType: DocumentType, jurisdiction: Jurisdictio
     .replace(/^_+|_+$/g, "")
 }
 
-/** Fields that are not passed to the model as details. */
-const NON_DETAIL_FIELDS = new Set(["date", "courtVenue"])
-
 type Props = {
   selectedId: string | null
   templateId?: string | null
@@ -387,6 +202,7 @@ export default function GeneratePageClient({ selectedId, templateId }: Props) {
     jurisdiction: Jurisdiction
   } | null>(null)
   const [ragData, setRagData] = useState<RagMetadata | null>(null)
+  const [checklistData, setChecklistData] = useState<ContractChecklistResult | null>(null)
   /** null: nothing to report yet (no document, or the save is still running). */
   const [saveResult, setSaveResult] = useState<"saved" | "failed" | null>(null)
 
@@ -540,13 +356,7 @@ export default function GeneratePageClient({ selectedId, templateId }: Props) {
     }
 
     const fields = ADDITIONAL_FIELDS[documentType]
-    const amountInputs: ContractAmountInput[] = fields
-      .filter((f) => f.amount)
-      .map((f) => ({ key: f.name, label: f.label, raw: formValues[f.name] ?? "" }))
-    // Date fields become {{date:key}} placeholders, formatted by the renderer.
-    const dateInputs: ContractDateInput[] = fields
-      .filter((f) => f.type === "date" && !NON_DETAIL_FIELDS.has(f.name))
-      .map((f) => ({ key: f.name, label: f.label, iso: formValues[f.name] ?? "" }))
+    const { details, amounts: amountInputs, dates: dateInputs } = generateFormInput(documentType, formValues)
     const amountCheck = renderAmounts(amountInputs, common.currency, uiLanguage)
     if (amountCheck.errors.length) {
       const bad = amountCheck.errors
@@ -569,16 +379,6 @@ export default function GeneratePageClient({ selectedId, templateId }: Props) {
     const courtVenue = documentType === "lease" ? formValues.courtVenue ?? "" : ""
 
     try {
-      const details = [
-        { label: "Party 1 full name", value: formValues.party1FullName ?? "" },
-        { label: "Party 1 address", value: formValues.party1Address ?? "" },
-        { label: "Party 2 full name", value: formValues.party2FullName ?? "" },
-        { label: "Party 2 address", value: formValues.party2Address ?? "" },
-        ...fields
-          .filter((f) => !f.amount && f.type !== "date" && !NON_DETAIL_FIELDS.has(f.name))
-          .map((f) => ({ label: f.label, value: formValues[f.name] ?? "" })),
-      ]
-
       const prepared = prepareContractRequest({
         documentKind: humanizeDocumentType(documentType),
         documentKey: documentType,
@@ -611,7 +411,7 @@ export default function GeneratePageClient({ selectedId, templateId }: Props) {
         ? retrievalQueryForDocument(documentType, jurisdiction)
         : null
 
-      const { document, rag } = await requestContractDocument({
+      const { document, rag, checklist } = await requestContractDocument({
         prepared,
         featureType: "document_generation",
         jurisdiction,
@@ -621,8 +421,9 @@ export default function GeneratePageClient({ selectedId, templateId }: Props) {
       })
 
       const nextStored = toStoredContract(document, uiLanguage, prepared.amounts, courtVenue, prepared.dates)
-      // All together: the new document must never appear with the old one's sources.
+      // All together: the new document must never appear with the old one's sources or check.
       setRagData(rag)
+      setChecklistData(checklist)
       setStored(nextStored)
       setGeneratedFrom({ documentType, jurisdiction })
       setSaveResult(null)
@@ -684,8 +485,8 @@ export default function GeneratePageClient({ selectedId, templateId }: Props) {
   }
 
   const baseAndAdditionalFields: FieldConfig[] = useMemo(
-    () => [...BASE_FIELDS, ...additionalFields],
-    [additionalFields]
+    () => [...PARTY_FIELDS[documentType], DATE_FIELD, ...additionalFields],
+    [documentType, additionalFields]
   )
 
   function handleDownloadPdf() {
@@ -935,9 +736,11 @@ export default function GeneratePageClient({ selectedId, templateId }: Props) {
                       ? t("generate.form.actions.generating")
                       : t("generate.form.actions.generate")}
                   </Button>
-                  <p className="text-xs text-muted-foreground">
-                    {t("generate.form.actions.note")}
-                  </p>
+                  <div className="space-y-1 text-xs text-muted-foreground">
+                    {/* Employment is drafted, checked and sometimes redrafted: the wizard's own wait line. */}
+                    {documentType === "employment" ? <p>{t("contracts.actions.duration")}</p> : null}
+                    <p>{t("generate.form.actions.note")}</p>
+                  </div>
                 </div>
               </form>
             </Card>
@@ -995,6 +798,12 @@ export default function GeneratePageClient({ selectedId, templateId }: Props) {
                   {isGenerating && <Loader2 className="mt-0.5 h-4 w-4 shrink-0 animate-spin" />}
                   {t(isGenerating ? "generate.result.oldWhileGenerating" : "generate.result.oldVersion")}
                 </p>
+              ) : null}
+
+              {checklistData ? (
+                <div className={`mt-4 ${isGenerating ? "opacity-40" : ""}`}>
+                  <ContractChecklistPanel result={checklistData} />
+                </div>
               ) : null}
 
               <div className="mt-4 flex-1 rounded-md border bg-muted/40 p-4">

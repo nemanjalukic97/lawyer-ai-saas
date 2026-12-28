@@ -779,6 +779,8 @@ export const enMessages: Messages = {
         tenantName: "Tenant Name",
         principalName: "Principal Name",
         agentName: "Agent Name",
+        principalAddress: "Principal Address",
+        agentAddress: "Agent Address",
         scopeOfAuthority: "Scope of Authority",
         serviceProvider: "Service Provider",
         clientName: "Client Name",

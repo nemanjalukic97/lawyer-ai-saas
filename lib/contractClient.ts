@@ -25,8 +25,6 @@ export async function requestContractDocument(opts: {
   category: string
   outputLanguage: string
   retrievalQuery?: string | null
-  /** The wizard's contract type: the route anchors retrieval on it (lib/contractAnchor.ts). */
-  documentKey?: string | null
 }): Promise<{ document: ContractDocument; rag: RagMetadata | null; checklist: ContractChecklistResult | null }> {
   const { prepared } = opts
   const response = await fetch("/api/ai", {
@@ -42,11 +40,12 @@ export async function requestContractDocument(opts: {
       outputLanguage: opts.outputLanguage,
       responseFormat: "contract_document",
       contract: {
-        ...(opts.documentKey ? { documentKey: opts.documentKey } : {}),
+        documentKey: prepared.documentKey,
         requiredAmountKeys: prepared.validation.requiredAmountKeys,
         requiredDateKeys: prepared.validation.requiredDateKeys ?? [],
         optionalDateKeys: prepared.validation.optionalDateKeys ?? [],
         forbidNet: prepared.validation.forbidNet === true,
+        // Not read by the route any more: it decides from documentKey.
         ...(prepared.validation.allowEmployerActs ? { allowEmployerActs: true } : {}),
         ...(prepared.givenValues?.length ? { givenValues: prepared.givenValues } : {}),
         reflex: prepared.validation.reflex ?? null,

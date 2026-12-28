@@ -275,16 +275,13 @@ test("a clause that only asserts an item is met is ruled out in both prompts (SR
   assert.match(CHECKLIST_REPORT_SYSTEM_PROMPT, /does not carry the item: report it "absent"/)
 })
 
-test("the checklist reaches the prompt only when the wizard asks for it", () => {
-  const off = prepareContractRequest(input)
-  assert.doesNotMatch(off.systemPrompt, /REQUIRED CONTENT/)
-  assert.equal(off.validation.allowEmployerActs, undefined)
-  const on = prepareContractRequest({ ...input, contentChecklist: true })
+test("the checklist reaches every employment prompt, and no other type's", () => {
+  const on = prepareContractRequest(input)
   assert.match(on.systemPrompt, /REQUIRED CONTENT — STRICT \(Zakon o radu, član 33\)/)
   assert.match(on.systemPrompt, /\[sr33\.13\]/)
   assert.match(on.systemPrompt, /EXCEPTION for this employment contract/)
   assert.equal(on.validation.allowEmployerActs, true)
-  const lease = prepareContractRequest({ ...input, documentKey: "lease", contentChecklist: true })
+  const lease = prepareContractRequest({ ...input, documentKey: "lease" })
   assert.doesNotMatch(lease.systemPrompt, /REQUIRED CONTENT/)
 })
 
@@ -308,7 +305,7 @@ type WrapperExtra = Partial<Parameters<typeof generateEmploymentWithChecklist>[0
 }
 
 async function runWrapper(draftReplies: string[], reportReplies: string[], extra: WrapperExtra = {}) {
-  const p = prepareContractRequest({ ...input, contentChecklist: true })
+  const p = prepareContractRequest(input)
   const calls: string[] = []
   const prompts: string[] = []
   const { onCall, ...opts } = extra
@@ -630,15 +627,14 @@ test("every drafting item line states the reference rule the program enforces", 
 })
 
 test("first draft: with the checklist the prompt asks for {{blank}}, names the defaults, and keeps given values", () => {
-  const on = prepareContractRequest({ ...input, contentChecklist: true })
+  const on = prepareContractRequest(input)
   assert.doesNotMatch(on.systemPrompt, /use a neutral formulation/)
   assert.match(on.systemPrompt, /if information is missing, write \{\{blank\}\}/)
   assert.match(on.systemPrompt, /VALUES — STRICT/)
   assert.match(on.systemPrompt, /do not write a job description from the job title; do not assume full-time/)
   assert.match(on.systemPrompt, /every value the Details do give is stated in full/)
   // Other contracts keep the general rule.
-  assert.match(prepareContractRequest(input).systemPrompt, /use a neutral formulation/)
-  assert.match(prepareContractRequest({ ...input, documentKey: "lease", contentChecklist: true }).systemPrompt, /use a neutral formulation/)
+  assert.match(prepareContractRequest({ ...input, documentKey: "lease" }).systemPrompt, /use a neutral formulation/)
 })
 
 test("given values: the lawyer's additional instructions count, phrase by phrase", () => {
@@ -646,7 +642,7 @@ test("given values: the lawyer's additional instructions count, phrase by phrase
   assert.deepEqual(v, ["Beograd", "Komercijalista", "Probni rad 3 mjeseca", "zabrana konkurencije 12 mjeseci"])
   assert.ok(valueFromDetails("Probni rad traje 3 mjeseca.", v))
   assert.deepEqual(
-    prepareContractRequest({ ...input, contentChecklist: true, additionalInstructions: "Probni rad 3 mjeseca" }).givenValues,
+    prepareContractRequest({ ...input, additionalInstructions: "Probni rad 3 mjeseca" }).givenValues,
     ["Beograd", "Alfa d.o.o.", "Probni rad 3 mjeseca"],
   )
 })
@@ -659,8 +655,8 @@ test("given values: every typed detail, no placeholders, bounded; only with the 
   ])
   assert.deepEqual(v, ["Beograd", "Komercijalista"])
   assert.equal(givenValueList("x", Array.from({ length: 100 }, (_, i) => ({ label: "l", value: `v${i}` }))).length, 60)
-  assert.equal(prepareContractRequest(input).givenValues, undefined)
-  assert.deepEqual(prepareContractRequest({ ...input, contentChecklist: true }).givenValues, ["Beograd", "Alfa d.o.o."])
+  assert.equal(prepareContractRequest({ ...input, documentKey: "lease" }).givenValues, undefined)
+  assert.deepEqual(prepareContractRequest(input).givenValues, ["Beograd", "Alfa d.o.o."])
 })
 
 test("an unreadable report: the contract is returned, the check says it did not run", async () => {

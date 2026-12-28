@@ -1224,6 +1224,8 @@ export const srMessages: Messages = {
         tenantName: "Ime zakupca",
         principalName: "Ime lica koje daje punomoć (mandant)",
         agentName: "Ime punomoćnika (zastupnik)",
+        principalAddress: "Adresa lica koje daje punomoć",
+        agentAddress: "Adresa punomoćnika",
         scopeOfAuthority: "Opseg ovlaštenja",
         serviceProvider: "Pružalac usluga",
         clientName: "Ime klijenta",
