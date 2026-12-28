@@ -826,6 +826,8 @@ export const enMessages: Messages = {
           "Review, adjust, and localize the generated text before sending to clients or filing with authorities.",
         downloadPdf: "Download PDF",
         downloadDocx: "Download DOCX",
+        oldWhileGenerating: "A new version is being generated. The document below is still the OLD version.",
+        oldVersion: "This is the PREVIOUS version of the document. It has not been replaced, and later changes to the details are not in it.",
         saved: "Document saved to your workspace.",
         templateLoaded: {
           prefix: "Template loaded:",

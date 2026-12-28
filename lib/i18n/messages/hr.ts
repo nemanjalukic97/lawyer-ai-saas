@@ -1802,6 +1802,8 @@ export const hrMessages: Messages = {
           "Pregledajte, prilagodite i lokalizirajte generirani tekst prije slanja klijentima ili podnošenja tijelima.",
         downloadPdf: "Preuzmi PDF",
         downloadDocx: "Preuzmi DOCX",
+        oldWhileGenerating: "Izrađuje se nova verzija. Dokument ispod još je STARA verzija.",
+        oldVersion: "Ovo je PRETHODNA verzija dokumenta. Nova je nije zamijenila, a kasnije izmjene podataka nisu u njoj.",
         saved: "Dokument je spremljen u vaš prostor.",
         templateLoaded: {
           prefix: "Učitani predložak:",
