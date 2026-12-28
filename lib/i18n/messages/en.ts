@@ -829,6 +829,7 @@ export const enMessages: Messages = {
         oldWhileGenerating: "A new version is being generated. The document below is still the OLD version.",
         oldVersion: "This is the PREVIOUS version of the document. It has not been replaced, and later changes to the details are not in it.",
         saved: "Document saved to your workspace.",
+        notSaved: "This document was NOT saved to your workspace. Download it before you leave this page or generate another one.",
         templateLoaded: {
           prefix: "Template loaded:",
           suffix:

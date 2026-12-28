@@ -387,7 +387,8 @@ export default function GeneratePageClient({ selectedId, templateId }: Props) {
     jurisdiction: Jurisdiction
   } | null>(null)
   const [ragData, setRagData] = useState<RagMetadata | null>(null)
-  const [saveSuccess, setSaveSuccess] = useState(false)
+  /** null: nothing to report yet (no document, or the save is still running). */
+  const [saveResult, setSaveResult] = useState<"saved" | "failed" | null>(null)
 
   const [loadedTemplateTitle, setLoadedTemplateTitle] = useState<string | null>(
     null
@@ -624,8 +625,9 @@ export default function GeneratePageClient({ selectedId, templateId }: Props) {
       setRagData(rag)
       setStored(nextStored)
       setGeneratedFrom({ documentType, jurisdiction })
-      setSaveSuccess(false)
+      setSaveResult(null)
 
+      let saved = false
       try {
         const {
           data: { user },
@@ -653,9 +655,10 @@ export default function GeneratePageClient({ selectedId, templateId }: Props) {
             } as unknown as TablesInsert<"documents">["generation_params"],
           }
 
-          await supabase.from("documents").insert(insertPayload)
-
-          setSaveSuccess(true)
+          // A refused insert does not throw: it comes back as `error`.
+          const { error: insertError } = await supabase.from("documents").insert(insertPayload)
+          if (insertError) throw new Error(insertError.message)
+          saved = true
         }
       } catch (saveError) {
         if (process.env.NODE_ENV !== "production") {
@@ -666,6 +669,8 @@ export default function GeneratePageClient({ selectedId, templateId }: Props) {
           )
         }
       }
+      // Not signed in any more counts as not saved, too.
+      setSaveResult(saved ? "saved" : "failed")
     } catch (err) {
       if (err instanceof ContractValidationError) {
         setError(t("contractForm.validationFailed"))
@@ -971,9 +976,14 @@ export default function GeneratePageClient({ selectedId, templateId }: Props) {
                 )}
               </div>
 
-              {saveSuccess && (
+              {saveResult === "saved" && (
                 <p className="mt-3 text-xs font-medium text-emerald-600">
                   {t("generate.result.saved")}
+                </p>
+              )}
+              {saveResult === "failed" && (
+                <p className="mt-3 text-sm font-medium text-destructive" role="alert">
+                  {t("generate.result.notSaved")}
                 </p>
               )}
 
