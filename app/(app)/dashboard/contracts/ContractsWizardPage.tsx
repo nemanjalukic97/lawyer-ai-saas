@@ -172,6 +172,13 @@ type WizardStep = 1 | 2 | 3 | 4 | 5
 
 type ValidationErrors = Record<string, string>
 
+/** What the form held when the contract on screen was generated. */
+type GeneratedFrom = {
+  contractType: ContractType
+  jurisdiction: Jurisdiction
+  details: ContractDetails
+}
+
 type ContractDetail = {
   id: string
   title: string
@@ -467,6 +474,8 @@ export default function ContractsWizardPage({
   const [validationErrors, setValidationErrors] = useState<ValidationErrors>({})
   const [isGenerating, setIsGenerating] = useState(false)
   const [stored, setStored] = useState<StoredContractDocument | null>(null)
+  // Saving and file names read this, not the form: the form can change while `stored` stays.
+  const [generatedFrom, setGeneratedFrom] = useState<GeneratedFrom | null>(null)
   const [common, setCommon] = useState<ContractCommonValues>(EMPTY_CONTRACT_COMMON)
   const currencyTouchedRef = useRef(false)
   const [generateErrorDetails, setGenerateErrorDetails] = useState<string[]>([])
@@ -829,12 +838,10 @@ export default function ContractsWizardPage({
       return
     }
 
-    setRagData(null)
-    setChecklistData(null)
+    // The contract on screen, its check and its sources stay until the new one arrives, so a
+    // failed generation leaves the lawyer with what they had.
     resetErrors()
     setIsGenerating(true)
-    setStored(null)
-    setSaveSuccess(false)
 
     try {
       const wizardInput = buildWizardContractInput(details)
@@ -875,9 +882,12 @@ export default function ContractsWizardPage({
         documentKey: contractType,
       })
 
-      if (rag) setRagData(rag)
+      // All together: the new contract must never appear with the old one's sources or check.
+      setRagData(rag)
       setChecklistData(checklist)
       setStored(toStoredContract(document, language, prepared.amounts, wizardInput.courtVenue, prepared.dates))
+      setGeneratedFrom({ contractType, jurisdiction, details })
+      setSaveSuccess(false)
       setCurrentStep(5)
     } catch (error) {
       if (error instanceof ContractValidationError) {
@@ -892,7 +902,8 @@ export default function ContractsWizardPage({
   }
 
   async function handleSave() {
-    if (!stored || !contractType || !jurisdiction || !details) return
+    if (!stored || !generatedFrom) return
+    const { contractType, jurisdiction, details } = generatedFrom
 
     setSaveError(null)
     setSaveSuccess(false)
@@ -1048,14 +1059,14 @@ export default function ContractsWizardPage({
   }
 
   function handleDownloadPdf() {
-    if (!stored || !contractType || !jurisdiction) return
-    printContractPdf(stored, buildFileNameBase(contractType, jurisdiction) || "contract")
+    if (!stored || !generatedFrom) return
+    printContractPdf(stored, buildFileNameBase(generatedFrom.contractType, generatedFrom.jurisdiction) || "contract")
   }
 
   async function handleDownloadDocx() {
-    if (!stored || !contractType || !jurisdiction) return
+    if (!stored || !generatedFrom) return
     try {
-      await downloadContractDocx(stored, buildFileNameBase(contractType, jurisdiction) || "contract")
+      await downloadContractDocx(stored, buildFileNameBase(generatedFrom.contractType, generatedFrom.jurisdiction) || "contract")
     } catch (error) {
       if (process.env.NODE_ENV !== "production") {
         // eslint-disable-next-line no-console
@@ -1630,9 +1641,25 @@ export default function ContractsWizardPage({
                 <p className="text-xs text-muted-foreground">
                   {t("contracts.preview.subtitle")}
                 </p>
+                {stored && currentStep < 5 ? (
+                  <div
+                    className="space-y-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-700 dark:bg-amber-950/40"
+                    role="status"
+                  >
+                    <p className="flex items-start gap-2 font-medium">
+                      {isGenerating && <Loader2 className="mt-0.5 h-4 w-4 shrink-0 animate-spin" />}
+                      {t(isGenerating ? "contracts.actions.oldWhileGenerating" : "contracts.actions.oldVersion")}
+                    </p>
+                    {!isGenerating && (
+                      <Button type="button" variant="outline" size="sm" onClick={() => setCurrentStep(5)}>
+                        {t("contracts.actions.openOldVersion")}
+                      </Button>
+                    )}
+                  </div>
+                ) : null}
                 <div className="mt-2 rounded-md border bg-background p-3">
                   {stored ? (
-                    <div className="max-h-[720px] overflow-y-auto">
+                    <div className={`max-h-[720px] overflow-y-auto ${isGenerating ? "opacity-40" : ""}`} aria-busy={isGenerating}>
                       <ContractDocumentView stored={stored} />
                     </div>
                   ) : (

@@ -1422,6 +1422,9 @@ export const slMessages: Messages = {
         generating: "Ustvarjam pogodbo...",
         generate: "Ustvari pogodbo",
         duration: "Priprava običajno traja od 15 do 40 sekund, dlje pa, kadar mora program pogodbo popraviti.",
+        oldWhileGenerating: "Pripravlja se nova različica. Spodnja pogodba je še vedno STARA različica.",
+        oldVersion: "To je PREJŠNJA različica pogodbe. Nova je ni nadomestila, poznejše spremembe podatkov pa niso v njej.",
+        openOldVersion: "Odpri prejšnjo različico (shranjevanje, prenos)",
         note:
           "Uporablja kvoto Legantisa vašega paketa. Rezultat je osnutek in ne predstavlja pravnega nasveta.",
         downloadPdf: "Prenesi PDF",
