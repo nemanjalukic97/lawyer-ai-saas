@@ -1519,7 +1519,7 @@ export const enMessages: Messages = {
           startOver: "Start over",
         },
         clear: {
-          title: "No conflicts found — safe to proceed",
+          title: "No matches in the records searched.",
           body: "No matching clients, contracts, or cases were found in your workspace.",
         },
         conflict: {
@@ -1606,15 +1606,13 @@ export const enMessages: Messages = {
       header: {
         kicker: "Legantis · Conflict check",
         title: "Conflict of interest check",
-        subtitle:
-          "Search across clients, contracts, and case notes to identify potential conflicts before accepting a new client.",
+        subtitle: "Compare a name with the clients, contracts and prediction facts you keep in Legantis before accepting a new client.",
       },
       form: {
         query: {
           label: "Person or company name",
           placeholder: "Start typing a name…",
-          help:
-            "Matches are case-insensitive and support partial names (e.g. “John” matches “John Doe” and “Johnson Ltd”).",
+          help: "Diacritics, script and word order do not matter: “Markovic Marko” finds “Marko Marković” and “Марко Марковић”. If you type two or more words, all of them must match. A single word also finds names that start with it: “Marko” finds “Marković d.o.o.”.",
         },
         actions: {
           check: "Check conflicts",
@@ -1628,9 +1626,11 @@ export const enMessages: Messages = {
       },
       results: {
         matchCountSuffix: "matches",
-        clearBadge: "Clear",
-        clearTitle: "No conflicts found",
-        clearBody: "No matches were found in your workspace. You can proceed.",
+        clearBadge: "No matches",
+        clearTitle: "No match for “{query}” in the records searched",
+        clearBody: "This does not mean there is no conflict. Legantis cannot see your paper files, a former firm, or what you know yourself. Whether a conflict exists is your decision.",
+        searched: "Searched: clients by name, company and e-mail ({clients}); contracts by title and parties ({contracts}); predictions by case facts ({predictions}).",
+        notSearched: "Nothing else in Legantis was searched: not matters, generated documents, document analyses, deadlines, intake forms or deleted records.",
         conflictBadge: "Review",
         conflictTitle: "Potential conflict detected",
         conflictBody:
@@ -1638,7 +1638,7 @@ export const enMessages: Messages = {
         groups: {
           clients: "Clients",
           contracts: "Contracts",
-          cases: "Cases",
+          cases: "Predictions",
         },
       },
       history: {
@@ -1648,13 +1648,13 @@ export const enMessages: Messages = {
         loading: "Loading history…",
         empty: "No conflict checks yet.",
         summary: {
-          clear: "No conflicts found.",
+          clear: "No matches in the records searched.",
           hasMatches: "Potential conflicts found.",
         },
         upgradeHint:
           "Conflict check history is available on Professional and Firm plans.",
         badges: {
-          clear: "Clear",
+          clear: "No matches",
           conflict: "Conflict",
         },
         overrideLine: "Proceeded despite potential conflict (override).",

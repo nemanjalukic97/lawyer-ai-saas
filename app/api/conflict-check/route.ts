@@ -1,87 +1,64 @@
 import { NextRequest } from "next/server"
 
 import { getEntitlementPlanForUser } from "@/app/(app)/dashboard/lib/getEntitlementPlan"
+import {
+  matchClients,
+  matchContracts,
+  matchPredictions,
+  type ClientRow,
+  type ConflictCheckResults,
+  type ConflictSource,
+  type ContractRow,
+  type PredictionRow,
+} from "@/lib/conflictCheck"
+import { parseNameQuery } from "@/lib/nameMatch"
 import { createClient } from "@/lib/supabase/server"
 
-type ConflictMatch =
-  | {
-      source: "clients"
-      id: string
-      title: string
-      subtitle?: string | null
-      createdAt?: string | null
-      context?: string | null
-    }
-  | {
-      source: "contracts"
-      id: string
-      title: string
-      subtitle?: string | null
-      createdAt?: string | null
-      context?: string | null
-    }
-  | {
-      source: "case_predictions"
-      id: string
-      title: string
-      subtitle?: string | null
-      createdAt?: string | null
-      context?: string | null
-    }
+type Db = Awaited<ReturnType<typeof createClient>>
 
-type ConflictCheckResults = {
-  status: "clear" | "conflict"
-  query: {
-    raw: string
-    normalized: string
-  }
-  matches: {
-    clients: ConflictMatch[]
-    contracts: ConflictMatch[]
-    case_predictions: ConflictMatch[]
-  }
-}
+const PAGE = 1000
 
-function normalizeQuery(input: string): string {
-  return input
-    .trim()
-    .replace(/\s+/g, " ")
-    .replace(/,/g, " ")
-    .trim()
-    .toLowerCase()
-}
-
-function safeLikePattern(normalized: string): string {
-  // Avoid commas (used as separators in PostgREST .or filters) and escape LIKE wildcards.
-  const cleaned = normalized.replace(/,/g, " ").trim()
-  const escaped = cleaned.replace(/[%_]/g, "\\$&")
-  return `%${escaped}%`
-}
-
-function excerptAround(haystack: string, needle: string, radius = 80): string | null {
-  const h = haystack ?? ""
-  const n = needle?.trim()
-  if (!h || !n) return null
-  const idx = h.toLowerCase().indexOf(n.toLowerCase())
-  if (idx === -1) return null
-  const start = Math.max(0, idx - radius)
-  const end = Math.min(h.length, idx + n.length + radius)
-  const prefix = start > 0 ? "…" : ""
-  const suffix = end < h.length ? "…" : ""
-  return `${prefix}${h.slice(start, end).trim()}${suffix}`
+/**
+ * Every row the lawyer can see, not the first page. Matching runs here and not in the database, because
+ * the database compares letter by letter. A short read must fail: it would look like "no matches".
+ */
+async function readAll<Row>(
+  supabase: Db,
+  table: ConflictSource,
+  columns: string,
+  scopeOr: string
+): Promise<Row[]> {
+  const rows: Row[] = []
+  let total = 0
+  do {
+    const { data, count, error } = await supabase
+      .from(table)
+      .select(columns, { count: "exact" })
+      .is("deleted_at", null)
+      .or(scopeOr)
+      .order("created_at", { ascending: false })
+      .order("id")
+      .range(rows.length, rows.length + PAGE - 1)
+    if (error) throw new Error(`${table}: ${error.message}`)
+    total = count ?? 0
+    if (!data?.length) break
+    rows.push(...(data as unknown as Row[]))
+  } while (rows.length < total)
+  if (rows.length < total) throw new Error(`${table}: read ${rows.length} of ${total}`)
+  return rows
 }
 
 function buildSummary(results: ConflictCheckResults): string {
   const c = results.matches.clients.length
   const k = results.matches.contracts.length
   const p = results.matches.case_predictions.length
-  if (c + k + p === 0) return "No conflicts found."
+  if (c + k + p === 0) return "No matches found."
   const parts = [
     c ? `${c} client match${c === 1 ? "" : "es"}` : null,
     k ? `${k} contract match${k === 1 ? "" : "es"}` : null,
     p ? `${p} case match${p === 1 ? "" : "es"}` : null,
   ].filter(Boolean)
-  return `Potential conflicts: ${parts.join(", ")}.`
+  return `Matches to review: ${parts.join(", ")}.`
 }
 
 export async function POST(req: NextRequest) {
@@ -103,7 +80,8 @@ export async function POST(req: NextRequest) {
     | null
 
   const rawQuery = (body?.query ?? "").toString()
-  const normalized = normalizeQuery(rawQuery)
+  const query = parseNameQuery(rawQuery)
+  const normalized = query.email ?? query.words.join(" ")
   if (!normalized) {
     return Response.json({ error: "Missing search query" }, { status: 400 })
   }
@@ -128,78 +106,33 @@ export async function POST(req: NextRequest) {
     ? `user_id.eq.${user.id},law_firm_id.eq.${lawFirmId}`
     : `user_id.eq.${user.id}`
 
-  const like = safeLikePattern(normalized)
-
-  const [clientsResult, contractsResult, predictionsResult] = await Promise.all([
-    supabase
-      .from("clients")
-      .select("id, name, company_name, email, status, created_at")
-      .is("deleted_at", null)
-      .or(scopeOr)
-      .or(
-        `name.ilike.${like},company_name.ilike.${like},email.ilike.${like}`
-      )
-      .order("created_at", { ascending: false })
-      .limit(20),
-    supabase
-      .from("contracts")
-      .select("id, title, contract_type, status, created_at, party_names_text")
-      .is("deleted_at", null)
-      .or(scopeOr)
-      .or(`title.ilike.${like},party_names_text.ilike.${like}`)
-      .order("created_at", { ascending: false })
-      .limit(20),
-    supabase
-      .from("case_predictions")
-      .select("id, case_name, case_type, jurisdiction, created_at, case_facts")
-      .is("deleted_at", null)
-      .or(scopeOr)
-      .or(`case_name.ilike.${like},case_facts.ilike.${like}`)
-      .order("created_at", { ascending: false })
-      .limit(20),
-  ])
-
-  if (clientsResult.error || contractsResult.error || predictionsResult.error) {
-    return Response.json(
-      {
-        error: "Search failed",
-        details: {
-          clients: clientsResult.error?.message ?? null,
-          contracts: contractsResult.error?.message ?? null,
-          case_predictions: predictionsResult.error?.message ?? null,
-        },
-      },
-      { status: 500 }
-    )
+  let clients: ClientRow[]
+  let contracts: ContractRow[]
+  let predictions: PredictionRow[]
+  try {
+    ;[clients, contracts, predictions] = await Promise.all([
+      readAll<ClientRow>(supabase, "clients", "id, name, company_name, email, status, created_at", scopeOr),
+      readAll<ContractRow>(
+        supabase,
+        "contracts",
+        "id, title, contract_type, status, created_at, party_names",
+        scopeOr
+      ),
+      readAll<PredictionRow>(
+        supabase,
+        "case_predictions",
+        "id, case_name, case_type, jurisdiction, created_at, case_facts",
+        scopeOr
+      ),
+    ])
+  } catch (err) {
+    console.error("[conflict-check] read failed", err instanceof Error ? err.message : String(err))
+    return Response.json({ error: "Search failed" }, { status: 500 })
   }
 
-  const clientMatches: ConflictMatch[] = (clientsResult.data ?? []).map((r: any) => ({
-    source: "clients",
-    id: r.id,
-    title: r.name as string,
-    subtitle: r.company_name ? `${r.company_name}` : r.email ?? null,
-    createdAt: r.created_at ?? null,
-    context: r.status ? `Status: ${r.status}` : null,
-  }))
-
-  const contractMatches: ConflictMatch[] = (contractsResult.data ?? []).map((r: any) => ({
-    source: "contracts",
-    id: r.id,
-    title: r.title as string,
-    subtitle: r.contract_type ? `${r.contract_type}` : null,
-    createdAt: r.created_at ?? null,
-    context: excerptAround((r.party_names_text ?? "") as string, normalized) ??
-      (r.status ? `Status: ${r.status}` : null),
-  }))
-
-  const predictionMatches: ConflictMatch[] = (predictionsResult.data ?? []).map((r: any) => ({
-    source: "case_predictions",
-    id: r.id,
-    title: (r.case_name ?? "Untitled case") as string,
-    subtitle: r.case_type ? `${r.case_type} · ${r.jurisdiction}` : (r.jurisdiction ?? null),
-    createdAt: r.created_at ?? null,
-    context: excerptAround((r.case_facts ?? "") as string, normalized),
-  }))
+  const clientMatches = matchClients(clients, query)
+  const contractMatches = matchContracts(contracts, query)
+  const predictionMatches = matchPredictions(predictions, query)
 
   const results: ConflictCheckResults = {
     status:
@@ -207,6 +140,11 @@ export async function POST(req: NextRequest) {
         ? "conflict"
         : "clear",
     query: { raw: rawQuery, normalized },
+    searched: {
+      clients: clients.length,
+      contracts: contracts.length,
+      case_predictions: predictions.length,
+    },
     matches: {
       clients: clientMatches,
       contracts: contractMatches,

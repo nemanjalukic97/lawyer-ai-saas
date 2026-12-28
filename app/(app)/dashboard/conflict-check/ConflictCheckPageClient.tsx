@@ -8,28 +8,10 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useLanguage } from "@/components/LanguageProvider"
 import { localeForLanguage } from "@/lib/i18n/locale"
+import type { ConflictCheckResults, ConflictMatch } from "@/lib/conflictCheck"
 import { cn } from "@/lib/utils"
 import type { EntitlementPlanId } from "../lib/entitlements"
 import { ShieldAlert, Trash2, Loader2 } from "lucide-react"
-
-type ConflictMatch = {
-  source: "clients" | "contracts" | "case_predictions"
-  id: string
-  title: string
-  subtitle?: string | null
-  createdAt?: string | null
-  context?: string | null
-}
-
-type ConflictCheckResults = {
-  status: "clear" | "conflict"
-  query: { raw: string; normalized: string }
-  matches: {
-    clients: ConflictMatch[]
-    contracts: ConflictMatch[]
-    case_predictions: ConflictMatch[]
-  }
-}
 
 type HistoryItem = {
   id: string
@@ -68,7 +50,7 @@ function badgeClass(kind: "clear" | "conflict"): string {
   return cn(
     "inline-flex h-8 shrink-0 items-center rounded-full px-2.5 text-xs font-medium",
     kind === "clear"
-      ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+      ? "bg-muted text-muted-foreground"
       : "bg-amber-500/15 text-amber-800 dark:text-amber-300"
   )
 }
@@ -265,7 +247,7 @@ export function ConflictCheckPageClient({ planId }: { planId: EntitlementPlanId 
             {results.status === "clear" ? (
               <div className="space-y-2">
                 <span className={badgeClass("clear")}>{t("conflict.results.clearBadge")}</span>
-                <h2 className="text-lg font-semibold">{t("conflict.results.clearTitle")}</h2>
+                <h2 className="text-lg font-semibold">{t("conflict.results.clearTitle", { query: results.query.raw })}</h2>
                 <p className="text-sm text-muted-foreground">{t("conflict.results.clearBody")}</p>
               </div>
             ) : (
@@ -275,6 +257,19 @@ export function ConflictCheckPageClient({ planId }: { planId: EntitlementPlanId 
                 <p className="text-sm text-muted-foreground">
                   {t("conflict.results.conflictBody")}
                 </p>
+              </div>
+            )}
+
+            {results.searched && (
+              <div className="mt-3 space-y-1 text-sm text-muted-foreground">
+                <p>
+                  {t("conflict.results.searched", {
+                    clients: results.searched.clients,
+                    contracts: results.searched.contracts,
+                    predictions: results.searched.case_predictions,
+                  })}
+                </p>
+                <p>{t("conflict.results.notSearched")}</p>
               </div>
             )}
 
