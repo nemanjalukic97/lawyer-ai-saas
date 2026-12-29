@@ -1939,15 +1939,13 @@ export const slMessages: Messages = {
       header: {
         kicker: "Legantis · Preverjanje konflikta",
         title: "Preverjanje konflikta interesov",
-        subtitle:
-          "Preiščite stranke, pogodbe in zapiske o zadevah za morebitne konflikte pred sprejemom nove stranke.",
+        subtitle: "Primerjajte ime s strankami, pogodbami in dejstvi iz napovedi, ki jih hranite v Legantisu, preden sprejmete novo stranko.",
       },
       form: {
         query: {
           label: "Ime osebe ali podjetja",
           placeholder: "Vnesite ime…",
-          help:
-            "Iskanje ni občutljivo na velike/male črke in podpira delna imena (npr. »Luka« najde »Luka Novak« in »Novak d.o.o.«).",
+          help: "Strešice, pisava in vrstni red besed niso pomembni: »Kovacic Luka« najde »Luka Kovačič« in »Лука Ковачич«. Če vnesete dve besedi ali več, se morajo ujemati vse. Ena sama beseda najde tudi imena, ki se z njo začnejo: »Novak« najde »Novakovič d.o.o.«.",
         },
         actions: {
           check: "Preveri konflikte",
@@ -1960,18 +1958,20 @@ export const slMessages: Messages = {
         historyFailed: "Nalaganje zgodovine preverjanj ni uspelo.",
       },
       results: {
-        matchCountSuffix: "ujemanj",
-        clearBadge: "Čisto",
-        clearTitle: "Ni najdenih konfliktov",
-        clearBody: "Ni ujemanj v vašem delovnem prostoru. Lahko nadaljujete.",
+        matchCount: "Ujemanja: {count}",
+        untitled: "Brez naslova",
+        clearBadge: "Brez ujemanj",
+        clearTitle: "Ni ujemanj za »{query}« v pregledanih zapisih",
+        clearBody: "To ne pomeni, da konflikta ni. Legantis ne vidi vaših papirnih spisov, prejšnje pisarne niti tega, kar veste sami. Ali konflikt obstaja, odločite vi.",
+        searched: "Pregledano: stranke po imenu, podjetju in e-pošti ({clients}); pogodbe po naslovu in pogodbenikih ({contracts}); napovedi po dejstvih ({predictions}).",
+        notSearched: "Nič drugega v Legantisu ni bilo pregledano: ne zadeve, ne ustvarjeni dokumenti, ne analize dokumentov, ne roki, ne prijavni obrazci, ne izbrisani zapisi.",
         conflictBadge: "Pregled",
         conflictTitle: "Zaznan možen konflikt",
-        conflictBody:
-          "Najdena so ujemanja v vašem delovnem prostoru. Pred nadaljevanjem preglejte podrobnosti.",
+        conflictBody: "V pregledanih zapisih so najdena ujemanja. Preglejte podrobnosti. Ali konflikt obstaja, odločite vi.",
         groups: {
           clients: "Stranke",
           contracts: "Pogodbe",
-          cases: "Zadeve",
+          cases: "Napovedi",
         },
       },
       history: {
@@ -1981,15 +1981,14 @@ export const slMessages: Messages = {
         loading: "Nalaganje zgodovine…",
         empty: "Še ni preverjanj konfliktov.",
         summary: {
-          clear: "Konfliktov ni bilo.",
-          hasMatches: "Najdeni so potencialni konflikti.",
+          clear: "Ni ujemanj v pregledanih zapisih. To ne pomeni, da konflikta ni.",
+          hasMatches: "Najdena so ujemanja. Ali konflikt obstaja, odločite vi.",
+          outdated: "Opravljeno s prejšnjim iskanjem, ki je izpuščalo imena, zapisana brez strešic, v drugi pisavi ali z drugačnim vrstnim redom besed. Ponovite preverjanje.",
         },
+        comparedWith: "Primerjano z:",
         upgradeHint:
           "Zgodovina preverjanj konfliktov je na voljo v paketih Professional in Firm.",
-        badges: {
-          clear: "Čisto",
-          conflict: "Konflikt",
-        },
+        repeatBadge: "Ponoviti",
         overrideLine: "Nadaljevanje kljub možnemu konfliktu (override).",
         delete: "Izbriši",
         deleteConfirm: "Odstraniti to preverjanje konflikta iz zgodovine?",
@@ -2025,7 +2024,7 @@ export const slMessages: Messages = {
           startOver: "Začni znova",
         },
         clear: {
-          title: "Ni najdenih konfliktov — varno nadaljujete",
+          title: "Ni ujemanj v pregledanih zapisih.",
           body:
             "Ni bilo najdenih ujemajočih se strank, pogodb ali zadev v vašem delovnem prostoru.",
         },

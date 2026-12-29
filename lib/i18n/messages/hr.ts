@@ -751,15 +751,13 @@ export const hrMessages: Messages = {
       header: {
         kicker: "Legantis · Provjera sukoba",
         title: "Provjera sukoba interesa",
-        subtitle:
-          "Pretražite klijente, ugovore i bilješke o predmetima kako biste otkrili potencijalne sukobe prije prihvaćanja novog klijenta.",
+        subtitle: "Usporedite ime s klijentima, ugovorima i činjenicama iz predviđanja koje čuvate u Legantisu, prije prihvaćanja novog klijenta.",
       },
       form: {
         query: {
           label: "Ime osobe ili naziv tvrtke",
           placeholder: "Unesite ime…",
-          help:
-            "Pretraga nije osjetljiva na velika/mala slova i podržava djelomična imena (npr. „Ivan” nalazi „Ivan Horvat” i „Horvat d.o.o.”).",
+          help: "Dijakritički znakovi, pismo i redoslijed riječi nisu bitni: „Simic Ivan” nalazi „Ivan Šimić” i „Иван Шимић”. Ako unesete dvije ili više riječi, sve se moraju podudarati. Jedna riječ nalazi i imena koja njome počinju: „Horvat” nalazi „Horvatić d.o.o.”.",
         },
         actions: {
           check: "Provjeri sukobe",
@@ -772,18 +770,20 @@ export const hrMessages: Messages = {
         historyFailed: "Neuspjelo učitavanje povijesti provjera.",
       },
       results: {
-        matchCountSuffix: "podudaranja",
-        clearBadge: "Čisto",
-        clearTitle: "Nema pronađenih sukoba",
-        clearBody: "Nema podudaranja u vašem radnom prostoru. Možete nastaviti.",
+        matchCount: "Podudaranja: {count}",
+        untitled: "Bez naziva",
+        clearBadge: "Bez podudaranja",
+        clearTitle: "Nema podudaranja za „{query}” u pretraženim zapisima",
+        clearBody: "To ne znači da sukoba nema. Legantis ne vidi vaše papirnate spise, prijašnji ured ni ono što sami znate. Postoji li sukob, odlučujete vi.",
+        searched: "Pretraženo: klijenti po imenu, tvrtki i e-pošti ({clients}); ugovori po naslovu i stranama ({contracts}); predviđanja po činjenicama ({predictions}).",
+        notSearched: "Ništa drugo u Legantisu nije pretraženo: ni predmeti, ni generirani dokumenti, ni analize dokumenata, ni rokovi, ni prijavni obrasci, ni obrisani zapisi.",
         conflictBadge: "Provjeriti",
         conflictTitle: "Otkriven potencijalni sukob",
-        conflictBody:
-          "Pronađena su podudaranja u vašem radnom prostoru. Pregledajte detalje prije nastavka.",
+        conflictBody: "Pronađena su podudaranja u pretraženim zapisima. Pregledajte pojedinosti. Postoji li sukob, odlučujete vi.",
         groups: {
           clients: "Klijenti",
           contracts: "Ugovori",
-          cases: "Predmeti",
+          cases: "Predviđanja",
         },
       },
       history: {
@@ -793,15 +793,14 @@ export const hrMessages: Messages = {
         loading: "Učitavanje povijesti…",
         empty: "Još nema provjera sukoba.",
         summary: {
-          clear: "Nisu pronađeni sukobi.",
-          hasMatches: "Pronađeni su potencijalni sukobi.",
+          clear: "Nema podudaranja u pretraženim zapisima. To ne znači da sukoba nema.",
+          hasMatches: "Pronađena su podudaranja. Postoji li sukob, odlučujete vi.",
+          outdated: "Napravljeno ranijim pretraživanjem, koje je propuštalo imena napisana bez dijakritičkih znakova, drugim pismom ili drugim redoslijedom riječi. Ponovite provjeru.",
         },
+        comparedWith: "Uspoređeno s:",
         upgradeHint:
           "Povijest provjera sukoba dostupna je na Professional i Firm planovima.",
-        badges: {
-          clear: "Čisto",
-          conflict: "Sukob",
-        },
+        repeatBadge: "Ponoviti",
         overrideLine: "Nastavljeno unatoč potencijalnom sukobu (override).",
         delete: "Obriši",
         deleteConfirm: "Ukloniti ovu provjeru sukoba iz povijesti?",
@@ -837,7 +836,7 @@ export const hrMessages: Messages = {
           startOver: "Počni ispočetka",
         },
         clear: {
-          title: "Nema pronađenih sukoba — sigurno je nastaviti",
+          title: "Nema podudaranja u pretraženim zapisima.",
           body:
             "Nisu pronađeni odgovarajući klijenti, ugovori ili predmeti u vašem radnom prostoru.",
         },

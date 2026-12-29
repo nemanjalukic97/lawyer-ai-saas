@@ -1964,7 +1964,7 @@ export const srMessages: Messages = {
           startOver: "Počni ispočetka",
         },
         clear: {
-          title: "Nema pronađenih sukoba — bezbedno je nastaviti",
+          title: "Nema poklapanja u pretraženim zapisima.",
           body:
             "Nisu pronađeni odgovarajući klijenti, ugovori ili predmeti u vašem radnom prostoru.",
         },
@@ -2053,15 +2053,13 @@ export const srMessages: Messages = {
       header: {
         kicker: "Legantis · Provera sukoba",
         title: "Provera sukoba interesa",
-        subtitle:
-          "Pretražite klijente, ugovore i beleške o predmetima da biste identifikovali potencijalni sukob pre prihvatanja novog klijenta.",
+        subtitle: "Uporedite ime sa klijentima, ugovorima i činjenicama iz predviđanja koje čuvate u Legantisu, pre prihvatanja novog klijenta.",
       },
       form: {
         query: {
           label: "Ime osobe ili naziv firme",
           placeholder: "Unesite ime…",
-          help:
-            "Pretraga nije osetljiva na velika/mala slova i podržava delimična imena (npr. „Marko” nalazi „Marko Marković” i „Marković d.o.o.”).",
+          help: "Kvačice, pismo i redosled reči nisu bitni: „Markovic Marko” nalazi „Marko Marković” i „Марко Марковић”. Ako unesete dve ili više reči, sve moraju da se poklope. Jedna reč nalazi i imena koja njome počinju: „Marko” nalazi „Marković d.o.o.”.",
         },
         actions: {
           check: "Proveri sukobe",
@@ -2074,18 +2072,20 @@ export const srMessages: Messages = {
         historyFailed: "Neuspelo učitavanje istorije provera.",
       },
       results: {
-        matchCountSuffix: "poklapanja",
-        clearBadge: "Čisto",
-        clearTitle: "Nema pronađenih sukoba",
-        clearBody: "Nema poklapanja u vašem radnom prostoru. Možete nastaviti.",
+        matchCount: "Poklapanja: {count}",
+        untitled: "Bez naziva",
+        clearBadge: "Bez poklapanja",
+        clearTitle: "Nema poklapanja za „{query}” u pretraženim zapisima",
+        clearBody: "To ne znači da sukoba nema. Legantis ne vidi vaše papirne spise, raniju kancelariju ni ono što sami znate. Da li sukob postoji, odlučujete vi.",
+        searched: "Pretraženo: klijenti po imenu, firmi i e-pošti ({clients}); ugovori po naslovu i stranama ({contracts}); predviđanja po činjenicama ({predictions}).",
+        notSearched: "Ništa drugo u Legantisu nije pretraženo: ni predmeti, ni generisani dokumenti, ni analize dokumenata, ni rokovi, ni prijavni formulari, ni obrisani zapisi.",
         conflictBadge: "Proveriti",
         conflictTitle: "Otkriven potencijalni sukob",
-        conflictBody:
-          "Pronađena su poklapanja u vašem radnom prostoru. Pregledajte detalje pre nastavka.",
+        conflictBody: "Pronađena su poklapanja u pretraženim zapisima. Pregledajte detalje. Da li sukob postoji, odlučujete vi.",
         groups: {
           clients: "Klijenti",
           contracts: "Ugovori",
-          cases: "Predmeti",
+          cases: "Predviđanja",
         },
       },
       history: {
@@ -2095,19 +2095,18 @@ export const srMessages: Messages = {
         loading: "Učitavanje istorije…",
         empty: "Još nema provera sukoba.",
         summary: {
-          clear: "Nisu pronađeni konflikti.",
-          hasMatches: "Pronađeni su potencijalni konflikti.",
+          clear: "Nema poklapanja u pretraženim zapisima. To ne znači da sukoba nema.",
+          hasMatches: "Pronađena su poklapanja. Da li sukob postoji, odlučujete vi.",
+          outdated: "Urađeno ranijom pretragom, koja je propuštala imena napisana bez kvačica, drugim pismom ili drugim redosledom reči. Ponovite proveru.",
         },
+        comparedWith: "Upoređeno sa:",
         upgradeHint:
           "Istorija provera sukoba dostupna je na Professional i Firm planovima.",
-        badges: {
-          clear: "Čisto",
-          conflict: "Sukob",
-        },
+        repeatBadge: "Ponoviti",
         overrideLine: "Nastavljeno uprkos potencijalnom sukobu (override).",
         delete: "Obriši",
-        deleteConfirm: "Ukloniti ovu provjeru sukoba iz historije?",
-        deleteFailed: "Neuspješno brisanje provjere sukoba.",
+        deleteConfirm: "Ukloniti ovu proveru sukoba iz istorije?",
+        deleteFailed: "Brisanje provere sukoba nije uspelo.",
       },
     },
     activity: {
