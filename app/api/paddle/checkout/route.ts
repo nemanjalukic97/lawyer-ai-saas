@@ -1,29 +1,8 @@
 import { NextRequest } from "next/server"
 
 import { paddle } from "@/lib/paddle"
+import { isPaidTier, planPriceIds } from "@/lib/paddlePlan"
 import { createClient } from "@/lib/supabase/server"
-import type { Tables } from "@/lib/supabase/types"
-
-type Tier = "solo" | "professional" | "firm"
-
-type CheckoutBody = {
-  priceId: string
-  tier: Tier
-}
-
-function isCheckoutBody(value: unknown): value is CheckoutBody {
-  if (!value || typeof value !== "object") return false
-  const v = value as Record<string, unknown>
-  return typeof v.priceId === "string" && typeof v.tier === "string"
-}
-
-function getAllowedPriceIds(): Record<Tier, string | undefined> {
-  return {
-    solo: process.env.NEXT_PUBLIC_PADDLE_SOLO_PRICE_ID,
-    professional: process.env.NEXT_PUBLIC_PADDLE_PROFESSIONAL_PRICE_ID,
-    firm: process.env.NEXT_PUBLIC_PADDLE_FIRM_PRICE_ID,
-  }
-}
 
 function extractTransactionId(transaction: unknown): string | null {
   if (!transaction || typeof transaction !== "object") return null
@@ -57,53 +36,23 @@ export async function POST(req: NextRequest) {
       return Response.json({ error: "Unauthorized" }, { status: 401 })
     }
 
-    let body: CheckoutBody
-
-    try {
-      const parsed: unknown = await req.json()
-      if (!isCheckoutBody(parsed)) {
-        return Response.json({ error: "Invalid request body" }, { status: 400 })
-      }
-      body = parsed
-    } catch {
-      return Response.json({ error: "Invalid JSON body" }, { status: 400 })
-    }
-
-    const { priceId, tier } = body
-
-    const validTiers: Tier[] = ["solo", "professional", "firm"]
-    if (typeof priceId !== "string" || !priceId || !validTiers.includes(tier)) {
+    // The browser names the plan to buy; the price comes from our own settings.
+    const body = (await req.json().catch(() => null)) as { tier?: unknown } | null
+    const tier = body?.tier
+    if (!isPaidTier(tier)) {
       return Response.json({ error: "Invalid request body" }, { status: 400 })
     }
 
-    const allowedPriceIds = getAllowedPriceIds()
-    const allowed = Object.values(allowedPriceIds).filter(Boolean) as string[]
-    if (!allowed.includes(priceId)) {
-      return Response.json({ error: "Invalid priceId" }, { status: 400 })
+    const priceId = planPriceIds()[tier]
+    if (!priceId) {
+      console.error("[paddle] no price configured for plan", { tier })
+      return Response.json({ error: "This plan is not available" }, { status: 500 })
     }
-
-    const { data: profile, error: profileError } = await supabase
-      .from("user_profiles")
-      .select("law_firm_id")
-      .eq("id", user.id)
-      .is("deleted_at", null)
-      .maybeSingle()
-
-    if (profileError) {
-      return Response.json({ error: "Failed to load user profile" }, { status: 500 })
-    }
-
-    const typedProfile = profile as Pick<Tables<"user_profiles">, "law_firm_id"> | null
-    const lawFirmId = typedProfile?.law_firm_id ?? null
 
     const transaction: unknown = await paddle.transactions.create({
       items: [{ priceId, quantity: 1 }],
-      customData: {
-        userId: user.id,
-        tier,
-        lawFirmId,
-      },
-    } as unknown as Parameters<typeof paddle.transactions.create>[0])
+      customData: { userId: user.id },
+    })
 
     const transactionId = extractTransactionId(transaction)
 

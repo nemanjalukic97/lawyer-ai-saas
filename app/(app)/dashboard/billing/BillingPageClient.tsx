@@ -1,7 +1,7 @@
 "use client"
 
 import { initializePaddle, type Paddle } from "@paddle/paddle-js"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useState } from "react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -86,7 +86,6 @@ export default function BillingPageClient({ billing, success }: BillingProps) {
   const [loadingTier, setLoadingTier] = useState<Tier | null>(null)
   const [managingPortal, setManagingPortal] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const pendingTierRef = useRef<Tier | null>(null)
 
   const entity = billing.firm ?? billing.profile
   const paidTierRaw = entity?.subscription_tier ?? null
@@ -96,14 +95,6 @@ export default function BillingPageClient({ billing, success }: BillingProps) {
     ? "none"
     : ((entity?.subscription_status ?? "trial") as SubscriptionStatus)
   const trialDays = daysRemaining(entity?.trial_ends_at ?? null)
-
-  const priceIdByTier = useMemo(() => {
-    return {
-      solo: process.env.NEXT_PUBLIC_PADDLE_SOLO_PRICE_ID!,
-      professional: process.env.NEXT_PUBLIC_PADDLE_PROFESSIONAL_PRICE_ID!,
-      firm: process.env.NEXT_PUBLIC_PADDLE_FIRM_PRICE_ID!,
-    } satisfies Record<Tier, string>
-  }, [])
 
   useEffect(() => {
     const token = process.env.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN
@@ -148,10 +139,7 @@ export default function BillingPageClient({ billing, success }: BillingProps) {
           const res = await fetch("/api/paddle/confirm", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              transactionId,
-              tier: pendingTierRef.current,
-            }),
+            body: JSON.stringify({ transactionId }),
           })
           if (!res.ok) {
             const j: unknown = await res.json().catch(() => null)
@@ -165,8 +153,6 @@ export default function BillingPageClient({ billing, success }: BillingProps) {
           window.location.href = `${window.location.origin}/dashboard/billing?success=true`
         } catch (err) {
           setError(err instanceof Error ? err.message : t("billing.errors.checkoutFailed"))
-        } finally {
-          pendingTierRef.current = null
         }
       },
     } as unknown as Parameters<typeof initializePaddle>[0])
@@ -182,10 +168,7 @@ export default function BillingPageClient({ billing, success }: BillingProps) {
       const res = await fetch("/api/paddle/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          priceId: priceIdByTier[tier],
-          tier,
-        }),
+        body: JSON.stringify({ tier }),
       })
 
       const json: unknown = await res.json()
@@ -214,7 +197,6 @@ export default function BillingPageClient({ billing, success }: BillingProps) {
 
       if (!checkout) throw new Error(t("billing.errors.paddleCheckoutUnavailable"))
 
-      pendingTierRef.current = tier
       checkout.open({
         transactionId,
       })

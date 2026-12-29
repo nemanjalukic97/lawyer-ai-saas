@@ -1,14 +1,15 @@
 import { createHmac, timingSafeEqual } from "crypto"
 import { NextRequest } from "next/server"
 
+import { planFromItems, type PaidTier } from "@/lib/paddlePlan"
+import { applyPaidPlan } from "@/lib/paddlePurchase"
 import { supabaseAdmin } from "@/lib/supabase/admin"
 
-type Tier = "solo" | "professional" | "firm"
 type SubscriptionStatus = "trial" | "active" | "cancelled" | "expired" | "past_due"
 
 type SubscriptionUpdate = Partial<{
   subscription_status: SubscriptionStatus
-  subscription_tier: Tier
+  subscription_tier: PaidTier
   stripe_customer_id: string
   stripe_subscription_id: string
 }>
@@ -93,29 +94,6 @@ function mapPaddleStatusToAppStatus(input: unknown): SubscriptionStatus | null {
   return null
 }
 
-async function updateByCustomData(args: {
-  userId: string
-  tier?: Tier
-  lawFirmId: string | null
-  customerId?: string | null
-  subscriptionId?: string | null
-  status?: SubscriptionStatus | null
-}) {
-  const { userId, tier, lawFirmId, customerId, subscriptionId, status } = args
-  const table = lawFirmId ? "law_firms" : "user_profiles"
-  const id = lawFirmId ?? userId
-
-  const update: SubscriptionUpdate = {}
-  if (status) update.subscription_status = status
-  if (tier) update.subscription_tier = tier
-  if (customerId) update.stripe_customer_id = customerId
-  if (subscriptionId) update.stripe_subscription_id = subscriptionId
-
-  if (Object.keys(update).length === 0) return
-
-  await supabaseAdmin.from(table).update(update).eq("id", id)
-}
-
 async function updateBySubscriptionId(subscriptionId: string, update: SubscriptionUpdate) {
   const [u, f] = await Promise.all([
     supabaseAdmin
@@ -128,7 +106,7 @@ async function updateBySubscriptionId(subscriptionId: string, update: Subscripti
       .eq("stripe_subscription_id", subscriptionId),
   ])
 
-  if (u.error && f.error) {
+  if (u.error || f.error) {
     throw new Error("Failed updating subscription by subscription id")
   }
 }
@@ -169,43 +147,50 @@ export async function POST(req: NextRequest) {
 
   const userId =
     pickString(customData, ["userId", "user_id"]) ?? undefined
-  const lawFirmId =
-    pickString(customData, ["lawFirmId", "law_firm_id"]) ?? null
-  const tierCandidate = pickString(customData, ["tier"])
-  const tier: Tier | undefined =
-    tierCandidate === "solo" || tierCandidate === "professional" || tierCandidate === "firm"
-      ? tierCandidate
-      : undefined
-
   const customerId =
     pickString(data, ["customer_id", "customerId"]) ??
     (isRecord(data) && isRecord(data.customer) ? pickString(data.customer, ["id"]) : null)
 
-  const subscriptionId =
-    pickString(data, ["subscription_id", "subscriptionId"]) ??
-    (isRecord(data) && isRecord(data.subscription) ? pickString(data.subscription, ["id"]) : null)
+  // On subscription events the subscription is the object itself, so its id is `id`.
+  const subscriptionId = eventType?.startsWith("subscription.")
+    ? pickString(data, ["id"])
+    : pickString(data, ["subscription_id", "subscriptionId"]) ??
+      (isRecord(data) && isRecord(data.subscription) ? pickString(data.subscription, ["id"]) : null)
+
+  // From the prices on the event, never from custom data.
+  const tier = planFromItems(isRecord(data) ? data.items : null)
 
   try {
     switch (eventType) {
       case "transaction.completed": {
+        if (!tier) {
+          console.error("[paddle] paid transaction matches no single plan", {
+            transactionId: pickString(data, ["id"]),
+          })
+          break
+        }
+
+        // Renewals and plan changes belong to the subscription they are for. Applied
+        // to the buyer, an old subscription's renewal would undo a newer purchase.
+        if (subscriptionId && pickString(data, ["origin"])?.startsWith("subscription_")) {
+          await updateBySubscriptionId(subscriptionId, {
+            subscription_status: "active",
+            subscription_tier: tier,
+          })
+          break
+        }
+
         if (!userId) break
-        await updateByCustomData({
-          userId,
-          tier,
-          lawFirmId,
-          customerId,
-          subscriptionId,
-          status: "active",
-        })
+        await applyPaidPlan({ userId, tier, customerId, subscriptionId })
         break
       }
 
       case "subscription.updated": {
         if (!subscriptionId) break
 
-        const mapped = mapPaddleStatusToAppStatus(pickString(data, ["status"]))
-        const update: Record<string, unknown> = {}
-        if (mapped) update.subscription_status = mapped
+        const status = mapPaddleStatusToAppStatus(pickString(data, ["status"]))
+        const update: SubscriptionUpdate = {}
+        if (status) update.subscription_status = status
         if (tier) update.subscription_tier = tier
         if (customerId) update.stripe_customer_id = customerId
 
@@ -237,12 +222,10 @@ export async function POST(req: NextRequest) {
       }
     }
   } catch (error) {
-    if (process.env.NODE_ENV !== "production") {
-      console.error(
-        "Paddle webhook error:",
-        error instanceof Error ? error.message : String(error)
-      )
-    }
+    console.error(
+      "Paddle webhook error:",
+      error instanceof Error ? error.message : String(error)
+    )
     return Response.json({ error: "Webhook handler error" }, { status: 500 })
   }
 
