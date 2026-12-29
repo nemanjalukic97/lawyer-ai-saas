@@ -333,3 +333,27 @@ Recorded 2026-12-29. The page is fixed; the mail is open.
 **Open: the mail.** Supabase has no template for "you already have an account", and it creates and sends nothing in that case (it answers with an empty `identities` list). The app would have to send it, through Resend, with a limit per address so the form cannot be used to flood someone's mailbox.
 
 **Open: there is no password reset.** The app has no such page and no link to one, so a lawyer who has forgotten the password cannot get back in unaided. The mail above would need it.
+
+## Checkout could not take a payment from 21 March to 29 December, and nothing said so
+
+Recorded 2026-12-29. Checkout is fixed; the silence is not.
+
+Production held an unusable `PADDLE_API_KEY`, so every checkout failed with "Authentication header included, but incorrectly formatted". The code and the header were fine. With a new key and a redeploy, the Paddle payment window opens on production.
+
+- **The period is the owner's account.** The logs do not reach back that far. What Paddle shows agrees with it: until 29 December 2026 its live account held no transaction at all, paid or unpaid. It now holds one unpaid draft, from the test that opened the window. A test purchase on 30 March is not in the live account, so it was made in the sandbox.
+- **The likely cause is a key cut short.** A local copy of the old key had 42 characters instead of 69. The old value in Vercel was replaced before anyone could compare it.
+- **Paddle's message misleads.** It gives the same "incorrectly formatted" answer for a correct header with a cut or unknown key. Check the key before the header.
+- **A changed variable needs a redeploy.** The first test with the new key failed because the old deployment was still serving.
+- **Nothing noticed.** The failure was written to the runtime log, which is kept for one hour, and shown to whoever clicked. No mail was sent.
+
+### Open: the new key expires in March 2027 and nothing in the app will say so
+
+Proposed, not built:
+
+1. When a Paddle call in the checkout or confirm route fails authentication or permission, or the key is missing, send one mail to support, at most one an hour, through the existing `service_alerts` limit under its own key. No migration is needed.
+2. Make one read-only Paddle call in the existing daily trial job, with the same alert. Without it the alert waits for a customer to click, which is how this stayed hidden.
+3. In Paddle, subscribe an email address to `api_key.expiring` (sent seven days before) and `api_key.expired`. No code. Whether this is already set up was not checked.
+
+### Open: no real payment has gone through the new billing code
+
+The code that turns a payment into a plan (PR #45) was tested only against stand-ins for Paddle and the database. On production, the payment window opens and a lookup of a made-up transaction is answered correctly. Not proven: that a paid transaction sets the right plan, that Paddle's webhook arrives and is accepted, and that a renewal or cancellation is followed.
