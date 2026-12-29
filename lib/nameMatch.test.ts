@@ -96,7 +96,7 @@ test("free text: other people and other words", () => {
 
 test("the labels of a contract's parties are not names", () => {
   const row = {
-    id: "1", title: "Ugovor", contract_type: "sales", status: null, created_at: null,
+    id: "1", title: "Ugovor", contract_type: "sales", status: null, created_at: null, deleted_at: null,
     party_names: { buyer: "Ana Kovač", seller: "Alfa d.o.o." },
   }
   assert.equal(matchContracts([row], parseNameQuery("buyer")).length, 0)

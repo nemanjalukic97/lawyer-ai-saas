@@ -30,6 +30,7 @@ export type ActivityEntityType =
   | "invoice"
   | "redline"
 
+/** Resolves to whether the entry was written. Most callers ignore it: a missing entry must not block them. */
 export async function logActivity(
   supabase: SupabaseClient<Database, any, any, any>,
   action: ActivityAction,
@@ -37,13 +38,13 @@ export async function logActivity(
   entityId: string,
   entityLabel: string,
   metadata?: Json
-): Promise<void> {
+): Promise<boolean> {
   try {
     const {
       data: { user },
     } = await supabase.auth.getUser()
 
-    if (!user) return
+    if (!user) return false
 
     let lawFirmId: string | null = null
     try {
@@ -62,7 +63,7 @@ export async function logActivity(
       lawFirmId = null
     }
 
-    await supabase.from("audit_logs").insert({
+    const { error } = await supabase.from("audit_logs").insert({
       user_id: user.id,
       law_firm_id: lawFirmId,
       action,
@@ -71,8 +72,9 @@ export async function logActivity(
       description: entityLabel,
       metadata: metadata ?? null,
     })
+    return !error
   } catch {
-    // must never block the primary action
+    return false
   }
 }
 

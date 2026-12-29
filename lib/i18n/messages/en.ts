@@ -1606,7 +1606,7 @@ export const enMessages: Messages = {
       header: {
         kicker: "Legantis · Conflict check",
         title: "Conflict of interest check",
-        subtitle: "Compare a name with the clients, contracts and prediction facts you keep in Legantis before accepting a new client.",
+        subtitle: "Compare a name with your clients, former ones included, and with the intake answers, matters, contracts, documents, deadlines and predictions you keep in Legantis, before accepting a new client.",
       },
       form: {
         query: {
@@ -1630,16 +1630,24 @@ export const enMessages: Messages = {
         clearBadge: "No matches",
         clearTitle: "No match for “{query}” in the records searched",
         clearBody: "This does not mean there is no conflict. Legantis cannot see your paper files, a former firm, or what you know yourself. Whether a conflict exists is your decision.",
-        searched: "Searched: clients by name, company and e-mail ({clients}); contracts by title and parties ({contracts}); predictions by case facts ({predictions}).",
-        notSearched: "Nothing else in Legantis was searched: not matters, generated documents, document analyses, deadlines, intake forms or deleted records.",
+        searched: "Searched: clients by name, company and e-mail ({clients}); intake answers by name, company, e-mail and description ({intake}); matters by title and description ({matters}); contracts by title and parties ({contracts}); Generate documents by title and parties ({documents}); deadlines by title and description ({deadlines}); predictions by case facts ({predictions}).",
+        searchedDeleted: "Former clients and deleted records are included: {deleted}.",
+        notSearched: "Nothing else in Legantis was searched: not document analyses, contract revisions, client notes, the text of contracts and documents, or intake answers you deleted.",
         conflictBadge: "Review",
         conflictTitle: "Potential conflict detected",
         conflictBody: "Matches were found in the records searched. Review the details. Whether a conflict exists is your decision.",
         groups: {
           clients: "Clients",
+          intake: "Intake answers",
+          matters: "Matters",
           contracts: "Contracts",
+          documents: "Documents",
+          deadlines: "Deadlines",
           cases: "Predictions",
         },
+        formerClient: "Former client",
+        deletedRecord: "Deleted",
+        deletedOn: "Deleted on {date}",
       },
       history: {
         title: "Recent checks",
