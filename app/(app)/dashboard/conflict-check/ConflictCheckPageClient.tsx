@@ -8,7 +8,12 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useLanguage } from "@/components/LanguageProvider"
 import { localeForLanguage } from "@/lib/i18n/locale"
-import type { ConflictCheckResults, ConflictMatch, ConflictSource } from "@/lib/conflictCheck"
+import {
+  CONFLICT_SOURCES,
+  type ConflictCheckResults,
+  type ConflictMatch,
+  type ConflictSource,
+} from "@/lib/conflictCheck"
 import { cn } from "@/lib/utils"
 import type { EntitlementPlanId } from "../lib/entitlements"
 import { ShieldAlert, Trash2, Loader2 } from "lucide-react"
@@ -25,10 +30,13 @@ type HistoryItem = {
 
 const GROUP_TITLE: Record<ConflictSource, string> = {
   clients: "conflict.results.groups.clients",
+  intake_submissions: "conflict.results.groups.intake",
+  matters: "conflict.results.groups.matters",
   contracts: "conflict.results.groups.contracts",
+  documents: "conflict.results.groups.documents",
+  deadlines: "conflict.results.groups.deadlines",
   case_predictions: "conflict.results.groups.cases",
 }
-const SOURCES = Object.keys(GROUP_TITLE) as ConflictSource[]
 
 const PAGE_SIZE = 12
 
@@ -71,11 +79,7 @@ export function ConflictCheckPageClient({ planId }: { planId: EntitlementPlanId 
 
   const totalMatches = useMemo(() => {
     if (!results) return 0
-    return (
-      results.matches.clients.length +
-      results.matches.contracts.length +
-      results.matches.case_predictions.length
-    )
+    return CONFLICT_SOURCES.reduce((sum, source) => sum + results.matches[source].length, 0)
   }, [results])
 
   async function runCheck(input: string) {
@@ -250,9 +254,16 @@ export function ConflictCheckPageClient({ planId }: { planId: EntitlementPlanId 
                 <p>
                   {t("conflict.results.searched", {
                     clients: results.searched.clients,
+                    intake: results.searched.intake_submissions,
+                    matters: results.searched.matters,
                     contracts: results.searched.contracts,
+                    documents: results.searched.documents,
+                    deadlines: results.searched.deadlines,
                     predictions: results.searched.case_predictions,
                   })}
+                </p>
+                <p>
+                  {t("conflict.results.searchedDeleted", { deleted: results.searchedDeleted ?? 0 })}
                 </p>
                 <p>{t("conflict.results.notSearched")}</p>
               </div>
@@ -260,7 +271,7 @@ export function ConflictCheckPageClient({ planId }: { planId: EntitlementPlanId 
 
             {results.status === "conflict" && (
               <div className="mt-5 grid gap-4 md:grid-cols-3">
-                {SOURCES.map((source) => (
+                {CONFLICT_SOURCES.filter((source) => results.matches[source].length > 0).map((source) => (
                   <ResultGroup
                     key={source}
                     title={t(GROUP_TITLE[source])}
@@ -337,7 +348,7 @@ export function ConflictCheckPageClient({ planId }: { planId: EntitlementPlanId 
                         {item.searched && (
                           <p className="text-xs text-muted-foreground mt-0.5">
                             {t("conflict.history.comparedWith")}{" "}
-                            {SOURCES.filter((source) => item.searched?.[source] !== undefined)
+                            {CONFLICT_SOURCES.filter((source) => item.searched?.[source] !== undefined)
                               .map((source) => `${t(GROUP_TITLE[source])} ${item.searched?.[source]}`)
                               .join(" · ")}
                           </p>
@@ -423,7 +434,7 @@ function ResultGroup({
   title: string
   items: ConflictMatch[]
   locale: string
-  t: (key: string) => string
+  t: (key: string, vars?: Record<string, string | number>) => string
 }) {
   // A value the catalogue does not know shows as it was stored, not as a key.
   const label = (key: string) => {
@@ -435,35 +446,47 @@ function ResultGroup({
       <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
         {title}
       </p>
-      {items.length === 0 ? (
-        <p className="mt-2 text-sm text-muted-foreground">—</p>
-      ) : (
-        <div className="mt-3 space-y-3">
-          {items.map((m) => (
-            <div key={`${m.source}-${m.id}`} className="space-y-1">
-              <p className="text-sm font-medium text-foreground">
-                {m.title || t("conflict.results.untitled")}
+      <div className="mt-3 space-y-3">
+        {items.map((m) => (
+          <div key={`${m.source}-${m.id}`} className="space-y-1">
+            <p className="text-sm font-medium text-foreground">
+              {m.title || t("conflict.results.untitled")}
+            </p>
+            {m.deletedAt && (
+              <span className="inline-flex rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-foreground">
+                {t(
+                  m.source === "clients"
+                    ? "conflict.results.formerClient"
+                    : "conflict.results.deletedRecord"
+                )}
+              </span>
+            )}
+            {m.labels && m.labels.length > 0 && (
+              <p className="text-xs text-muted-foreground">{m.labels.map(label).join(" · ")}</p>
+            )}
+            {m.subtitle && (
+              <p className="text-xs text-muted-foreground">{m.subtitle}</p>
+            )}
+            {m.context && (
+              <p className="text-xs text-muted-foreground line-clamp-3">
+                {m.context}
               </p>
-              {m.labels && m.labels.length > 0 && (
-                <p className="text-xs text-muted-foreground">{m.labels.map(label).join(" · ")}</p>
-              )}
-              {m.subtitle && (
-                <p className="text-xs text-muted-foreground">{m.subtitle}</p>
-              )}
-              {m.context && (
-                <p className="text-xs text-muted-foreground line-clamp-3">
-                  {m.context}
-                </p>
-              )}
-              {m.createdAt && (
-                <p className="text-[11px] text-muted-foreground">
-                  {new Date(m.createdAt).toLocaleDateString(locale)}
-                </p>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
+            )}
+            {m.createdAt && (
+              <p className="text-[11px] text-muted-foreground">
+                {new Date(m.createdAt).toLocaleDateString(locale)}
+              </p>
+            )}
+            {m.deletedAt && (
+              <p className="text-[11px] text-muted-foreground">
+                {t("conflict.results.deletedOn", {
+                  date: new Date(m.deletedAt).toLocaleDateString(locale),
+                })}
+              </p>
+            )}
+          </div>
+        ))}
+      </div>
     </div>
   )
 }

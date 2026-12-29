@@ -325,14 +325,20 @@ export default function ClientsPageClient({ selectedId }: Props) {
     setListError(null)
 
     try {
-      const label = clients.find((c) => c.id === id)?.name ?? "Client"
+      const client = clients.find((c) => c.id === id)
+      // Written first, and required: the conflict check knows a former client only from this entry.
+      const logged = await logActivity(supabase, "client.deleted", "client", id, client?.name ?? "Client", {
+        email: client?.email ?? null,
+        company_name: client?.company_name ?? null,
+      })
+      if (!logged) throw new Error("Deletion not logged")
+
       const { error } = await supabase.from("clients").delete().eq("id", id)
 
       if (error) {
         throw error
       }
 
-      void logActivity(supabase, "client.deleted", "client", id, label)
       setClients((prev) => prev.filter((client) => client.id !== id))
     } catch (error) {
       if (process.env.NODE_ENV !== "production") {

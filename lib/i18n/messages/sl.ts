@@ -1939,7 +1939,7 @@ export const slMessages: Messages = {
       header: {
         kicker: "Legantis · Preverjanje konflikta",
         title: "Preverjanje konflikta interesov",
-        subtitle: "Primerjajte ime s strankami, pogodbami in dejstvi iz napovedi, ki jih hranite v Legantisu, preden sprejmete novo stranko.",
+        subtitle: "Primerjajte ime s strankami, tudi nekdanjimi, ter s prijavami, zadevami, pogodbami, dokumenti, roki in napovedmi, ki jih hranite v Legantisu, preden sprejmete novo stranko.",
       },
       form: {
         query: {
@@ -1963,16 +1963,24 @@ export const slMessages: Messages = {
         clearBadge: "Brez ujemanj",
         clearTitle: "Ni ujemanj za »{query}« v pregledanih zapisih",
         clearBody: "To ne pomeni, da konflikta ni. Legantis ne vidi vaših papirnih spisov, prejšnje pisarne niti tega, kar veste sami. Ali konflikt obstaja, odločite vi.",
-        searched: "Pregledano: stranke po imenu, podjetju in e-pošti ({clients}); pogodbe po naslovu in pogodbenikih ({contracts}); napovedi po dejstvih ({predictions}).",
-        notSearched: "Nič drugega v Legantisu ni bilo pregledano: ne zadeve, ne ustvarjeni dokumenti, ne analize dokumentov, ne roki, ne prijavni obrazci, ne izbrisani zapisi.",
+        searched: "Pregledano: stranke po imenu, podjetju in e-pošti ({clients}); prijave prek obrazca po imenu, podjetju, e-pošti in opisu ({intake}); zadeve po nazivu in opisu ({matters}); pogodbe po naslovu in pogodbenikih ({contracts}); ustvarjeni dokumenti po naslovu in pogodbenikih ({documents}); roki po nazivu in opisu ({deadlines}); napovedi po dejstvih ({predictions}).",
+        searchedDeleted: "Vštete so tudi nekdanje stranke in izbrisani zapisi: {deleted}.",
+        notSearched: "Nič drugega v Legantisu ni bilo pregledano: ne analize dokumentov, ne spremembe pogodb, ne zapiski o strankah, ne besedilo pogodb in dokumentov, ne prijave, ki ste jih izbrisali.",
         conflictBadge: "Pregled",
         conflictTitle: "Zaznan možen konflikt",
         conflictBody: "V pregledanih zapisih so najdena ujemanja. Preglejte podrobnosti. Ali konflikt obstaja, odločite vi.",
         groups: {
           clients: "Stranke",
+          intake: "Prijave",
+          matters: "Zadeve",
           contracts: "Pogodbe",
+          documents: "Dokumenti",
+          deadlines: "Roki",
           cases: "Napovedi",
         },
+        formerClient: "Nekdanja stranka",
+        deletedRecord: "Izbrisano",
+        deletedOn: "Datum izbrisa: {date}",
       },
       history: {
         title: "Nedavna preverjanja",

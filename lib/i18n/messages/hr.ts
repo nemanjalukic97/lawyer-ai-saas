@@ -751,7 +751,7 @@ export const hrMessages: Messages = {
       header: {
         kicker: "Legantis · Provjera sukoba",
         title: "Provjera sukoba interesa",
-        subtitle: "Usporedite ime s klijentima, ugovorima i činjenicama iz predviđanja koje čuvate u Legantisu, prije prihvaćanja novog klijenta.",
+        subtitle: "Usporedite ime s klijentima, i prijašnjima, kao i s prijavama, predmetima, ugovorima, dokumentima, rokovima i predviđanjima koje čuvate u Legantisu, prije prihvaćanja novog klijenta.",
       },
       form: {
         query: {
@@ -775,16 +775,24 @@ export const hrMessages: Messages = {
         clearBadge: "Bez podudaranja",
         clearTitle: "Nema podudaranja za „{query}” u pretraženim zapisima",
         clearBody: "To ne znači da sukoba nema. Legantis ne vidi vaše papirnate spise, prijašnji ured ni ono što sami znate. Postoji li sukob, odlučujete vi.",
-        searched: "Pretraženo: klijenti po imenu, tvrtki i e-pošti ({clients}); ugovori po naslovu i stranama ({contracts}); predviđanja po činjenicama ({predictions}).",
-        notSearched: "Ništa drugo u Legantisu nije pretraženo: ni predmeti, ni generirani dokumenti, ni analize dokumenata, ni rokovi, ni prijavni obrasci, ni obrisani zapisi.",
+        searched: "Pretraženo: klijenti po imenu, tvrtki i e-pošti ({clients}); prijave putem obrasca po imenu, tvrtki, e-pošti i opisu ({intake}); predmeti po nazivu i opisu ({matters}); ugovori po naslovu i stranama ({contracts}); generirani dokumenti po naslovu i stranama ({documents}); rokovi po nazivu i opisu ({deadlines}); predviđanja po činjenicama ({predictions}).",
+        searchedDeleted: "Uračunati su i prijašnji klijenti i obrisani zapisi: {deleted}.",
+        notSearched: "Ništa drugo u Legantisu nije pretraženo: ni analize dokumenata, ni izmjene ugovora, ni bilješke o klijentima, ni tekst ugovora i dokumenata, ni prijave koje ste obrisali.",
         conflictBadge: "Provjeriti",
         conflictTitle: "Otkriven potencijalni sukob",
         conflictBody: "Pronađena su podudaranja u pretraženim zapisima. Pregledajte pojedinosti. Postoji li sukob, odlučujete vi.",
         groups: {
           clients: "Klijenti",
+          intake: "Prijave",
+          matters: "Predmeti",
           contracts: "Ugovori",
+          documents: "Dokumenti",
+          deadlines: "Rokovi",
           cases: "Predviđanja",
         },
+        formerClient: "Prijašnji klijent",
+        deletedRecord: "Obrisano",
+        deletedOn: "Datum brisanja: {date}",
       },
       history: {
         title: "Nedavne provjere",
