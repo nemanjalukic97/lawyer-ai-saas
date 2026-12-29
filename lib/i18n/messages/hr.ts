@@ -59,20 +59,24 @@ export const hrMessages: Messages = {
       emailInvalidTitle:
         "Unesite važeću adresu e-pošte (npr. ime@primjer.com).",
       userNotFound: "Nije pronađen račun s ovom adresom e-pošte.",
-      signupSuccessTitle: "Skoro ste spremni za Legantis",
+      signupSuccessTitle: "Provjerite e-poštu",
       signupSuccessBody1:
-        "Vaš Legantis račun je uspješno stvoren. Provjerite pristiglu e-poštu i potvrdite adresu e-pošte kako biste aktivirali račun.",
-      signupSuccessBody2:
-        "Nakon potvrde možete se prijaviti i početi koristiti Legantis.",
+        "Ako ova adresa još nema potvrđen Legantis račun, poslali smo na nju poveznicu za potvrdu. Otvorite poveznicu, a zatim se prijavite.",
       signupSuccessSpam:
-        "Ako ne vidite e-mail u pristigloj pošti, provjerite mapu Junk ili Spam.",
+        "Ako ne vidite poruku, provjerite mapu Junk ili Spam.",
+      signupSuccessExisting:
+        "Već imate potvrđen račun s ovom adresom? Tada nije stvoren novi račun i poruka neće stići. Prijavite se svojom postojećom lozinkom.",
       signupSuccessFirmTrial:
-        "Besplatni 30-dnevni Firm trial već je aktivan na vašem računu — potvrdite e-poštu da počnete istraživati.",
+        "Svaki novi račun uključuje besplatno 30-dnevno probno razdoblje paketa Firm.",
       signupSuccessLogin: "Prijavi se",
-      signupSuccessResend: "Pošalji potvrdu ponovo",
+      signupSuccessResend: "Zatražite poveznicu ponovo",
       signupSuccessResending: "Šaljem...",
       signupSuccessResent:
-        "Potvrda je poslana. Provjerite pristiglu poštu i mapu neželjene pošte.",
+        "Zahtjev je zaprimljen. Ako ova adresa čeka potvrdu, nova poveznica trebala bi stići za nekoliko minuta. Ako ne stigne, pokušajte ponovo.",
+      signupBusyError:
+        "Trenutačno ima previše registracija. Pokušajte ponovo za nekoliko minuta.",
+      signupFailedError:
+        "Registracija nije uspjela. Pokušajte ponovo za nekoliko minuta.",
       signupSuccessResendError:
         "Trenutno nije moguće poslati. Pokušajte ponovo za minut.",
       emailConfirmedTitle: "Vaš račun je potvrđen!",
@@ -83,14 +87,9 @@ export const hrMessages: Messages = {
         "Veza je istekla ili je nevažeća. Pokušajte ponovo.",
       planSelected:
         "Odabrali ste {plan} plan. Kasnije ga možete promijeniti s nadzorne ploče.",
-      emailTakenBeforeLink: "Račun s tom adresom e-pošte već postoji. Pokušajte",
-      emailTakenLink: "prijavu",
-      emailTakenAfterLink: "umjesto toga.",
       invalidEmailError: "Unesite važeću adresu e-pošte.",
       weakPasswordError:
         "Lozinka mora imati najmanje 6 znakova, jedno veliko slovo, jedan broj i jedan posebni znak (npr. ., $ ili #).",
-      duplicateEmailSuggestion:
-        "Račun s tom adresom e-pošte već postoji. Pokušajte prijavu umjesto toga.",
     },
     redline: {
       header: {

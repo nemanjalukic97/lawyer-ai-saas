@@ -59,20 +59,24 @@ export const bsMessages: Messages = {
       emailInvalidTitle:
         "Unesite važeću email adresu (npr. ime@primjer.com).",
       userNotFound: "Ne postoji račun sa ovom email adresom.",
-      signupSuccessTitle: "Skoro možete koristiti Legantis",
+      signupSuccessTitle: "Provjerite email",
       signupSuccessBody1:
-        "Vaš Legantis račun je uspješno kreiran. Provjerite inbox i potvrdite email adresu da aktivirate račun.",
-      signupSuccessBody2:
-        "Kada potvrdite, možete se prijaviti i početi koristiti Legantis.",
+        "Ako ova adresa još nema potvrđen Legantis račun, poslali smo na nju link za potvrdu. Otvorite link, pa se prijavite.",
       signupSuccessSpam:
-        "Ako ne vidite email u Inboxu, provjerite Junk ili Spam folder.",
+        "Ako ne vidite email, provjerite Junk ili Spam folder.",
+      signupSuccessExisting:
+        "Već imate potvrđen račun s ovom adresom? Tada nije kreiran novi račun i email neće stići. Prijavite se svojom postojećom lozinkom.",
       signupSuccessFirmTrial:
-        "Besplatni 30-dnevni Firm trial je već aktivan na vašem računu — potvrdite email da počnete s istraživanjem.",
+        "Svaki novi račun uključuje besplatan 30-dnevni Firm trial.",
       signupSuccessLogin: "Prijavi se",
-      signupSuccessResend: "Pošalji potvrdu ponovo",
+      signupSuccessResend: "Zatražite link ponovo",
       signupSuccessResending: "Šaljem...",
       signupSuccessResent:
-        "Potvrda je poslana. Provjerite inboks i neželjenu poštu.",
+        "Zahtjev je primljen. Ako ova adresa čeka potvrdu, novi link bi trebao stići za nekoliko minuta. Ako ne stigne, pokušajte ponovo.",
+      signupBusyError:
+        "Trenutno ima previše registracija. Pokušajte ponovo za nekoliko minuta.",
+      signupFailedError:
+        "Registracija nije uspjela. Pokušajte ponovo za nekoliko minuta.",
       signupSuccessResendError:
         "Trenutno nije moguće poslati. Pokušajte ponovo za minut.",
       emailConfirmedTitle: "Vaš nalog je potvrđen!",
@@ -83,14 +87,9 @@ export const bsMessages: Messages = {
         "Link je istekao ili je nevažeći. Pokušajte ponovo.",
       planSelected:
         "Izabrali ste {plan} plan. Možete ga promijeniti kasnije sa kontrolne table.",
-      emailTakenBeforeLink: "Račun sa tom email adresom već postoji. Pokušajte",
-      emailTakenLink: "prijavu",
-      emailTakenAfterLink: "umjesto toga.",
       invalidEmailError: "Unesite važeću email adresu.",
       weakPasswordError:
         "Lozinka mora imati najmanje 6 karaktera, jedno veliko slovo, jedan broj i jedan poseban znak (npr. ., $ ili #).",
-      duplicateEmailSuggestion:
-        "Račun sa tom email adresom već postoji. Pokušajte prijavu umjesto toga.",
     },
     redline: {
       header: {

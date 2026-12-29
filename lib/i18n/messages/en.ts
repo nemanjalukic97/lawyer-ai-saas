@@ -59,20 +59,24 @@ export const enMessages: Messages = {
       emailInvalidTitle:
         "Please enter a valid email address (e.g. name@example.com).",
       userNotFound: "No account found with this email.",
-      signupSuccessTitle: "You're almost ready to use Legantis",
+      signupSuccessTitle: "Check your email",
       signupSuccessBody1:
-        "Your Legantis account has been created successfully. Please check your inbox and confirm your email address to activate your account.",
-      signupSuccessBody2:
-        "Once confirmed, you can log in and start using Legantis.",
+        "If this address doesn't have a confirmed Legantis account yet, we've sent it a confirmation link. Open the link, then log in.",
       signupSuccessSpam:
-        "If you don't see the email in your inbox, please check your Junk or Spam folder.",
+        "If you don't see the email, check your Junk or Spam folder.",
+      signupSuccessExisting:
+        "Already confirmed an account with this address? Then no new account was created and no email will arrive. Log in with your existing password.",
       signupSuccessFirmTrial:
-        "Your free 30-day Firm trial is already active on your account — confirm your email to start exploring.",
+        "Every new account includes a free 30-day Firm trial.",
       signupSuccessLogin: "Log in",
-      signupSuccessResend: "Resend confirmation email",
+      signupSuccessResend: "Request the link again",
       signupSuccessResending: "Sending...",
       signupSuccessResent:
-        "Confirmation email sent. Check your inbox and spam folder.",
+        "Request received. If this address is waiting to be confirmed, a new link should arrive within a few minutes. If it doesn't, try again.",
+      signupBusyError:
+        "Too many signups right now. Please try again in a few minutes.",
+      signupFailedError:
+        "Signing up didn't work. Please try again in a few minutes.",
       signupSuccessResendError:
         "Could not send right now. Please try again in a minute.",
       emailConfirmedTitle: "Your account is confirmed!",
@@ -83,14 +87,9 @@ export const enMessages: Messages = {
         "This link has expired or is invalid. Please try again.",
       planSelected:
         "You selected the {plan} plan. You can change this later from your dashboard.",
-      emailTakenBeforeLink: "Account with that email is already registered. Try",
-      emailTakenLink: "logging in",
-      emailTakenAfterLink: "instead.",
       invalidEmailError: "Please enter a valid email address.",
       weakPasswordError:
         "Password must be at least 6 characters and include one uppercase letter, one number, and one special character (such as ., $ or #).",
-      duplicateEmailSuggestion:
-        "Account with that email is already registered. Try logging in instead.",
     },
     redline: {
       header: {
