@@ -1625,7 +1625,8 @@ export const enMessages: Messages = {
         historyFailed: "Failed to load conflict check history.",
       },
       results: {
-        matchCountSuffix: "matches",
+        matchCount: "Matches: {count}",
+        untitled: "Untitled",
         clearBadge: "No matches",
         clearTitle: "No match for “{query}” in the records searched",
         clearBody: "This does not mean there is no conflict. Legantis cannot see your paper files, a former firm, or what you know yourself. Whether a conflict exists is your decision.",
@@ -1633,8 +1634,7 @@ export const enMessages: Messages = {
         notSearched: "Nothing else in Legantis was searched: not matters, generated documents, document analyses, deadlines, intake forms or deleted records.",
         conflictBadge: "Review",
         conflictTitle: "Potential conflict detected",
-        conflictBody:
-          "Matches were found in your workspace. Review the details before proceeding.",
+        conflictBody: "Matches were found in the records searched. Review the details. Whether a conflict exists is your decision.",
         groups: {
           clients: "Clients",
           contracts: "Contracts",
@@ -1648,15 +1648,14 @@ export const enMessages: Messages = {
         loading: "Loading history…",
         empty: "No conflict checks yet.",
         summary: {
-          clear: "No matches in the records searched.",
-          hasMatches: "Potential conflicts found.",
+          clear: "No matches in the records searched. This does not mean there is no conflict.",
+          hasMatches: "Matches were found. Whether a conflict exists is your decision.",
+          outdated: "Made with the earlier search, which missed names written without diacritics, in the other script or in a different word order. Run the check again.",
         },
+        comparedWith: "Compared with:",
         upgradeHint:
           "Conflict check history is available on Professional and Firm plans.",
-        badges: {
-          clear: "No matches",
-          conflict: "Conflict",
-        },
+        repeatBadge: "Check again",
         overrideLine: "Proceeded despite potential conflict (override).",
         delete: "Delete",
         deleteConfirm: "Remove this conflict check from your history?",

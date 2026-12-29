@@ -1958,16 +1958,16 @@ export const slMessages: Messages = {
         historyFailed: "Nalaganje zgodovine preverjanj ni uspelo.",
       },
       results: {
-        matchCountSuffix: "ujemanj",
+        matchCount: "Ujemanja: {count}",
+        untitled: "Brez naslova",
         clearBadge: "Brez ujemanj",
         clearTitle: "Ni ujemanj za »{query}« v pregledanih zapisih",
         clearBody: "To ne pomeni, da konflikta ni. Legantis ne vidi vaših papirnih spisov, prejšnje pisarne niti tega, kar veste sami. Ali konflikt obstaja, odločite vi.",
         searched: "Pregledano: stranke po imenu, podjetju in e-pošti ({clients}); pogodbe po naslovu in pogodbenikih ({contracts}); napovedi po dejstvih ({predictions}).",
-        notSearched: "Nič drugega v Legantisu ni bilo pregledano: ne zadeve, ne ustvarjeni dokumenti, ne analize dokumentov, ne roki, ne obrazci za sprejem strank, ne izbrisani zapisi.",
+        notSearched: "Nič drugega v Legantisu ni bilo pregledano: ne zadeve, ne ustvarjeni dokumenti, ne analize dokumentov, ne roki, ne prijavni obrazci, ne izbrisani zapisi.",
         conflictBadge: "Pregled",
         conflictTitle: "Zaznan možen konflikt",
-        conflictBody:
-          "Najdena so ujemanja v vašem delovnem prostoru. Pred nadaljevanjem preglejte podrobnosti.",
+        conflictBody: "V pregledanih zapisih so najdena ujemanja. Preglejte podrobnosti. Ali konflikt obstaja, odločite vi.",
         groups: {
           clients: "Stranke",
           contracts: "Pogodbe",
@@ -1981,15 +1981,14 @@ export const slMessages: Messages = {
         loading: "Nalaganje zgodovine…",
         empty: "Še ni preverjanj konfliktov.",
         summary: {
-          clear: "Ni ujemanj v pregledanih zapisih.",
-          hasMatches: "Najdeni so potencialni konflikti.",
+          clear: "Ni ujemanj v pregledanih zapisih. To ne pomeni, da konflikta ni.",
+          hasMatches: "Najdena so ujemanja. Ali konflikt obstaja, odločite vi.",
+          outdated: "Opravljeno s prejšnjim iskanjem, ki je izpuščalo imena, zapisana brez strešic, v drugi pisavi ali z drugačnim vrstnim redom besed. Ponovite preverjanje.",
         },
+        comparedWith: "Primerjano z:",
         upgradeHint:
           "Zgodovina preverjanj konfliktov je na voljo v paketih Professional in Firm.",
-        badges: {
-          clear: "Brez ujemanj",
-          conflict: "Konflikt",
-        },
+        repeatBadge: "Ponoviti",
         overrideLine: "Nadaljevanje kljub možnemu konfliktu (override).",
         delete: "Izbriši",
         deleteConfirm: "Odstraniti to preverjanje konflikta iz zgodovine?",

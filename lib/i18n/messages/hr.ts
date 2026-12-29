@@ -770,16 +770,16 @@ export const hrMessages: Messages = {
         historyFailed: "Neuspjelo učitavanje povijesti provjera.",
       },
       results: {
-        matchCountSuffix: "podudaranja",
+        matchCount: "Podudaranja: {count}",
+        untitled: "Bez naziva",
         clearBadge: "Bez podudaranja",
         clearTitle: "Nema podudaranja za „{query}” u pretraženim zapisima",
         clearBody: "To ne znači da sukoba nema. Legantis ne vidi vaše papirnate spise, prijašnji ured ni ono što sami znate. Postoji li sukob, odlučujete vi.",
         searched: "Pretraženo: klijenti po imenu, tvrtki i e-pošti ({clients}); ugovori po naslovu i stranama ({contracts}); predviđanja po činjenicama ({predictions}).",
-        notSearched: "Ništa drugo u Legantisu nije pretraženo: ni predmeti, ni generirani dokumenti, ni analize dokumenata, ni rokovi, ni intake forme, ni obrisani zapisi.",
+        notSearched: "Ništa drugo u Legantisu nije pretraženo: ni predmeti, ni generirani dokumenti, ni analize dokumenata, ni rokovi, ni prijavni obrasci, ni obrisani zapisi.",
         conflictBadge: "Provjeriti",
         conflictTitle: "Otkriven potencijalni sukob",
-        conflictBody:
-          "Pronađena su podudaranja u vašem radnom prostoru. Pregledajte detalje prije nastavka.",
+        conflictBody: "Pronađena su podudaranja u pretraženim zapisima. Pregledajte pojedinosti. Postoji li sukob, odlučujete vi.",
         groups: {
           clients: "Klijenti",
           contracts: "Ugovori",
@@ -793,15 +793,14 @@ export const hrMessages: Messages = {
         loading: "Učitavanje povijesti…",
         empty: "Još nema provjera sukoba.",
         summary: {
-          clear: "Nema podudaranja u pretraženim zapisima.",
-          hasMatches: "Pronađeni su potencijalni sukobi.",
+          clear: "Nema podudaranja u pretraženim zapisima. To ne znači da sukoba nema.",
+          hasMatches: "Pronađena su podudaranja. Postoji li sukob, odlučujete vi.",
+          outdated: "Napravljeno ranijim pretraživanjem, koje je propuštalo imena napisana bez dijakritičkih znakova, drugim pismom ili drugim redoslijedom riječi. Ponovite provjeru.",
         },
+        comparedWith: "Uspoređeno s:",
         upgradeHint:
           "Povijest provjera sukoba dostupna je na Professional i Firm planovima.",
-        badges: {
-          clear: "Bez podudaranja",
-          conflict: "Sukob",
-        },
+        repeatBadge: "Ponoviti",
         overrideLine: "Nastavljeno unatoč potencijalnom sukobu (override).",
         delete: "Obriši",
         deleteConfirm: "Ukloniti ovu provjeru sukoba iz povijesti?",

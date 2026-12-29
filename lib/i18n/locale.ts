@@ -8,7 +8,8 @@ export function localeForLanguage(lang: LanguageCode): string {
     case "sr":
       return "sr-Latn-RS"
     case "bs":
-      return "bs-BA"
+      // Not "bs-BA": Chrome and Edge ship no Bosnian date names and print "2026 M12 29".
+      return "sr-Latn-BA"
     case "hr":
       return "hr-HR"
     case "sl":

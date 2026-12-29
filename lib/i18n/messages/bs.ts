@@ -2075,16 +2075,16 @@ export const bsMessages: Messages = {
         historyFailed: "Neuspjelo učitavanje historije provjera.",
       },
       results: {
-        matchCountSuffix: "poklapanja",
+        matchCount: "Poklapanja: {count}",
+        untitled: "Bez naziva",
         clearBadge: "Bez poklapanja",
         clearTitle: "Nema poklapanja za „{query}” u pretraženim zapisima",
         clearBody: "To ne znači da sukoba nema. Legantis ne vidi vaše papirne spise, raniju kancelariju ni ono što sami znate. Da li sukob postoji, odlučujete vi.",
         searched: "Pretraženo: klijenti po imenu, firmi i e-pošti ({clients}); ugovori po naslovu i stranama ({contracts}); predviđanja po činjenicama ({predictions}).",
-        notSearched: "Ništa drugo u Legantisu nije pretraženo: ni predmeti, ni generisani dokumenti, ni analize dokumenata, ni rokovi, ni intake forme, ni obrisani zapisi.",
+        notSearched: "Ništa drugo u Legantisu nije pretraženo: ni predmeti, ni generisani dokumenti, ni analize dokumenata, ni rokovi, ni prijavni obrasci, ni obrisani zapisi.",
         conflictBadge: "Provjeriti",
         conflictTitle: "Otkriven potencijalni sukob",
-        conflictBody:
-          "Pronađena su poklapanja u vašem radnom prostoru. Pregledajte detalje prije nastavka.",
+        conflictBody: "Pronađena su poklapanja u pretraženim zapisima. Pregledajte detalje. Da li sukob postoji, odlučujete vi.",
         groups: {
           clients: "Klijenti",
           contracts: "Ugovori",
@@ -2098,15 +2098,14 @@ export const bsMessages: Messages = {
         loading: "Učitavanje historije…",
         empty: "Još nema provjera sukoba.",
         summary: {
-          clear: "Nema poklapanja u pretraženim zapisima.",
-          hasMatches: "Pronađeni su potencijalni konflikti.",
+          clear: "Nema poklapanja u pretraženim zapisima. To ne znači da sukoba nema.",
+          hasMatches: "Pronađena su poklapanja. Da li sukob postoji, odlučujete vi.",
+          outdated: "Urađeno ranijom pretragom, koja je propuštala imena napisana bez kvačica, drugim pismom ili drugim redoslijedom riječi. Ponovite provjeru.",
         },
+        comparedWith: "Upoređeno sa:",
         upgradeHint:
           "Historija provjera sukoba dostupna je na Professional i Firm planovima.",
-        badges: {
-          clear: "Bez poklapanja",
-          conflict: "Sukob",
-        },
+        repeatBadge: "Ponoviti",
         overrideLine: "Nastavljeno uprkos potencijalnom sukobu (override).",
         delete: "Obriši",
         deleteConfirm: "Ukloniti ovu provjeru sukoba iz historije?",

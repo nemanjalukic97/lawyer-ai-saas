@@ -7,6 +7,8 @@ export type ConflictMatch = {
   id: string
   title: string
   subtitle?: string | null
+  /** Translation keys for the kind of record, so the page can name it in the lawyer's language. */
+  labels?: string[]
   createdAt?: string | null
   context?: string | null
 }
@@ -24,7 +26,6 @@ export type ClientRow = {
   name: string | null
   company_name: string | null
   email: string | null
-  status: string | null
   created_at: string | null
 }
 
@@ -32,7 +33,6 @@ export type ContractRow = {
   id: string
   title: string | null
   contract_type: string | null
-  status: string | null
   created_at: string | null
   party_names: unknown
 }
@@ -52,6 +52,10 @@ function excerpt(text: string, { start, end }: ProseMatch, radius = 80): string 
   return `${from > 0 ? "…" : ""}${text.slice(from, to).trim()}${to < text.length ? "…" : ""}`
 }
 
+function labels(group: string, value: string | null): string[] {
+  return value ? [`${group}.${value}`] : []
+}
+
 function partyNames(value: unknown): string[] {
   if (typeof value === "string") return [value]
   if (!value || typeof value !== "object") return []
@@ -67,7 +71,6 @@ export function matchClients(rows: ClientRow[], query: NameQuery): ConflictMatch
       title: r.name ?? r.company_name ?? "",
       subtitle: r.company_name || r.email,
       createdAt: r.created_at,
-      context: r.status ? `Status: ${r.status}` : null,
     }))
 }
 
@@ -80,9 +83,9 @@ export function matchContracts(rows: ContractRow[], query: NameQuery): ConflictM
         source: "contracts" as const,
         id: r.id,
         title: r.title ?? "",
-        subtitle: r.contract_type,
+        labels: labels("contracts.contractTypes", r.contract_type),
         createdAt: r.created_at,
-        context: parties.join(", ") || (r.status ? `Status: ${r.status}` : null),
+        context: parties.join(", ") || null,
       },
     ]
   })
@@ -96,8 +99,11 @@ export function matchPredictions(rows: PredictionRow[], query: NameQuery): Confl
       {
         source: "case_predictions" as const,
         id: r.id,
-        title: r.case_name ?? "Untitled case",
-        subtitle: [r.case_type, r.jurisdiction].filter(Boolean).join(" · ") || null,
+        title: r.case_name ?? "",
+        labels: [
+          ...labels("predictions.caseTypes", r.case_type),
+          ...labels("predictions.jurisdictions", r.jurisdiction),
+        ],
         createdAt: r.created_at,
         context: inFacts && r.case_facts ? excerpt(r.case_facts, inFacts) : null,
       },

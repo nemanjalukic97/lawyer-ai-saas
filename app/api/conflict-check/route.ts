@@ -111,11 +111,11 @@ export async function POST(req: NextRequest) {
   let predictions: PredictionRow[]
   try {
     ;[clients, contracts, predictions] = await Promise.all([
-      readAll<ClientRow>(supabase, "clients", "id, name, company_name, email, status, created_at", scopeOr),
+      readAll<ClientRow>(supabase, "clients", "id, name, company_name, email, created_at", scopeOr),
       readAll<ContractRow>(
         supabase,
         "contracts",
-        "id, title, contract_type, status, created_at, party_names",
+        "id, title, contract_type, created_at, party_names",
         scopeOr
       ),
       readAll<PredictionRow>(
@@ -222,7 +222,8 @@ export async function GET() {
   const base = supabase
     .from("conflict_checks")
     .select(
-      "id, created_at, user_id, law_firm_id, search_query, results_summary, has_conflict, override, override_confirmed"
+      // The stored results_summary is not sent: in checks from before December 2026 it is a verdict.
+      "id, created_at, search_query, has_conflict, override, searched:results->searched"
     )
     .order("created_at", { ascending: false })
     .limit(120)

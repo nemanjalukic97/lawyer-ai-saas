@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useLanguage } from "@/components/LanguageProvider"
 import { localeForLanguage } from "@/lib/i18n/locale"
-import type { ConflictCheckResults, ConflictMatch } from "@/lib/conflictCheck"
+import type { ConflictCheckResults, ConflictMatch, ConflictSource } from "@/lib/conflictCheck"
 import { cn } from "@/lib/utils"
 import type { EntitlementPlanId } from "../lib/entitlements"
 import { ShieldAlert, Trash2, Loader2 } from "lucide-react"
@@ -17,11 +17,18 @@ type HistoryItem = {
   id: string
   created_at: string
   search_query: string
-  results_summary: string
   has_conflict: boolean
   override: boolean
-  override_confirmed: boolean
+  /** Records compared, by kind. Null in checks made with the old letter-by-letter search. */
+  searched: Partial<Record<ConflictSource, number>> | null
 }
+
+const GROUP_TITLE: Record<ConflictSource, string> = {
+  clients: "conflict.results.groups.clients",
+  contracts: "conflict.results.groups.contracts",
+  case_predictions: "conflict.results.groups.cases",
+}
+const SOURCES = Object.keys(GROUP_TITLE) as ConflictSource[]
 
 const PAGE_SIZE = 12
 
@@ -35,15 +42,6 @@ function formatDate(value: string, locale: string): string {
     hour: "2-digit",
     minute: "2-digit",
   })
-}
-
-function historySummary(
-  item: HistoryItem,
-  t: (key: string) => string
-): string {
-  return item.has_conflict
-    ? t("conflict.history.summary.hasMatches")
-    : t("conflict.history.summary.clear")
 }
 
 function badgeClass(kind: "clear" | "conflict"): string {
@@ -92,10 +90,7 @@ export function ConflictCheckPageClient({ planId }: { planId: EntitlementPlanId 
       })
       const json = await resp.json().catch(() => null)
       if (!resp.ok) {
-        setError(
-          (json && typeof json.error === "string" && json.error) ||
-            t("conflict.errors.searchFailed")
-        )
+        setError(t("conflict.errors.searchFailed"))
         return
       }
       setResults((json as any).results as ConflictCheckResults)
@@ -116,10 +111,7 @@ export function ConflictCheckPageClient({ planId }: { planId: EntitlementPlanId 
       const resp = await fetch("/api/conflict-check", { method: "GET" })
       const json = await resp.json().catch(() => null)
       if (!resp.ok) {
-        setHistoryError(
-          (json && typeof json.error === "string" && json.error) ||
-            t("conflict.errors.historyFailed")
-        )
+        setHistoryError(t("conflict.errors.historyFailed"))
         return
       }
       const items = Array.isArray((json as any).items) ? ((json as any).items as HistoryItem[]) : []
@@ -155,12 +147,8 @@ export function ConflictCheckPageClient({ planId }: { planId: EntitlementPlanId 
     setHistoryError(null)
     try {
       const resp = await fetch(`/api/conflict-check/${item.id}`, { method: "DELETE" })
-      const json = await resp.json().catch(() => null)
       if (!resp.ok) {
-        setHistoryError(
-          (json && typeof json.error === "string" && json.error) ||
-            t("conflict.history.deleteFailed")
-        )
+        setHistoryError(t("conflict.history.deleteFailed"))
         return
       }
 
@@ -206,9 +194,6 @@ export function ConflictCheckPageClient({ planId }: { planId: EntitlementPlanId 
 
         <Card className="rounded-xl border border-border/40 bg-muted/10 p-6">
           <form className="space-y-4" onSubmit={onSubmit}>
-            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground/50 mb-3">
-              Search for conflicts
-            </p>
             <div className="space-y-2">
               <Label htmlFor="conflictQuery">{t("conflict.form.query.label")}</Label>
               <Input
@@ -235,7 +220,7 @@ export function ConflictCheckPageClient({ planId }: { planId: EntitlementPlanId 
               </Button>
               {results && (
                 <span className="text-xs text-muted-foreground">
-                  {totalMatches} {t("conflict.results.matchCountSuffix")}
+                  {t("conflict.results.matchCount", { count: totalMatches })}
                 </span>
               )}
             </div>
@@ -275,18 +260,15 @@ export function ConflictCheckPageClient({ planId }: { planId: EntitlementPlanId 
 
             {results.status === "conflict" && (
               <div className="mt-5 grid gap-4 md:grid-cols-3">
-                <ResultGroup
-                  title={t("conflict.results.groups.clients")}
-                  items={results.matches.clients}
-                />
-                <ResultGroup
-                  title={t("conflict.results.groups.contracts")}
-                  items={results.matches.contracts}
-                />
-                <ResultGroup
-                  title={t("conflict.results.groups.cases")}
-                  items={results.matches.case_predictions}
-                />
+                {SOURCES.map((source) => (
+                  <ResultGroup
+                    key={source}
+                    title={t(GROUP_TITLE[source])}
+                    items={results.matches[source]}
+                    locale={dateLocale}
+                    t={t}
+                  />
+                ))}
               </div>
             )}
           </Card>
@@ -343,9 +325,23 @@ export function ConflictCheckPageClient({ planId }: { planId: EntitlementPlanId 
                         <p className="text-xs text-muted-foreground/40">
                           {formatDate(item.created_at, dateLocale)}
                         </p>
-                        <p className="text-xs text-muted-foreground/60 mt-0.5">
-                          {historySummary(item, t)}
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          {item.searched
+                            ? t(
+                                item.has_conflict
+                                  ? "conflict.history.summary.hasMatches"
+                                  : "conflict.history.summary.clear"
+                              )
+                            : t("conflict.history.summary.outdated")}
                         </p>
+                        {item.searched && (
+                          <p className="text-xs text-muted-foreground mt-0.5">
+                            {t("conflict.history.comparedWith")}{" "}
+                            {SOURCES.filter((source) => item.searched?.[source] !== undefined)
+                              .map((source) => `${t(GROUP_TITLE[source])} ${item.searched?.[source]}`)
+                              .join(" · ")}
+                          </p>
+                        )}
                         {item.override && (
                           <p className="text-xs text-amber-400 mt-0.5">
                             {t("conflict.history.overrideLine")}
@@ -353,10 +349,16 @@ export function ConflictCheckPageClient({ planId }: { planId: EntitlementPlanId 
                         )}
                       </div>
                       <div className="flex shrink-0 items-center gap-1.5 self-center">
-                        <span className={badgeClass(item.has_conflict ? "conflict" : "clear")}>
+                        <span
+                          className={badgeClass(
+                            item.has_conflict || !item.searched ? "conflict" : "clear"
+                          )}
+                        >
                           {item.has_conflict
-                            ? t("conflict.history.badges.conflict")
-                            : t("conflict.history.badges.clear")}
+                            ? t("conflict.results.conflictBadge")
+                            : item.searched
+                              ? t("conflict.results.clearBadge")
+                              : t("conflict.history.repeatBadge")}
                         </span>
                         <Button
                           type="button"
@@ -412,7 +414,22 @@ export function ConflictCheckPageClient({ planId }: { planId: EntitlementPlanId 
   )
 }
 
-function ResultGroup({ title, items }: { title: string; items: ConflictMatch[] }) {
+function ResultGroup({
+  title,
+  items,
+  locale,
+  t,
+}: {
+  title: string
+  items: ConflictMatch[]
+  locale: string
+  t: (key: string) => string
+}) {
+  // A value the catalogue does not know shows as it was stored, not as a key.
+  const label = (key: string) => {
+    const text = t(key)
+    return text === key ? key.slice(key.lastIndexOf(".") + 1) : text
+  }
   return (
     <div className="rounded-lg border border-border p-4">
       <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
@@ -424,7 +441,12 @@ function ResultGroup({ title, items }: { title: string; items: ConflictMatch[] }
         <div className="mt-3 space-y-3">
           {items.map((m) => (
             <div key={`${m.source}-${m.id}`} className="space-y-1">
-              <p className="text-sm font-medium text-foreground">{m.title}</p>
+              <p className="text-sm font-medium text-foreground">
+                {m.title || t("conflict.results.untitled")}
+              </p>
+              {m.labels && m.labels.length > 0 && (
+                <p className="text-xs text-muted-foreground">{m.labels.map(label).join(" · ")}</p>
+              )}
               {m.subtitle && (
                 <p className="text-xs text-muted-foreground">{m.subtitle}</p>
               )}
@@ -435,7 +457,7 @@ function ResultGroup({ title, items }: { title: string; items: ConflictMatch[] }
               )}
               {m.createdAt && (
                 <p className="text-[11px] text-muted-foreground">
-                  {new Date(m.createdAt).toLocaleDateString()}
+                  {new Date(m.createdAt).toLocaleDateString(locale)}
                 </p>
               )}
             </div>
