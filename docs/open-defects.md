@@ -312,3 +312,14 @@ When it hits `KEYWORD_CASE_LAW_BUDGET_MS` (8,000), the lawyer waits the full 8 s
 - Also in all three timed document analyses, from a local machine.
 - **Not on every request.** Three earlier runs logged on production under document analysis (29 November and 1 December) spent 0.5, 3.3 and 1.6 s on case law. The prediction and contract run on production the same day took 1.3 and 1.6 s.
 - The slow ones had long text: all four long-text tests on production on 24 December hit the limit, while the median case-law step on predictions is 0.84 s.
+
+## Signup with someone else's address creates an account and mails them
+
+Recorded 2026-12-29. Not fixed. Seen on production while checking signup after a migration; the account was marked for removal the same day.
+
+- **The account exists at once.** The login and the profile, with a 30-day Firm trial, are created when the form is submitted, before anyone confirms the address.
+- **The person who signed up cannot confirm it.** Only whoever owns the mailbox can, so the account stays unconfirmed. Nothing in the app removes unconfirmed accounts.
+- **The confirmation mail goes to the mailbox owner.** With a `+label` address, that is the owner of the base address. Submitting the form again sends another mail: two went out here within about two minutes.
+- **The opposite case is silent.** An address that already has an account gets the same success page, but no account is created and no confirmation is requested. The page does not suggest signing in instead.
+
+Measured from the login service's log and the two rows. The log shows the mails were requested without an error, not that they arrived.
