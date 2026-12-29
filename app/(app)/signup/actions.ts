@@ -1,32 +1,45 @@
 'use server'
 
-import { revalidatePath } from "next/cache"
-import { redirect } from "next/navigation"
+import { after } from "next/server"
 
+import { signupOutcome, type SignupErrorCode } from "@/lib/signupOutcome"
 import { createClient } from "@/lib/supabase/server"
 import { getSiteUrl } from "@/lib/site-url"
 
-export async function signup(formData: FormData) {
-  const supabase = await createClient()
-  const siteUrl = await getSiteUrl()
-  const emailRedirectTo = `${siteUrl}/auth/confirm`
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-  const email = String(formData.get("email") ?? "")
+export type SignupState =
+  | { status: "idle" }
+  | { status: "check_mail"; email: string }
+  | {
+      status: "error"
+      code: SignupErrorCode
+      values: { fullName: string; lawFirmName: string; email: string }
+    }
+
+// Returned to the page, never put in the URL: the address must not end up in
+// browser history or request logs.
+export async function signup(
+  _previous: SignupState,
+  formData: FormData
+): Promise<SignupState> {
+  const email = String(formData.get("email") ?? "").trim()
   const password = String(formData.get("password") ?? "")
   const fullName = String(formData.get("full_name") ?? "")
   const lawFirmName = String(formData.get("law_firm_name") ?? "")
   const jurisdiction = String(formData.get("jurisdiction") ?? "serbia")
+  const values = { fullName, lawFirmName, email }
 
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-  if (!emailRegex.test(email)) {
-    redirect("/signup?error=invalid_email")
+  if (!EMAIL_REGEX.test(email)) {
+    return { status: "error", code: "invalid_email", values }
   }
 
+  const supabase = await createClient()
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
     options: {
-      emailRedirectTo,
+      emailRedirectTo: `${await getSiteUrl()}/auth/confirm`,
       data: {
         full_name: fullName,
         law_firm_name: lawFirmName,
@@ -35,58 +48,36 @@ export async function signup(formData: FormData) {
     },
   })
 
-  if (error) {
-    const msg = error.message.toLowerCase()
-    if (msg.includes("already registered") || msg.includes("rate limit")) {
-      redirect("/signup?error=email_taken")
-    }
-    if (
-      msg.includes("password should be at least") ||
-      msg.includes("weak password")
-    ) {
-      redirect("/signup?error=weak_password")
-    }
-    redirect(`/signup?error=${encodeURIComponent(error.message)}`)
+  const outcome = signupOutcome({ user: data.user, session: data.session, error })
+
+  if (outcome.status === "error") {
+    console.error("[signup] failed", { code: error?.code, status: error?.status })
+    return { ...outcome, values }
   }
-
-  if (!error) {
-    try {
-      if (data?.user?.id && lawFirmName.trim()) {
-        const trialEndsAt = new Date()
-        trialEndsAt.setUTCDate(trialEndsAt.getUTCDate() + 30)
-
-        const { data: firm, error: firmError } = await supabase
-          .from("law_firms")
-          .insert({
-            name: lawFirmName.trim(),
-            owner_id: data.user.id,
-            // Brand-new firm from solo signup: Firm trial (not invite-to-existing-firm).
-            subscription_tier: "firm",
-            subscription_status: "trial",
-            trial_ends_at: trialEndsAt.toISOString(),
-          })
-          .select("id")
-          .single()
-
-        if (!firmError && firm?.id) {
-          await supabase
-            .from("user_profiles")
-            .update({ law_firm_id: firm.id })
-            .eq("id", data.user.id)
-        }
-      }
-
-      if (data?.user?.id) {
-        await supabase
-          .from("user_profiles")
-          .update({ preferred_jurisdiction: jurisdiction as any })
-          .eq("id", data.user.id)
-      }
-    } catch (_) {
-      // silently ignore - don't block success redirect
-    }
-
-    revalidatePath("/", "layout")
-    redirect(`/signup?success=true&email=${encodeURIComponent(email)}`)
+  if (outcome.repeated) {
+    console.info("[signup] address already has an account; no mail was sent")
   }
+  return { status: "check_mail", email }
+}
+
+/**
+ * Answers the same for every address, and before the mail is attempted, so neither
+ * the reply nor its timing shows whether the address is waiting for confirmation.
+ */
+export async function resendConfirmation(email: string): Promise<void> {
+  if (typeof email !== "string" || !EMAIL_REGEX.test(email)) return
+
+  const supabase = await createClient()
+  const emailRedirectTo = `${await getSiteUrl()}/auth/confirm`
+
+  after(async () => {
+    const { error } = await supabase.auth.resend({
+      type: "signup",
+      email,
+      options: { emailRedirectTo },
+    })
+    if (error) {
+      console.error("[signup] resend failed", { code: error.code, status: error.status })
+    }
+  })
 }

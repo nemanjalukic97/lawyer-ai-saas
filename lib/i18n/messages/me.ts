@@ -59,20 +59,24 @@ export const meMessages: Messages = {
       emailInvalidTitle:
         "Unesite ispravnu email adresu (npr. ime@primjer.com).",
       userNotFound: "Nije pronađen nalog sa ovom email adresom.",
-      signupSuccessTitle: "Skoro ste spremni za Legantis",
+      signupSuccessTitle: "Provjerite email",
       signupSuccessBody1:
-        "Vaš Legantis nalog je uspješno kreiran. Provjerite inbox i potvrdite email adresu da aktivirate nalog.",
-      signupSuccessBody2:
-        "Kada potvrdite, možete se prijaviti i početi koristiti Legantis.",
+        "Ako ova adresa još nema potvrđen Legantis nalog, poslali smo na nju link za potvrdu. Otvorite link, pa se prijavite.",
       signupSuccessSpam:
-        "Ako ne vidite email u Inboxu, provjerite Junk ili Spam folder.",
+        "Ako ne vidite email, provjerite Junk ili Spam folder.",
+      signupSuccessExisting:
+        "Već imate potvrđen nalog sa ovom adresom? Tada nije kreiran novi nalog i email neće stići. Prijavite se svojom postojećom lozinkom.",
       signupSuccessFirmTrial:
-        "Besplatni 30-dnevni Firm trial je već aktivan na vašem nalogu — potvrdite email da počnete sa istraživanjem.",
+        "Svaki novi nalog uključuje besplatan 30-dnevni Firm trial.",
       signupSuccessLogin: "Prijavi se",
-      signupSuccessResend: "Pošalji potvrdu ponovo",
+      signupSuccessResend: "Zatražite link ponovo",
       signupSuccessResending: "Šaljem...",
       signupSuccessResent:
-        "Potvrda je poslana. Provjerite inboks i neželjenu poštu.",
+        "Zahtjev je primljen. Ako ova adresa čeka potvrdu, novi link bi trebalo da stigne za nekoliko minuta. Ako ne stigne, pokušajte ponovo.",
+      signupBusyError:
+        "Trenutno ima previše registracija. Pokušajte ponovo za nekoliko minuta.",
+      signupFailedError:
+        "Registracija nije uspjela. Pokušajte ponovo za nekoliko minuta.",
       signupSuccessResendError:
         "Trenutno nije moguće poslati. Pokušajte ponovo za minut.",
       emailConfirmedTitle: "Vaš nalog je potvrđen!",
@@ -83,14 +87,9 @@ export const meMessages: Messages = {
         "Link je istekao ili je nevažeći. Pokušajte ponovo.",
       planSelected:
         "Izabrali ste {plan} plan. Možete ga promijeniti kasnije sa kontrolne table.",
-      emailTakenBeforeLink: "Nalog sa tom email adresom već postoji. Pokušajte",
-      emailTakenLink: "prijavu",
-      emailTakenAfterLink: "umjesto toga.",
       invalidEmailError: "Unesite ispravnu email adresu.",
       weakPasswordError:
         "Lozinka mora imati najmanje 6 karaktera, jedno veliko slovo, jedan broj i jedan poseban znak (npr. ., $ ili #).",
-      duplicateEmailSuggestion:
-        "Nalog sa tom email adresom već postoji. Pokušajte prijavu umjesto toga.",
     },
     redline: {
       header: {

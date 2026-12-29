@@ -320,6 +320,16 @@ Recorded 2026-12-29. Not fixed. Seen on production while checking signup after a
 - **The account exists at once.** The login and the profile, with a 30-day Firm trial, are created when the form is submitted, before anyone confirms the address.
 - **The person who signed up cannot confirm it.** Only whoever owns the mailbox can, so the account stays unconfirmed. Nothing in the app removes unconfirmed accounts.
 - **The confirmation mail goes to the mailbox owner.** With a `+label` address, that is the owner of the base address. Submitting the form again sends another mail: two went out here within about two minutes.
-- **The opposite case is silent.** An address that already has an account gets the same success page, but no account is created and no confirmation is requested. The page does not suggest signing in instead.
+- **The opposite case was silent.** Fixed the same day; what is left is in the next entry.
 
 Measured from the login service's log and the two rows. The log shows the mails were requested without an error, not that they arrived.
+
+## Signing up with an address that already has an account sends no mail
+
+Recorded 2026-12-29. The page is fixed; the mail is open.
+
+**Fixed.** The page said an account had been created and a trial was active, to people who already had one. It now reads the same for every address, is true for each, and tells someone with a confirmed account to log in. The address is no longer in the URL, and "Request the link again" gives one answer for every address.
+
+**Open: the mail.** Supabase has no template for "you already have an account", and it creates and sends nothing in that case (it answers with an empty `identities` list). The app would have to send it, through Resend, with a limit per address so the form cannot be used to flood someone's mailbox.
+
+**Open: there is no password reset.** The app has no such page and no link to one, so a lawyer who has forgotten the password cannot get back in unaided. The mail above would need it.

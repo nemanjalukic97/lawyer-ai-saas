@@ -59,20 +59,24 @@ export const slMessages: Messages = {
       emailInvalidTitle:
         "Vnesite veljaven e-poštni naslov (npr. ime@primer.si).",
       userNotFound: "Za ta e-poštni naslov ni računa.",
-      signupSuccessTitle: "Skoraj ste pripravljeni na Legantis",
+      signupSuccessTitle: "Preverite e-pošto",
       signupSuccessBody1:
-        "Vaš Legantis račun je bil uspešno ustvarjen. Preverite nabiralnik in potrdite e-poštni naslov za aktivacijo računa.",
-      signupSuccessBody2:
-        "Po potrditvi se lahko prijavite in začnete uporabljati Legantis.",
+        "Če ta naslov še nima potrjenega računa Legantis, smo nanj poslali povezavo za potrditev. Odprite povezavo in se nato prijavite.",
       signupSuccessSpam:
-        "Če e-pošte ne vidite v mapi Prejeto, preverite mapo Neželena pošta (Junk/Spam).",
+        "Če sporočila ne vidite, preverite mapo z neželeno pošto (Junk/Spam).",
+      signupSuccessExisting:
+        "Že imate potrjen račun s tem naslovom? Potem nov račun ni bil ustvarjen in sporočilo ne bo prispelo. Prijavite se s svojim obstoječim geslom.",
       signupSuccessFirmTrial:
-        "Vaše brezplačno 30-dnevno preizkusno obdobje Firm je že aktivno — potrdite e-pošto in začnite raziskovati.",
+        "Vsak nov račun vključuje brezplačno 30-dnevno preizkusno obdobje Firm.",
       signupSuccessLogin: "Prijava",
-      signupSuccessResend: "Ponovno pošlji potrditev",
+      signupSuccessResend: "Znova zahtevajte povezavo",
       signupSuccessResending: "Pošiljam...",
       signupSuccessResent:
-        "Potrditveno sporočilo je poslano. Preverite nabiralnik in mapo neželene pošte.",
+        "Zahteva je prejeta. Če ta naslov čaka na potrditev, bi morala nova povezava prispeti v nekaj minutah. Če ne prispe, poskusite znova.",
+      signupBusyError:
+        "Trenutno je preveč registracij. Poskusite znova čez nekaj minut.",
+      signupFailedError:
+        "Registracija ni uspela. Poskusite znova čez nekaj minut.",
       signupSuccessResendError:
         "Trenutno ni mogoče poslati. Poskusite znova čez minuto.",
       emailConfirmedTitle: "Vaš račun je potrjen!",
@@ -83,14 +87,9 @@ export const slMessages: Messages = {
         "Povezava je potekla ali je neveljavna. Poskusite znova.",
       planSelected:
         "Izbrali ste paket {plan}. Kasneje ga lahko spremenite na nadzorni plošči.",
-      emailTakenBeforeLink: "Račun s tem e-poštnim naslovom že obstaja. Poskusite",
-      emailTakenLink: "prijavo",
-      emailTakenAfterLink: "namesto tega.",
       invalidEmailError: "Vnesite veljaven e-poštni naslov.",
       weakPasswordError:
         "Geslo mora imeti vsaj 6 znakov, eno veliko črko, eno število in en poseben znak (npr. ., $ ali #).",
-      duplicateEmailSuggestion:
-        "Račun s tem e-poštnim naslovom že obstaja. Poskusite prijavo namesto tega.",
     },
     redline: {
       header: {

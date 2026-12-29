@@ -1,9 +1,14 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useActionState, useEffect, useRef, useState } from "react"
+import { Mail } from "lucide-react"
 import Link from "next/link"
 
-import { signup } from "@/app/(app)/signup/actions"
+import {
+  resendConfirmation,
+  signup,
+  type SignupState,
+} from "@/app/(app)/signup/actions"
 import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -13,27 +18,23 @@ import AuthSubmitButton from "@/components/auth/AuthSubmitButton"
 import { renderAuthDescription } from "@/components/auth/renderAuthDescription"
 import { LanguageSwitcher } from "@/components/LanguageSwitcher"
 import { useLanguage } from "@/components/LanguageProvider"
-import { createClient } from "@/lib/supabase/client"
 
 const PLAN_KEYS = new Set(["solo", "professional", "firm"])
 const RESEND_COOLDOWN_MS = 60_000
 
 type ResendStatus = "idle" | "pending" | "success" | "error"
 
+const INITIAL_STATE: SignupState = { status: "idle" }
+
 type Props = {
-  errorCode?: string
-  hasSuccess: boolean
   selectedPlanKey?: string | null
-  email?: string | null
 }
 
-export function SignupPageClient({
-  errorCode,
-  hasSuccess,
-  selectedPlanKey,
-  email = null,
-}: Props) {
+export function SignupPageClient({ selectedPlanKey }: Props) {
   const { t, language } = useLanguage()
+  const [state, formAction] = useActionState(signup, INITIAL_STATE)
+  const errorCode = state.status === "error" ? state.code : null
+  const values = state.status === "error" ? state.values : null
   const [resendStatus, setResendStatus] = useState<ResendStatus>("idle")
   const cooldownRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const planTierKey =
@@ -54,17 +55,15 @@ export function SignupPageClient({
     }, RESEND_COOLDOWN_MS)
   }
 
-  async function handleResend() {
-    if (!email || resendStatus !== "idle") return
+  async function handleResend(email: string) {
+    if (resendStatus !== "idle") return
     setResendStatus("pending")
-    const supabase = createClient()
-    const { error } = await supabase.auth.resend({ type: "signup", email })
-    if (error) {
+    try {
+      await resendConfirmation(email)
+      setResendStatus("success")
+    } catch {
       setResendStatus("error")
-      startCooldown()
-      return
     }
-    setResendStatus("success")
     startCooldown()
   }
 
@@ -84,11 +83,11 @@ export function SignupPageClient({
           <LanguageSwitcher />
         </div>
 
-        {hasSuccess ? (
+        {state.status === "check_mail" ? (
           <Card className="w-full space-y-4 p-6">
             <div className="flex flex-col items-center space-y-3 text-center">
-              <div className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-emerald-600/10 text-emerald-600 text-sm font-semibold">
-                ✔
+              <div className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-primary">
+                <Mail className="h-4 w-4" aria-hidden="true" />
               </div>
               <div className="w-full space-y-3">
                 <div className="space-y-1">
@@ -103,7 +102,7 @@ export function SignupPageClient({
                   {t("auth.signupSuccessSpam")}
                 </div>
                 <p className="text-sm text-muted-foreground">
-                  {t("auth.signupSuccessBody2")}
+                  {t("auth.signupSuccessExisting")}
                 </p>
                 <p className="text-sm text-muted-foreground">
                   {t("auth.signupSuccessFirmTrial")}
@@ -113,32 +112,30 @@ export function SignupPageClient({
                 <Button asChild className="w-full">
                   <Link href="/login">{t("auth.signupSuccessLogin")}</Link>
                 </Button>
-                {email ? (
-                  resendStatus === "success" ? (
-                    <p className="text-sm text-emerald-700 dark:text-emerald-400">
-                      {t("auth.signupSuccessResent")}
-                    </p>
-                  ) : (
-                    <>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className="w-full"
-                        disabled={resendStatus !== "idle"}
-                        onClick={handleResend}
-                      >
-                        {resendStatus === "pending"
-                          ? t("auth.signupSuccessResending")
-                          : t("auth.signupSuccessResend")}
-                      </Button>
-                      {resendStatus === "error" ? (
-                        <p className="text-sm text-destructive">
-                          {t("auth.signupSuccessResendError")}
-                        </p>
-                      ) : null}
-                    </>
-                  )
-                ) : null}
+                {resendStatus === "success" ? (
+                  <p role="status" className="text-sm text-muted-foreground">
+                    {t("auth.signupSuccessResent")}
+                  </p>
+                ) : (
+                  <>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="w-full"
+                      disabled={resendStatus !== "idle"}
+                      onClick={() => handleResend(state.email)}
+                    >
+                      {resendStatus === "pending"
+                        ? t("auth.signupSuccessResending")
+                        : t("auth.signupSuccessResend")}
+                    </Button>
+                    {resendStatus === "error" ? (
+                      <p role="alert" className="text-sm text-destructive">
+                        {t("auth.signupSuccessResendError")}
+                      </p>
+                    ) : null}
+                  </>
+                )}
               </div>
             </div>
           </Card>
@@ -164,7 +161,7 @@ export function SignupPageClient({
               ) : null}
             </div>
 
-            <form className="space-y-4" action={signup}>
+            <form className="space-y-4" action={formAction}>
               <div className="space-y-2">
                 <Label htmlFor="full_name">{t("auth.fullNameLabel")}</Label>
                 <Input
@@ -172,6 +169,7 @@ export function SignupPageClient({
                   name="full_name"
                   type="text"
                   autoComplete="name"
+                  defaultValue={values?.fullName}
                   required
                 />
               </div>
@@ -183,6 +181,7 @@ export function SignupPageClient({
                   name="law_firm_name"
                   type="text"
                   autoComplete="organization"
+                  defaultValue={values?.lawFirmName}
                   required
                 />
               </div>
@@ -199,19 +198,11 @@ export function SignupPageClient({
                   name="email"
                   type="email"
                   autoComplete="email"
+                  defaultValue={values?.email}
                   required
                   pattern="^[^@\s]+@[^@\s]+\.[^@\s]+$"
                   title={t("auth.emailInvalidTitle")}
                 />
-                {errorCode === "email_taken" ? (
-                  <p className="mt-1 text-sm text-red-500">
-                    {t("auth.emailTakenBeforeLink")}{" "}
-                    <Link href="/login" className="underline text-red-500">
-                      {t("auth.emailTakenLink")}
-                    </Link>{" "}
-                    {t("auth.emailTakenAfterLink")}
-                  </p>
-                ) : null}
                 {errorCode === "invalid_email" ? (
                   <p className="mt-1 text-sm text-red-500">
                     {t("auth.invalidEmailError")}
@@ -236,15 +227,13 @@ export function SignupPageClient({
                 ) : null}
               </div>
 
-              {errorCode &&
-              errorCode !== "email_taken" &&
-              errorCode !== "weak_password" &&
-              errorCode !== "invalid_email" ? (
-                <p className="text-sm text-destructive">
-                  {decodeURIComponent(errorCode) ===
-                  "email rate limit exceeded"
-                    ? t("auth.duplicateEmailSuggestion")
-                    : decodeURIComponent(errorCode)}
+              {errorCode === "busy" || errorCode === "failed" ? (
+                <p role="alert" className="text-sm text-destructive">
+                  {t(
+                    errorCode === "busy"
+                      ? "auth.signupBusyError"
+                      : "auth.signupFailedError"
+                  )}
                 </p>
               ) : null}
 
