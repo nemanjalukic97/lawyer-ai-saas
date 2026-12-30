@@ -175,11 +175,11 @@ The "${sections.outcomeTitle}" section must describe the likely outcome, grounde
 The statutes under [RELEVANT LEGISLATION] are listed in retrieval rank order (RANK 1, RANK 2, …). Rank is an ordering of relevance, not a requirement to apply every article.
 
 For each item in "${sections.keyFactorsTitle}":
-- Cite the highest-ranked retrieved article whose text actually supports that factor.
+- If the factor states a legal rule, cite the highest-ranked retrieved article whose text states that rule. If none does, leave the rule out or name the gap, as the citation rules say. A factor does not need a citation.
 - You may add lower-ranked articles as extra support. Do not cite a lower-ranked article instead of a higher-ranked one that supports the same point.
 - ${PREDICTION_UNCITED_FACTOR_RULE}
 
-If you describe a statutory mechanism in "${sections.recommendationsTitle}" (for example a buy-out, partition, or similar remedy), cite the highest-ranked article that creates that mechanism.
+If you describe a statutory mechanism in "${sections.recommendationsTitle}" (for example a buy-out, partition, or similar remedy), cite the highest-ranked article whose text creates that mechanism. If none does, name the gap and do not describe the mechanism.
 
 RANK 1: In "${sections.keyFactorsTitle}", either (a) use RANK 1 as the citation for the factor it supports, or (b) state in one sentence that this source, named by its law and its article number if it has one, and not by its rank, does not apply to these facts and why — for example it governs a different institute, a different party, or a condition that is not present. Option (b) is a complete and correct response when RANK 1 is off-point. Do not cite RANK 1, and do not stretch its text, merely to satisfy this rule.
 
