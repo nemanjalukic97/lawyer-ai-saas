@@ -737,5 +737,6 @@ export function readStoredContract(value: unknown): StoredContractDocument | nul
     // Rows saved before dates became placeholders have none.
     dates: v.dates ?? {},
     courtVenue: v.courtVenue ?? null,
+    caseLaw: v.caseLaw && Array.isArray(v.caseLaw.cases) ? v.caseLaw : null,
   } as StoredContractDocument
 }

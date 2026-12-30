@@ -72,6 +72,19 @@ export function ContractDocumentView({
               ))}
             </tbody>
           </table>
+          {l.caseLaw ? (
+            <section className="cd-caselaw">
+              <p className="cd-caselaw-title">{l.caseLaw.title}</p>
+              <p className="cd-caselaw-note">{l.caseLaw.note}</p>
+              {l.caseLaw.cases.map((c, i) => (
+                <div key={i} className="cd-caselaw-case">
+                  <p className="cd-caselaw-heading">{c.heading}</p>
+                  <p>{c.text}</p>
+                </div>
+              ))}
+              <p>{l.caseLaw.basedOn}</p>
+            </section>
+          ) : null}
         </div>
       </div>
     </div>

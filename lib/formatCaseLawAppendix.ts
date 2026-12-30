@@ -1,3 +1,4 @@
+import type { CaseLawAppendix } from "@/lib/contractDocument"
 import type { CaseLawSource } from "@/types/rag"
 
 const MIN_SIMILARITY = 0.25
@@ -23,29 +24,24 @@ export function truncateCourtPosition(
   return `${trimmed.slice(0, maxLen)}...`
 }
 
-export function buildCaseLawAppendixSection(
+/** The rulings shown under a generated document. Null when none is similar enough. */
+export function buildCaseLawAppendix(
   sources: CaseLawSource[],
-  options: { title: string; basedOn: string },
-): string | null {
+  options: { title: string; note: string; basedOn: string },
+): CaseLawAppendix | null {
   const cases = sources
     .filter((c) => c.similarity >= MIN_SIMILARITY)
     .slice(0, MAX_CASES)
 
   if (cases.length === 0) return null
 
-  const lines: string[] = ["", "---", "", options.title.toUpperCase(), ""]
-
-  for (const c of cases) {
-    lines.push(
-      `- ${c.court} | ${c.case_number} | ${formatDecisionDateDDMMYYYY(c.decision_date)}`,
-    )
-    lines.push(`  ${truncateCourtPosition(c.court_position)}`)
-    lines.push("")
+  return {
+    title: options.title,
+    note: options.note,
+    cases: cases.map((c) => ({
+      heading: `${c.court} | ${c.case_number} | ${formatDecisionDateDDMMYYYY(c.decision_date)}`,
+      text: truncateCourtPosition(c.court_position ?? ""),
+    })),
+    basedOn: options.basedOn.replace("{count}", String(cases.length)),
   }
-
-  lines.push(options.basedOn.replace("{count}", String(cases.length)))
-  lines.push("")
-  lines.push("---")
-
-  return lines.join("\n")
 }

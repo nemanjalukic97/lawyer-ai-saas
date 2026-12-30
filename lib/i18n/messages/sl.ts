@@ -597,7 +597,7 @@ export const slMessages: Messages = {
           templates: {
             title: "Knjižnica predlog",
             description:
-              "Brskajte po izbranih predlogah, prilagojenih jurisdikciji, za pogoste pravne dokumente. Začnite od trdne osnove in hitreje prilagodite klavzule vsaki stranki.",
+              "Oglejte si kratke vzorce besedil za pogoste pravne dokumente po jurisdikcijah. Izberite enega in generator se odpre z že nastavljeno vrsto dokumenta in jurisdikcijo.",
           },
         },
       },
@@ -736,6 +736,7 @@ export const slMessages: Messages = {
       supportEmail: "support@legantis.app",
     },
     dashboard: {
+      recordLoadFailed: "Zapisa ni bilo mogoče naložiti. Preverite povezavo in poskusite znova.",
       featureUsage: {
         title: "Uporaba funkcij (nedavno)",
         usageCount: "Število uporab",
@@ -859,7 +860,7 @@ export const slMessages: Messages = {
         templates: {
           title: "Knjižnica predlog",
           description:
-            "Prebrskajte vnaprej pripravljene predloge in začnite z dobro osnovo.",
+            "Oglejte si kratke vzorce po jurisdikcijah in odprite generator z že nastavljeno vrsto dokumenta.",
         },
       },
       workspace: {
@@ -1249,15 +1250,16 @@ export const slMessages: Messages = {
         saved: "Dokument je shranjen v vaš prostor.",
         notSaved: "Dokument NI shranjen v vaš prostor. Prenesite ga, preden zapustite stran ali ustvarite novega.",
         templateLoaded: {
-          prefix: "Naložen predlog:",
+          prefix: "Vrsta dokumenta in jurisdikcija sta prevzeti iz predloge:",
           suffix:
-            "Izpolnite podrobnosti zgoraj in kliknite »Ustvari dokument«, da pripravite osnutek, prilagojen jurisdikciji.",
+            "Besedilo predloge se ne uporabi: AI napiše osnutek na podlagi podatkov, ki jih vnesete. Izpolnite jih in kliknite »Ustvari dokument«.",
         },
         empty:
           "Ustvarjeni dokument se bo prikazal tukaj. Izberite vrsto dokumenta, jurisdikcijo in jezik, vnesite ključne podrobnosti in kliknite »Ustvari dokument«, da pripravite osnutek, prilagojen vašemu primeru.",
         emptyShort: "Ustvarjeni dokument se bo prikazal tukaj",
         caseLawSection: {
           title: "Relevantna sodna praksa",
+          note: "Informacija za odvetnika. Ni del dokumenta.",
           basedOn: "Na podlagi {count} sodnih odločb iz baze sodne prakse.",
         },
       },
@@ -2355,7 +2357,7 @@ export const slMessages: Messages = {
         kicker: "Legantis · Knjižnica predlog",
         title: "Vnaprej pripravljene pravne predloge",
         subtitle:
-          "Brskajte po izbranih predlogah po jurisdikciji in takoj začnite z AI podprtim pisanjem.",
+          "Oglejte si kratke vzorce po jurisdikcijah in odprite generator z že nastavljeno vrsto dokumenta in jurisdikcijo.",
       },
       filters: {
         documentType: {
@@ -2398,14 +2400,14 @@ export const slMessages: Messages = {
       },
       preview: {
         title: "Predogled predloge",
-        subtitle: "Preglejte osnovno besedilo pred generiranjem prilagojenega osnutka.",
+        subtitle: "Kratek vzorec. Generator iz njega prevzame samo vrsto dokumenta in jurisdikcijo; tega besedila ne uporabi.",
         empty:
           "Izberite predlogo s seznama, da tukaj vidite podrobnosti in predogled vsebine.",
       },
       actions: {
         goToGenerator: "Pojdi na generator",
         preview: "Predogled",
-        useTemplate: "Uporabi to predlogo",
+        useTemplate: "Ustvari dokument te vrste",
       },
       common: {
         notSpecified: "Ni navedeno",

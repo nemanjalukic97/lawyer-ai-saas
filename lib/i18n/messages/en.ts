@@ -597,7 +597,7 @@ export const enMessages: Messages = {
           templates: {
             title: "Template Library",
             description:
-              "Browse curated, jurisdiction-specific templates for common legal documents. Start drafting from a strong baseline and adapt clauses to each client faster.",
+              "Browse short sample texts for common legal documents, by jurisdiction. Pick one to open the generator with the document type and jurisdiction already set.",
           },
         },
       },
@@ -821,15 +821,16 @@ export const enMessages: Messages = {
         saved: "Document saved to your workspace.",
         notSaved: "This document was NOT saved to your workspace. Download it before you leave this page or generate another one.",
         templateLoaded: {
-          prefix: "Template loaded:",
+          prefix: "Document type and jurisdiction set from:",
           suffix:
-            "Fill in the details above and click “Generate document” to create your jurisdiction-specific draft.",
+            "The sample's text is not used: the AI writes the draft from the details you enter. Fill them in and click “Generate document”.",
         },
         empty:
           "Your generated document will appear here. Select the document type, jurisdiction, and language, fill in the key details, and click “Generate document” to create a draft tailored to your case.",
         emptyShort: "Your generated document will appear here",
         caseLawSection: {
           title: "Relevant Case Law",
+          note: "For the lawyer's information. Not part of the document.",
           basedOn: "Based on {count} decisions from the case law database.",
         },
       },
@@ -1923,7 +1924,7 @@ export const enMessages: Messages = {
         kicker: "Legantis · Template library",
         title: "Pre-built legal templates",
         subtitle:
-          "Browse curated, jurisdiction-specific templates and jump straight into Legantis-assisted drafting.",
+          "Browse short sample texts by jurisdiction, then open the generator with the document type and jurisdiction already set.",
       },
       filters: {
         documentType: {
@@ -1966,13 +1967,13 @@ export const enMessages: Messages = {
       },
       preview: {
         title: "Template preview",
-        subtitle: "Review the base text before generating a tailored draft.",
+        subtitle: "A short sample. The generator takes only its document type and jurisdiction; it does not use this text.",
         empty: "Select a template from the list to see details and content preview here.",
       },
       actions: {
         goToGenerator: "Go to generator",
         preview: "Preview",
-        useTemplate: "Use this template",
+        useTemplate: "Create this type of document",
       },
       common: {
         notSpecified: "Not specified",
@@ -1984,6 +1985,7 @@ export const enMessages: Messages = {
       },
     },
     dashboard: {
+      recordLoadFailed: "The record could not be loaded. Check your connection and try again.",
       featureUsage: {
         title: "Feature usage (recent)",
         usageCount: "Number of uses",
@@ -2105,7 +2107,7 @@ export const enMessages: Messages = {
         templates: {
           title: "Template Library",
           description:
-            "Browse pre-built, jurisdiction-specific templates and start drafting from a strong baseline.",
+            "Browse short sample texts by jurisdiction and open the generator with the type already set.",
         },
       },
       workspace: {

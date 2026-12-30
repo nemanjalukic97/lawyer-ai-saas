@@ -494,7 +494,7 @@ export default function DocumentAnalysisPage({
           console.error("Failed to load analysis detail:", error)
         }
         setDetail(null)
-        setDetailError(t("analyze.sidebar.recordNotFound"))
+        setDetailError(t("dashboard.recordLoadFailed"))
       } finally {
         if (isMounted) {
           setDetailLoading(false)

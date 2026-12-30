@@ -51,7 +51,7 @@ import {
 } from "@/lib/contractRender"
 import { LawCaseLawRagTabs } from "@/components/LawCaseLawRagTabs"
 import { OutdatedCaseLawWarningBanner } from "@/components/OutdatedCaseLawWarningBanner"
-import { buildCaseLawAppendixSection } from "@/lib/formatCaseLawAppendix"
+import { buildCaseLawAppendix } from "@/lib/formatCaseLawAppendix"
 import type { RagMetadata } from "@/types/rag"
 import {
   retrievalQueryForDocument,
@@ -212,7 +212,7 @@ export default function GeneratePageClient({ selectedId, templateId }: Props) {
 
   const [detail, setDetail] = useState<DocumentDetail | null>(null)
   const [detailLoading, setDetailLoading] = useState(false)
-  const [detailError, setDetailError] = useState<string | null>(null)
+  const [detailError, setDetailError] = useState<"notFound" | "loadFailed" | null>(null)
 
   // Default currency follows the jurisdiction until the user picks one.
   useEffect(() => {
@@ -318,15 +318,6 @@ export default function GeneratePageClient({ selectedId, templateId }: Props) {
     )
   }, [formValues, requiredFieldNames, common.placeOfSigning])
 
-  const caseLawAppendix = useMemo(
-    () =>
-      buildCaseLawAppendixSection(ragData?.caseLawSources ?? [], {
-        title: t("generate.result.caseLawSection.title"),
-        basedOn: t("generate.result.caseLawSection.basedOn"),
-      }),
-    [ragData?.caseLawSources, t]
-  )
-
   function handleFieldChange(name: string, value: string) {
     setFormValues((prev) => ({
       ...prev,
@@ -420,7 +411,15 @@ export default function GeneratePageClient({ selectedId, templateId }: Props) {
         retrievalQuery,
       })
 
-      const nextStored = toStoredContract(document, uiLanguage, prepared.amounts, courtVenue, prepared.dates)
+      // The rulings travel with the document, so the screen, both downloads and the saved copy match.
+      const nextStored: StoredContractDocument = {
+        ...toStoredContract(document, uiLanguage, prepared.amounts, courtVenue, prepared.dates),
+        caseLaw: buildCaseLawAppendix(rag?.caseLawSources ?? [], {
+          title: t("generate.result.caseLawSection.title"),
+          note: t("generate.result.caseLawSection.note"),
+          basedOn: t("generate.result.caseLawSection.basedOn"),
+        }),
+      }
       // All together: the new document must never appear with the old one's sources or check.
       setRagData(rag)
       setChecklistData(checklist)
@@ -542,7 +541,7 @@ export default function GeneratePageClient({ selectedId, templateId }: Props) {
 
         if (!data) {
           setDetail(null)
-          setDetailError("Record not found")
+          setDetailError("notFound")
           return
         }
 
@@ -567,7 +566,7 @@ export default function GeneratePageClient({ selectedId, templateId }: Props) {
           console.error("Failed to load document detail:", error)
         }
         setDetail(null)
-        setDetailError("Record not found")
+        setDetailError("loadFailed")
       } finally {
         if (isMounted) {
           setDetailLoading(false)
@@ -810,11 +809,6 @@ export default function GeneratePageClient({ selectedId, templateId }: Props) {
                 {stored ? (
                   <div className={`max-h-[720px] overflow-y-auto ${isGenerating ? "opacity-40" : ""}`} aria-busy={isGenerating}>
                     <ContractDocumentView stored={stored} />
-                    {caseLawAppendix ? (
-                      <pre className="mt-4 whitespace-pre-wrap text-xs font-serif leading-relaxed text-muted-foreground">
-                        {caseLawAppendix}
-                      </pre>
-                    ) : null}
                   </div>
                 ) : loadedTemplateTitle ? (
                   <p className="text-sm text-muted-foreground">
@@ -867,7 +861,9 @@ export default function GeneratePageClient({ selectedId, templateId }: Props) {
               <span>{t("generate.sidebar.loading")}</span>
             </div>
           ) : detailError ? (
-            <p className="text-sm text-destructive">{detailError}</p>
+            <p className="text-sm text-destructive" role="alert">
+              {t(detailError === "notFound" ? "contracts.sidebar.recordNotFound" : "dashboard.recordLoadFailed")}
+            </p>
           ) : detail ? (
             <div className="space-y-3 text-sm">
               <div>

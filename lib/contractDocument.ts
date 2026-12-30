@@ -54,6 +54,14 @@ export type ContractDocument = {
 }
 
 /** Stored alongside the document so a saved row can be re-rendered without the form. */
+/** Rulings listed after a generated document, on their own page. Never part of the document. */
+export type CaseLawAppendix = {
+  title: string
+  note: string
+  cases: Array<{ heading: string; text: string }>
+  basedOn: string
+}
+
 export type StoredContractDocument = {
   version: 1
   language: ContractLanguage
@@ -64,6 +72,8 @@ export type StoredContractDocument = {
   dates: Record<string, string>
   /** what the user typed; null renders a blank fill-in line */
   courtVenue: string | null
+  /** Generate page only; contracts from the wizard have none. */
+  caseLaw?: CaseLawAppendix | null
 }
 
 /* ------------------------------------------------------------------ */

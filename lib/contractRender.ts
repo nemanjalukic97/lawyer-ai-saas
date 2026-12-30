@@ -11,6 +11,7 @@
  *   - each article: heading centred on its own line, rubrika centred in
  *     parentheses below it, body justified underneath; blank line between
  *   - signature block, two columns, line + role (+ name) under each
+ *   - case law, if any, on its own page after the signatures
  */
 
 import {
@@ -31,6 +32,7 @@ import {
   FILL_IN_LINE,
   formatArticleHeading,
   resolvePlaceholders,
+  type CaseLawAppendix,
   type StoredContractDocument,
 } from "./contractDocument"
 
@@ -45,6 +47,8 @@ export type ContractLayout = {
   closing: string[]
   /** rows of up to two signatories */
   signatureRows: Array<Array<{ role: string; name: string }>>
+  /** printed as stored: it quotes rulings, so placeholders are not resolved in it */
+  caseLaw: CaseLawAppendix | null
 }
 
 function paragraphs(text: string | null): string[] {
@@ -86,6 +90,7 @@ export function buildContractLayout(stored: StoredContractDocument): ContractLay
     })),
     closing: paragraphs(doc.closing).map(fill),
     signatureRows,
+    caseLaw: stored.caseLaw ?? null,
   }
 }
 
@@ -111,6 +116,11 @@ export const CONTRACT_CSS = `
 .contract-doc .cd-signatures td { width: 50%; text-align: center; vertical-align: top; padding: 2.5em 1.5em 0; }
 .contract-doc .cd-sign-line { border-top: 1px solid #000; margin: 0 auto 0.3em; width: 80%; }
 .contract-doc .cd-sign-role { font-weight: bold; }
+.contract-doc .cd-caselaw { break-before: page; margin-top: 3em; padding-top: 1em; border-top: 1px solid #999; font-size: 10pt; }
+.contract-doc .cd-caselaw-title { font-weight: bold; text-transform: uppercase; }
+.contract-doc .cd-caselaw-note { font-style: italic; margin-bottom: 1em; }
+.contract-doc .cd-caselaw-case { margin-bottom: 1em; break-inside: avoid; }
+.contract-doc .cd-caselaw-heading { font-weight: bold; }
 `
 
 const PRINT_PAGE_CSS = `
@@ -158,7 +168,21 @@ export function renderContractHtmlFragment(stored: StoredContractDocument): stri
         .join("")}${row.length === 1 ? "<td></td>" : ""}</tr>`,
     )
   }
-  out.push(`</tbody></table></div>`)
+  out.push(`</tbody></table>`)
+  if (l.caseLaw) {
+    out.push(
+      `<section class="cd-caselaw"><p class="cd-caselaw-title">${esc(l.caseLaw.title)}</p>` +
+        `<p class="cd-caselaw-note">${esc(l.caseLaw.note)}</p>` +
+        l.caseLaw.cases
+          .map(
+            (c) =>
+              `<div class="cd-caselaw-case"><p class="cd-caselaw-heading">${esc(c.heading)}</p><p>${esc(c.text)}</p></div>`,
+          )
+          .join("") +
+        `<p>${esc(l.caseLaw.basedOn)}</p></section>`,
+    )
+  }
+  out.push(`</div>`)
   return out.join("\n")
 }
 
@@ -199,6 +223,11 @@ export function renderContractPlainText(stored: StoredContractDocument): string 
     if (row.some((s) => s.name)) lines.push(row.map((s) => s.name).join("        "))
     lines.push("")
   }
+  if (l.caseLaw) {
+    lines.push("---", "", l.caseLaw.title.toLocaleUpperCase(), l.caseLaw.note, "")
+    for (const c of l.caseLaw.cases) lines.push(`- ${c.heading}`, `  ${c.text}`, "")
+    lines.push(l.caseLaw.basedOn)
+  }
   return lines.join("\n").trimEnd() + "\n"
 }
 
@@ -218,11 +247,12 @@ function run(text: string, opts: { bold?: boolean; size?: number } = {}): TextRu
 function para(
   text: string,
   alignment: (typeof AlignmentType)[keyof typeof AlignmentType],
-  opts: { bold?: boolean; size?: number; before?: number; after?: number; keepNext?: boolean } = {},
+  opts: { bold?: boolean; size?: number; before?: number; after?: number; keepNext?: boolean; newPage?: boolean } = {},
 ): Paragraph {
   return new Paragraph({
     alignment,
     keepNext: opts.keepNext,
+    pageBreakBefore: opts.newPage,
     spacing: { ...LINE, before: opts.before ?? 0, after: opts.after ?? 0 },
     children: [run(text, opts)],
   })
@@ -271,6 +301,17 @@ export function buildContractDocx(stored: StoredContractDocument): DocxDocument 
         ),
       }),
     )
+  }
+
+  if (l.caseLaw) {
+    const size = 20 // 10pt
+    children.push(para(l.caseLaw.title.toLocaleUpperCase(), AlignmentType.LEFT, { bold: true, size, newPage: true }))
+    children.push(para(l.caseLaw.note, AlignmentType.LEFT, { size, after: 240 }))
+    for (const c of l.caseLaw.cases) {
+      children.push(para(c.heading, AlignmentType.LEFT, { bold: true, size, keepNext: true }))
+      children.push(para(c.text, AlignmentType.JUSTIFIED, { size, after: 200 }))
+    }
+    children.push(para(l.caseLaw.basedOn, AlignmentType.LEFT, { size }))
   }
 
   return new DocxDocument({
