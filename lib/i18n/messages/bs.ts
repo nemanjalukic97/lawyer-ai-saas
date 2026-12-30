@@ -44,8 +44,7 @@ export const bsMessages: Messages = {
       loginDescription:
         "Unesite email i lozinku za pristup kontrolnoj tabli.",
       signupTitle: "Kreirajte Legantis račun",
-      signupDescription:
-        "Registrujte se da počnete koristiti Legantis za vaš pravni tim.",
+      signupDescription: "Registrujte se da počnete koristiti Legantis u svom pravnom radu.",
       emailLabel: "Email",
       passwordLabel: "Lozinka",
       loginButton: "Prijava",
@@ -548,22 +547,22 @@ export const bsMessages: Messages = {
         },
       },
       features: {
-        badge: "16+ AI funkcija",
+        badge: "AI alati i vođenje kancelarije",
         title: "Sve što vam treba da radite pametnije",
         titleNew: "Sve što modernoj advokatskoj kancelariji treba",
         subtitle:
-          "Jedna platforma za AI pisanje, istraživanje, analizu, upravljanje predmetima, evidenciju vremena i saradnju s klijentima.",
+          "Jedna platforma za AI pisanje, istraživanje, analizu, upravljanje predmetima, praćenje vremena i evidenciju klijenata.",
         seeAll: "Pogledaj sve funkcije →",
         items: {
           contracts: {
             title: "AI izrada ugovora",
             description:
-              "Pripremite ugovore sa klauzulama prilagođenim jurisdikciji. Dobijte prijedloge zasnovane na lokalnoj praksi i brže završite finalnu verziju.",
+              "Pripremite ugovore sa klauzulama prilagođenim jurisdikciji. Dobijate prvi nacrt koji pregledate i prilagodite.",
           },
           prediction: {
             title: "Predviđanje sporova",
             description:
-              "Procijenite ishod predmeta na osnovu prakse i lokalnog prava. Uporedite više strategija uz jasne pokazatelje rizika i sigurnije savjetujte klijente.",
+              "Procijenite ishod predmeta na osnovu prakse i lokalnog prava. Vidite ključne faktore, rizike i nivo pouzdanosti i sigurnije savjetujte klijente.",
           },
           analysis: {
             title: "Analiza dokumenata",
@@ -573,17 +572,12 @@ export const bsMessages: Messages = {
           time: {
             title: "Praćenje vremena",
             description:
-              "Evidentirajte naplativo vrijeme i kreirajte račune. Bilježite rad kroz svakodnevne aktivnosti i smanjite gubitak naplativih sati.",
-          },
-          portal: {
-            title: "Klijentski portal",
-            description:
-              "Sigurna razmjena dokumenata i komunikacija s klijentima. Sve poruke, datoteke i statusi ostaju pregledni na jednom zaštićenom mjestu.",
+              "Evidentirajte naplativo vrijeme i kreirajte račune. Unosite sate po klijentu i predmetu i pratite šta još nije naplaćeno.",
           },
           generate: {
             title: "AI generisanje dokumenata",
             description:
-              "Generišite NDA, ugovore o radu, najmove i druge pravne dokumente s klauzulama prilagođenim jurisdikciji. Pripremite prve nacrte u minutama i doradite ih uz ugrađenu AI pomoć.",
+              "Generišite NDA, ugovore o radu, najmove i druge pravne dokumente s klauzulama prilagođenim jurisdikciji. Dobijate prvi nacrt za nekoliko minuta, a zatim ga sami pregledate i doradite.",
           },
           redline: {
             title: "Izmjena ugovora",
@@ -611,7 +605,7 @@ export const bsMessages: Messages = {
         noFees: "Jednostavne cijene. Bez skrivenih troškova.",
         title: "Jednostavne i Transparentne Cijene",
         subtitle:
-          "Odaberite paket koji odgovara vašoj kancelariji. Svi paketi uključuju ključne AI funkcionalnosti.",
+          "Svi paketi uključuju generisanje dokumenata, izradu ugovora i pravno istraživanje. Predviđanje sporova, analiza dokumenata i izmjena ugovora dostupni su od paketa Professional.",
         recommended: "Najpopularniji",
         trustLine:
           "Sigurna uplata preko Paddle-a · U skladu s GDPR-om · Otkažite u bilo kojem trenutku",
@@ -623,9 +617,7 @@ export const bsMessages: Messages = {
           rowAiCalls: "AI poziva dnevno",
           rowContractTypes: "Vrste ugovora",
           rowUsers: "Korisnici",
-          rowPriority: "Prioritetna podrška",
           all: "Sve",
-          usersFirm: "Do 5",
           yes: "✓",
           no: "✗",
         },
@@ -646,7 +638,6 @@ export const bsMessages: Messages = {
               "Case outcome predictions": "Predviđanje ishoda sporova",
               "Document analysis": "Analiza dokumenata",
               "Time tracking & billing": "Praćenje vremena i naplata",
-              "Client portal": "Klijentski portal",
               "100 AI calls/day": "100 AI poziva dnevno",
             },
           },
@@ -654,9 +645,7 @@ export const bsMessages: Messages = {
             name: "Firm",
             features: {
               "Everything in Professional": "Sve iz Professional paketa",
-              "Priority support": "Prioritetna podrška",
               "300 AI calls/day": "300 AI poziva dnevno",
-              "Multiple team members": "Više članova tima",
             },
           },
         },
@@ -712,7 +701,7 @@ export const bsMessages: Messages = {
           q4: {
             question: "Kako su zaštićeni podaci klijenata?",
             answer:
-              "Koristimo sigurne kontrole pristupa i enkriptovane načine pohrane podataka za zaštitu pravne dokumentacije. Infrastrukturni partneri hostaju podatke u regijama opisanim u Pravilima privatnosti. Vi odlučujete koje podatke o predmetima pohranjujete i tko iz tima im može pristupiti.",
+              "Koristimo sigurne kontrole pristupa i enkriptovane načine pohrane podataka za zaštitu pravne dokumentacije. Infrastrukturni partneri hostaju podatke u regijama opisanim u Pravilima privatnosti. Vi odlučujete koje podatke o predmetima pohranjujete.",
           },
           q5: {
             question: "Mogu li promijeniti ili otkazati paket u bilo kojem trenutku?",
@@ -865,8 +854,7 @@ export const bsMessages: Messages = {
         },
         clients: {
           title: "Klijenti",
-          description:
-            "Upravljajte kontaktima i pripremite pristup portalu.",
+          description: "Upravljajte klijentima i njihovim kontakt podacima.",
         },
         templates: {
           title: "Biblioteka šablona",
@@ -904,21 +892,6 @@ export const bsMessages: Messages = {
           "Detaljna upotreba po funkcijama pojavit će se kada počnete koristiti generisanje ugovora, predviđanja i analizu dokumenata.",
         featuresTitle: "Korištenje funkcija (nedavno)",
         featuresEmpty: "Još nema zabilježenog korištenja funkcija.",
-      },
-      roi: {
-        title: "ROI za ovaj mjesec",
-        hoursPrefix: "Približno ste uštedjeli",
-        hoursSuffix: "rada ovog mjeseca.",
-        valuePrefix: "To vrijeme vrijedi oko",
-        valueMiddle: "u poređenju s",
-        ratioPrefix: "Približan ROI:",
-        ratioSuffix: "vaše pretplate.",
-        freeTierHint:
-          "Pretplatite se na plaćeni plan da biste uporedili uštedu sa cijenom pretplate.",
-        emptyState: {
-          body: "Počnite koristiti Legantis AI alate da biste pratili uštedu vremena i vrijednost.",
-          cta: "Isprobajte odmah →",
-        },
       },
       activity: {
         title: "Skorašnja aktivnost",
@@ -1940,8 +1913,7 @@ export const bsMessages: Messages = {
       header: {
         kicker: "Legantis · Klijenti",
         title: "Klijenti",
-        subtitle:
-          "Upravljajte listom klijenata, sačuvajte ključne kontakt informacije i pripremite pristup klijentskom portalu.",
+        subtitle: "Upravljajte listom klijenata i sačuvajte ključne kontakt informacije.",
         back: "Nazad na kontrolnu ploču",
       },
       actions: {
@@ -2174,7 +2146,7 @@ export const bsMessages: Messages = {
         statusPrefix: "Status vaše pretplate je",
         noPaidPlanBadge: "Bez plaćenog paketa",
         freeHint:
-          "Koristite besplatni nivo (samo generisanje dokumenata). Odaberite plan ispod da otključate ostale funkcije.",
+          "Koristite besplatni nivo: generisanje dokumenata, pravno istraživanje i do 10 AI poziva dnevno. Odaberite paket ispod za ostale funkcije.",
       },
       actions: {
         manageSubscription: "Upravljaj pretplatom",
@@ -2199,12 +2171,9 @@ export const bsMessages: Messages = {
           caseOutcomePredictions: "Predviđanje ishoda sporova",
           documentAnalysis: "Analiza dokumenata",
           timeTrackingBilling: "Praćenje vremena i naplata",
-          clientPortal: "Klijentski portal",
           aiCalls100: "100 AI poziva dnevno",
           everythingInProfessional: "Sve iz Professional paketa",
-          prioritySupport: "Prioritetna podrška",
           aiCalls300: "300 AI poziva dnevno",
-          multipleTeamMembers: "Više članova tima",
         },
       },
       footer: {
@@ -2226,11 +2195,10 @@ export const bsMessages: Messages = {
     settings: {
       header: {
         title: "Postavke",
-        subtitle: "Upravljajte profilom, preferencijama, sigurnošću i računom.",
+        subtitle: "Upravljajte profilom, bankovnim podacima, sigurnošću i računom.",
       },
       tabs: {
         profile: "Profil",
-        preferences: "Preferencije",
         banking: "Banka",
         security: "Sigurnost",
         danger: "Opasna zona",
@@ -2295,31 +2263,6 @@ export const bsMessages: Messages = {
           save: "Sačuvaj profil",
         },
       },
-      preferences: {
-        title: "Preferencije",
-        defaultJurisdiction: {
-          label: "Podrazumijevana jurisdikcija",
-          placeholder: "Izaberite podrazumijevanu jurisdikciju",
-        },
-        currency: {
-          label: "Podrazumijevana valuta",
-        },
-        theme: {
-          label: "Tema",
-          light: "Svijetla",
-          dark: "Tamna",
-        },
-        emailNotifications: {
-          title: "Email obavještenja",
-          subtitle:
-            "Primajte važne novosti o naplati, aktivnosti i promjenama proizvoda.",
-        },
-        note:
-          "Tema se čuva čim je promijenite. Postavke valute i obavještenja povezujemo s naplatom i upozorenjima aktivnosti. Neke opcije su trenutno samo informativne i možda još ne utiču na ponašanje aplikacije.",
-        actions: {
-          save: "Sačuvaj preferencije",
-        },
-      },
       security: {
         title: "Promjena lozinke",
         currentPassword: {
@@ -2349,7 +2292,7 @@ export const bsMessages: Messages = {
         title: "Trenutni plan",
         tierLabel: "Pretplatni paket:",
         statusLabel: "Status:",
-        tierNone: "Nema (besplatno — samo dokumenti)",
+        tierNone: "Nema (besplatni nivo)",
         statusNone: "Niste pretplaćeni",
         note: "Upravljajte naplatom, računima i nadogradnjama na stranici naplate.",
         actions: {
@@ -2399,12 +2342,9 @@ export const bsMessages: Messages = {
       },
       messages: {
         profileUpdated: "Profil je uspješno ažuriran.",
-        preferencesSaved:
-          "Preferencije su sačuvane. Neke opcije još nisu trajno sačuvane (uskoro).",
       },
       errors: {
         failedToSaveProfile: "Neuspješno čuvanje profila",
-        failedToSavePreferences: "Neuspješno čuvanje preferencija",
       },
       common: {
         saving: "Čuvam...",

@@ -1,26 +1,17 @@
 import type { ServerSupabaseClient } from "@/lib/supabase/server"
 import type { Tables } from "@/lib/supabase/types"
-import { PRICING_TIERS } from "@/types"
 import {
   getRecentActivity,
   getScopeFromProfile,
   type ActivityItem,
-  type DashboardScope,
 } from "./activity"
-import { isPaidPlanId } from "./entitlements"
-import type { DashboardFirm, DashboardProfile } from "./dashboardIdentity"
+import type { DashboardProfile } from "./dashboardIdentity"
 
 export type FeatureUsagePoint = {
   feature_type: string
   usage_count: number
 }
 
-export type RoiData = {
-  hoursSaved: number
-  savingsEur: number
-  subscriptionCostEur: number
-  subscriptionTier: string
-}
 
 export type DashboardMetrics = {
   totals: {
@@ -43,7 +34,6 @@ export type DashboardMetrics = {
   usageSummary: { totalTokens: number; totalCost: number }
   featureUsage: FeatureUsagePoint[]
   recentActivity: ActivityItem[]
-  roiData: RoiData
   upcomingDeadlines: Array<{
     id: string
     title: string
@@ -71,76 +61,6 @@ export type DashboardMetrics = {
   }
 }
 
-async function getRoiData(
-  supabase: ServerSupabaseClient,
-  scope: DashboardScope,
-  profile: {
-    law_firm_id: string | null
-    subscription_tier?: string | null
-  },
-  firmTier: string | null,
-): Promise<RoiData> {
-  const filterCol = scope.lawFirmId ? "law_firm_id" : "user_id"
-  const filterVal = scope.lawFirmId ?? scope.userId
-
-  const startOfMonth = new Date()
-  startOfMonth.setDate(1)
-  startOfMonth.setHours(0, 0, 0, 0)
-
-  // Parallelize former sequential time_entries → clients → firm reads.
-  const [{ data: timeEntries }, { data: clients }] = await Promise.all([
-    supabase
-      .from("time_entries")
-      .select("duration_minutes, hourly_rate, status")
-      .eq(filterCol, filterVal)
-      .is("deleted_at", null)
-      .gte("work_date", startOfMonth.toISOString()),
-    supabase
-      .from("clients")
-      .select("default_hourly_rate")
-      .eq(filterCol, filterVal)
-      .is("deleted_at", null),
-  ])
-
-  const relevant = (
-    (timeEntries ?? []) as Array<{
-      duration_minutes: number | null
-      hourly_rate: number | null
-      status: string | null
-    }>
-  ).filter((t) => ["approved", "billed"].includes(t.status ?? ""))
-
-  const totalHoursTracked = relevant.reduce(
-    (sum: number, t) => sum + (t.duration_minutes ?? 0) / 60,
-    0,
-  )
-
-  const avgClientRate =
-    clients && clients.length
-      ? (clients as Array<{ default_hourly_rate: number | null }>).reduce(
-          (sum: number, c: { default_hourly_rate: number | null }) =>
-            sum + Number(c.default_hourly_rate ?? 0),
-          0,
-        ) / clients.length
-      : 60
-
-  const hoursSaved = totalHoursTracked * 0.3
-  const savingsEur = hoursSaved * avgClientRate
-
-  const tier = firmTier ?? profile.subscription_tier ?? null
-  const tierPrices = Object.fromEntries(
-    PRICING_TIERS.map((t) => [t.id, t.price]),
-  )
-  const subscriptionCostEur = isPaidPlanId(tier) ? tierPrices[tier] : 0
-
-  return {
-    hoursSaved,
-    savingsEur,
-    subscriptionCostEur,
-    subscriptionTier: tier ?? "none",
-  }
-}
-
 /**
  * All below-the-fold dashboard reads in a single parallel round.
  * Deadlines are always fetched; the client gates display on plan entitlements
@@ -150,7 +70,6 @@ export async function loadDashboardMetrics(
   supabase: ServerSupabaseClient,
   userId: string,
   profile: DashboardProfile,
-  firm: DashboardFirm | null,
 ): Promise<DashboardMetrics> {
   const profileLawFirmId = profile.law_firm_id ?? null
   const scopeFilter = profileLawFirmId
@@ -183,7 +102,6 @@ export async function loadDashboardMetrics(
     { data: unbilledTimeRows },
     { data: deadlineRows },
     recentActivity,
-    roiData,
     activeMattersCountRes,
     activeMattersRecentRes,
   ] = await Promise.all([
@@ -256,16 +174,6 @@ export async function loadDashboardMetrics(
       .order("due_date", { ascending: true })
       .limit(40),
     getRecentActivity(supabase, scope, { limit: 10 }),
-    getRoiData(
-      supabase,
-      scope,
-      {
-        law_firm_id: profileLawFirmId,
-        subscription_tier:
-          profile.subscription_tier ?? firm?.subscription_tier ?? null,
-      },
-      firm?.subscription_tier ?? null,
-    ),
     supabase
       .from("matters")
       .select("id", { count: "exact", head: true })
@@ -382,7 +290,6 @@ export async function loadDashboardMetrics(
     usageSummary,
     featureUsage,
     recentActivity,
-    roiData,
     upcomingDeadlines,
     top3Deadlines,
     unbilledHours,

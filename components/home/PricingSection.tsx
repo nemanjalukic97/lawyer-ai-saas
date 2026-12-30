@@ -113,24 +113,18 @@ export function HomePricingSection() {
                 </td>
                 <td className="px-4 py-3">1</td>
                 <td className="px-4 py-3">1</td>
-                <td className="px-4 py-3">
-                  {t("home.pricing.comparison.usersFirm")}
-                </td>
+                <td className="px-4 py-3">1</td>
               </tr>
-              <tr>
-                <td className="px-4 py-3">
-                  {t("home.pricing.comparison.rowPriority")}
-                </td>
-                <td className="px-4 py-3" aria-label={t("home.pricing.comparison.no")}>
-                  {t("home.pricing.comparison.no")}
-                </td>
-                <td className="px-4 py-3" aria-label={t("home.pricing.comparison.yes")}>
-                  {t("home.pricing.comparison.yes")}
-                </td>
-                <td className="px-4 py-3" aria-label={t("home.pricing.comparison.yes")}>
-                  {t("home.pricing.comparison.yes")}
-                </td>
-              </tr>
+              {(["prediction", "analysis", "redline"] as const).map((feature) => (
+                <tr key={feature} className="border-b border-border/80 last:border-b-0">
+                  <td className="px-4 py-3">
+                    {t(`home.features.items.${feature}.title`)}
+                  </td>
+                  <td className="px-4 py-3">{t("home.pricing.comparison.no")}</td>
+                  <td className="px-4 py-3">{t("home.pricing.comparison.yes")}</td>
+                  <td className="px-4 py-3">{t("home.pricing.comparison.yes")}</td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </ScrollReveal>

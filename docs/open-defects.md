@@ -357,3 +357,13 @@ Not covered: the daily check proves the key is accepted, not that it may create 
 ### Open: no real payment has gone through the new billing code
 
 The code that turns a payment into a plan (PR #45) was tested only against stand-ins for Paddle and the database. On production, the payment window opens and a lookup of a made-up transaction is answered correctly. Not proven: that a paid transaction sets the right plan, that Paddle's webhook arrives and is accepted, and that a renewal or cancellation is followed.
+
+## If the daily job stops running, nothing tells us
+
+Recorded 2026-12-30. Not fixed.
+
+Two jobs run once a day (`vercel.json`): the trial job at 09:00 UTC and the deadline reminders at 07:00 UTC. If Vercel stops starting one, if `CRON_SECRET` no longer matches, or if the job is cut off before it finishes, no mail goes out and no page shows it.
+
+What stops with them: trial warnings and downgrades, deadline reminders, and since 2026-12-30 the daily check of the Paddle key. That check exists so that a dead key is noticed, so its own silence would look like good news.
+
+It is the same shape as the quarterly sync, which failed twice unseen: an alert sent by the job cannot report that the job did not run. Only something outside it can, by noticing that an expected run is missing.
