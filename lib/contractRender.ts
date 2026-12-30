@@ -11,7 +11,9 @@
  *   - each article: heading centred on its own line, rubrika centred in
  *     parentheses below it, body justified underneath; blank line between
  *   - signature block, two columns, line + role (+ name) under each
- *   - case law, if any, on its own page after the signatures
+ *
+ * Case law, if any, is shown under the document on screen and kept in the saved copy. The print
+ * page and the DOCX leave it out: they go to the other side. It has its own file (buildCaseLawDocx).
  */
 
 import {
@@ -116,7 +118,7 @@ export const CONTRACT_CSS = `
 .contract-doc .cd-signatures td { width: 50%; text-align: center; vertical-align: top; padding: 2.5em 1.5em 0; }
 .contract-doc .cd-sign-line { border-top: 1px solid #000; margin: 0 auto 0.3em; width: 80%; }
 .contract-doc .cd-sign-role { font-weight: bold; }
-.contract-doc .cd-caselaw { break-before: page; margin-top: 3em; padding-top: 1em; border-top: 1px solid #999; font-size: 10pt; }
+.contract-doc .cd-caselaw { margin-top: 3em; padding-top: 1em; border-top: 1px solid #999; font-size: 10pt; }
 .contract-doc .cd-caselaw-title { font-weight: bold; text-transform: uppercase; }
 .contract-doc .cd-caselaw-note { font-style: italic; margin-bottom: 1em; }
 .contract-doc .cd-caselaw-case { margin-bottom: 1em; break-inside: avoid; }
@@ -186,7 +188,7 @@ export function renderContractHtmlFragment(stored: StoredContractDocument): stri
   return out.join("\n")
 }
 
-/** A complete page for window.print() (and headless --print-to-pdf). */
+/** A complete page for window.print() (and headless --print-to-pdf). Without the case law. */
 export function renderContractPrintHtml(stored: StoredContractDocument, pageTitle: string): string {
   return `<!DOCTYPE html>
 <html lang="${stored.language}">
@@ -196,7 +198,7 @@ export function renderContractPrintHtml(stored: StoredContractDocument, pageTitl
 <style>${PRINT_PAGE_CSS}${CONTRACT_CSS}</style>
 </head>
 <body>
-${renderContractHtmlFragment(stored)}
+${renderContractHtmlFragment({ ...stored, caseLaw: null })}
 </body>
 </html>`
 }
@@ -247,17 +249,17 @@ function run(text: string, opts: { bold?: boolean; size?: number } = {}): TextRu
 function para(
   text: string,
   alignment: (typeof AlignmentType)[keyof typeof AlignmentType],
-  opts: { bold?: boolean; size?: number; before?: number; after?: number; keepNext?: boolean; newPage?: boolean } = {},
+  opts: { bold?: boolean; size?: number; before?: number; after?: number; keepNext?: boolean } = {},
 ): Paragraph {
   return new Paragraph({
     alignment,
     keepNext: opts.keepNext,
-    pageBreakBefore: opts.newPage,
     spacing: { ...LINE, before: opts.before ?? 0, after: opts.after ?? 0 },
     children: [run(text, opts)],
   })
 }
 
+/** Without the case law: see buildCaseLawDocx. */
 export function buildContractDocx(stored: StoredContractDocument): DocxDocument {
   const l = buildContractLayout(stored)
   const children: Array<Paragraph | Table> = []
@@ -303,20 +305,26 @@ export function buildContractDocx(stored: StoredContractDocument): DocxDocument 
     )
   }
 
-  if (l.caseLaw) {
-    const size = 20 // 10pt
-    children.push(para(l.caseLaw.title.toLocaleUpperCase(), AlignmentType.LEFT, { bold: true, size, newPage: true }))
-    children.push(para(l.caseLaw.note, AlignmentType.LEFT, { size, after: 240 }))
-    for (const c of l.caseLaw.cases) {
-      children.push(para(c.heading, AlignmentType.LEFT, { bold: true, size, keepNext: true }))
-      children.push(para(c.text, AlignmentType.JUSTIFIED, { size, after: 200 }))
-    }
-    children.push(para(l.caseLaw.basedOn, AlignmentType.LEFT, { size }))
-  }
+  return docxFile(l.title, children)
+}
 
+/** The rulings as a file of their own, so they cannot go out inside the document. */
+export function buildCaseLawDocx(caseLaw: CaseLawAppendix): DocxDocument {
+  return docxFile(caseLaw.title, [
+    para(caseLaw.title.toLocaleUpperCase(), AlignmentType.LEFT, { bold: true }),
+    para(caseLaw.note, AlignmentType.LEFT, { after: 240 }),
+    ...caseLaw.cases.flatMap((c) => [
+      para(c.heading, AlignmentType.LEFT, { bold: true, keepNext: true }),
+      para(c.text, AlignmentType.JUSTIFIED, { after: 200 }),
+    ]),
+    para(caseLaw.basedOn, AlignmentType.LEFT),
+  ])
+}
+
+function docxFile(title: string, children: Array<Paragraph | Table>): DocxDocument {
   return new DocxDocument({
     creator: "Legantis",
-    title: l.title,
+    title,
     styles: { default: { document: { run: { font: FONT, size: BODY_SIZE } } } },
     sections: [
       {

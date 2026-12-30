@@ -36,7 +36,7 @@ import {
   toStoredContract,
 } from "@/lib/contractGeneration"
 import { ContractValidationError, requestContractDocument } from "@/lib/contractClient"
-import { downloadContractDocx, printContractPdf } from "@/lib/contractDownload"
+import { downloadCaseLawDocx, downloadContractDocx, printContractPdf } from "@/lib/contractDownload"
 import {
   ADDITIONAL_FIELDS,
   DATE_FIELD,
@@ -411,7 +411,7 @@ export default function GeneratePageClient({ selectedId, templateId }: Props) {
         retrievalQuery,
       })
 
-      // The rulings travel with the document, so the screen, both downloads and the saved copy match.
+      // The rulings travel with the document, so the saved copy keeps them. The document's own downloads leave them out.
       const nextStored: StoredContractDocument = {
         ...toStoredContract(document, uiLanguage, prepared.amounts, courtVenue, prepared.dates),
         caseLaw: buildCaseLawAppendix(rag?.caseLawSources ?? [], {
@@ -506,6 +506,20 @@ export default function GeneratePageClient({ selectedId, templateId }: Props) {
             ? downloadError.message
             : String(downloadError)
         )
+      }
+    }
+  }
+
+  async function handleDownloadCaseLaw() {
+    if (!stored?.caseLaw || !generatedFrom) return
+    try {
+      await downloadCaseLawDocx(
+        stored.caseLaw,
+        `Case_law_${buildFileNameBase(generatedFrom.documentType, generatedFrom.jurisdiction)}`
+      )
+    } catch (downloadError) {
+      if (process.env.NODE_ENV !== "production") {
+        console.error("Failed to download case law:", downloadError instanceof Error ? downloadError.message : String(downloadError))
       }
     }
   }
@@ -774,6 +788,11 @@ export default function GeneratePageClient({ selectedId, templateId }: Props) {
                     >
                       {t("generate.result.downloadDocx")}
                     </Button>
+                    {stored.caseLaw ? (
+                      <Button type="button" variant="outline" size="sm" onClick={handleDownloadCaseLaw}>
+                        {t("generate.result.caseLawSection.download")}
+                      </Button>
+                    ) : null}
                   </div>
                 )}
               </div>

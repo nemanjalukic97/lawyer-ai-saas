@@ -830,7 +830,8 @@ export const enMessages: Messages = {
         emptyShort: "Your generated document will appear here",
         caseLawSection: {
           title: "Relevant Case Law",
-          note: "For the lawyer's information. Not part of the document.",
+          note: "For the lawyer only. Not included in the document's PDF or DOCX.",
+          download: "Case law (separate file)",
           basedOn: "Based on {count} decisions from the case law database.",
         },
       },

@@ -1259,7 +1259,8 @@ export const slMessages: Messages = {
         emptyShort: "Ustvarjeni dokument se bo prikazal tukaj",
         caseLawSection: {
           title: "Relevantna sodna praksa",
-          note: "Informacija za odvetnika. Ni del dokumenta.",
+          note: "Samo za odvetnika. Ni vključeno v PDF ali DOCX dokumenta.",
+          download: "Sodna praksa (ločena datoteka)",
           basedOn: "Na podlagi {count} sodnih odločb iz baze sodne prakse.",
         },
       },

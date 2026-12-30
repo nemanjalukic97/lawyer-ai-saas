@@ -1,5 +1,6 @@
 /**
- * Rulings listed under a generated document must be in the downloads and in the saved copy.
+ * Rulings listed under a generated document stay with the lawyer: on screen, in the saved copy and in
+ * a file of their own, never in the DOCX or PDF that goes to the other side.
  * Run: npx tsx --test lib/caseLawAppendix.test.ts
  */
 import assert from "node:assert/strict"
@@ -11,7 +12,7 @@ import JSZip from "jszip"
 import type { CaseLawSource } from "../types/rag"
 import type { StoredContractDocument } from "./contractDocument"
 import { readStoredContract } from "./contractGeneration"
-import { buildContractDocx, renderContractHtmlFragment, renderContractPlainText, renderContractPrintHtml } from "./contractRender"
+import { buildCaseLawDocx, buildContractDocx, renderContractHtmlFragment, renderContractPlainText, renderContractPrintHtml } from "./contractRender"
 import { buildCaseLawAppendix } from "./formatCaseLawAppendix"
 
 const ruling = (n: number, similarity: number): CaseLawSource => ({
@@ -29,8 +30,11 @@ const base: StoredContractDocument = {
     signatories: [{ role: "Prodavac", name: "A" }],
   } as unknown as StoredContractDocument["document"],
 }
-const xml = async (d: StoredContractDocument) =>
-  (await JSZip.loadAsync(await Packer.toBuffer(buildContractDocx(d)))).file("word/document.xml")!.async("string")
+/** Every part of the file, so nothing can hide in a header, a comment or the properties. */
+async function parts(d: ReturnType<typeof buildContractDocx>): Promise<string> {
+  const zip = await JSZip.loadAsync(await Packer.toBuffer(d))
+  return (await Promise.all(Object.values(zip.files).filter((f) => !f.dir).map((f) => f.async("string")))).join("\n")
+}
 
 test("only rulings similar enough, five at most, none means no list", () => {
   assert.equal(buildCaseLawAppendix([ruling(1, 0.24)], words), null)
@@ -39,23 +43,33 @@ test("only rulings similar enough, five at most, none means no list", () => {
   assert.equal(a?.basedOn, "Na osnovu 5 presuda.")
 })
 
-test("the list is in the DOCX, the print page, the saved text, and survives saving", async () => {
-  const saved = readStoredContract(JSON.parse(JSON.stringify({ ...base, caseLaw: buildCaseLawAppendix([ruling(7, 0.6)], words) })))!
-  const docx = await xml(saved)
-  for (const out of [docx, renderContractPrintHtml(saved, "x"), renderContractHtmlFragment(saved), renderContractPlainText(saved)]) {
-    assert.match(out, /Rev-7\/2023 \| 15\.03\.2023/)
-    assert.match(out, /Nije dio dokumenta\./)
-    // A ruling is quoted as it is: the contract's placeholders must not be filled into it.
-    assert.match(out, /Otkaz \{\{amount\}\} je/)
-    assert.ok(out.indexOf("Rev-7/2023") > out.lastIndexOf("Prodavac"), "after the signatures")
+const saved = () =>
+  readStoredContract(JSON.parse(JSON.stringify({ ...base, caseLaw: buildCaseLawAppendix([ruling(7, 0.6)], words) })))!
+
+test("the document's DOCX and print page carry nothing of the list", async () => {
+  const d = saved()
+  assert.ok(d.caseLaw)
+  for (const out of [await parts(buildContractDocx(d)), renderContractPrintHtml(d, "x")]) {
+    assert.match(out, /Prodavac/)
+    assert.doesNotMatch(out, /Rev-7|Vrhovni sud|nezakonit|sudska praksa|Nije dio dokumenta|Na osnovu/i)
   }
-  assert.match(docx, /<w:pageBreakBefore\/>/)
-  assert.doesNotMatch(renderContractHtmlFragment(saved), /<FBiH>/)
+  assert.equal(renderContractPrintHtml(d, "x"), renderContractPrintHtml(base, "x"))
 })
 
-test("a document without rulings is unchanged", async () => {
+test("the list is in its own file and in the saved copy, quoted as it is", async () => {
+  const d = saved()
+  const own = await parts(buildCaseLawDocx(d.caseLaw!))
+  assert.doesNotMatch(own, /Prodavac/)
+  for (const out of [own, renderContractHtmlFragment(d), renderContractPlainText(d)]) {
+    assert.match(out, /Rev-7\/2023 \| 15\.03\.2023/)
+    // The contract's placeholders must not be filled into a ruling.
+    assert.match(out, /Otkaz \{\{amount\}\} je/)
+  }
+  assert.doesNotMatch(renderContractHtmlFragment(d), /<FBiH>/)
+})
+
+test("a document without rulings has no list anywhere", () => {
   for (const d of [base, readStoredContract(base)!]) {
-    assert.doesNotMatch(await xml(d), /pageBreakBefore/)
     assert.doesNotMatch(renderContractHtmlFragment(d), /cd-caselaw/)
     assert.doesNotMatch(renderContractPlainText(d), /---/)
   }

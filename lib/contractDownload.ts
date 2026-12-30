@@ -7,8 +7,8 @@
 import { Packer } from "docx"
 import { saveAs } from "file-saver"
 
-import type { StoredContractDocument } from "./contractDocument"
-import { buildContractDocx, renderContractPrintHtml } from "./contractRender"
+import type { CaseLawAppendix, StoredContractDocument } from "./contractDocument"
+import { buildCaseLawDocx, buildContractDocx, renderContractPrintHtml } from "./contractRender"
 
 export function printContractPdf(stored: StoredContractDocument, pageTitle: string): void {
   const printWindow = window.open("", "_blank")
@@ -24,4 +24,8 @@ export function printContractPdf(stored: StoredContractDocument, pageTitle: stri
 export async function downloadContractDocx(stored: StoredContractDocument, baseName: string): Promise<void> {
   const blob = await Packer.toBlob(buildContractDocx(stored))
   saveAs(blob, `${baseName}.docx`)
+}
+
+export async function downloadCaseLawDocx(caseLaw: CaseLawAppendix, baseName: string): Promise<void> {
+  saveAs(await Packer.toBlob(buildCaseLawDocx(caseLaw)), `${baseName}.docx`)
 }
