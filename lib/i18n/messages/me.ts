@@ -1260,7 +1260,8 @@ export const meMessages: Messages = {
         emptyShort: "Generisani dokument će se pojaviti ovdje",
         caseLawSection: {
           title: "Relevantna sudska praksa",
-          note: "Informacija za advokata. Nije dio dokumenta.",
+          note: "Samo za advokata. Ne ulazi u PDF ni DOCX dokumenta.",
+          download: "Sudska praksa (poseban fajl)",
           basedOn: "Na osnovu {count} presuda iz baze sudske prakse.",
         },
       },

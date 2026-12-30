@@ -54,7 +54,7 @@ export type ContractDocument = {
 }
 
 /** Stored alongside the document so a saved row can be re-rendered without the form. */
-/** Rulings listed after a generated document, on their own page. Never part of the document. */
+/** Rulings listed under a generated document, for the lawyer only. Never in the document's DOCX or PDF. */
 export type CaseLawAppendix = {
   title: string
   note: string

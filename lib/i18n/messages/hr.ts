@@ -1766,7 +1766,8 @@ export const hrMessages: Messages = {
         emptyShort: "Generirani dokument pojavit će se ovdje",
         caseLawSection: {
           title: "Relevantna sudska praksa",
-          note: "Informacija za odvjetnika. Nije dio dokumenta.",
+          note: "Samo za odvjetnika. Ne ulazi u PDF ni DOCX dokumenta.",
+          download: "Sudska praksa (zasebna datoteka)",
           basedOn: "Na temelju {count} presuda iz baze sudske prakse.",
         },
       },
