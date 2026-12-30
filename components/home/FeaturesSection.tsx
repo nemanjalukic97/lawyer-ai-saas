@@ -68,22 +68,6 @@ const FEATURE_CARD_ICONS: Record<(typeof FEATURES)[number]["id"], ReactNode> = {
       <path d="M19 5.5L17.5 7" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" opacity="0.5" />
     </svg>
   ),
-  portal: (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-      <rect x="3" y="5" width="18" height="14" rx="2.5" stroke="currentColor" strokeWidth="1.8" />
-      <circle cx="9" cy="11" r="2" stroke="currentColor" strokeWidth="1.5" opacity="0.8" />
-      <path
-        d="M5.5 17.5C5.5 15.5 7 14 9 14C11 14 12.5 15.5 12.5 17.5"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        opacity="0.7"
-      />
-      <path d="M14.5 10H18.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" opacity="0.6" />
-      <path d="M14.5 13H17.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" opacity="0.4" />
-      <path d="M16.5 8.5L17.5 9.5L19.5 7" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  ),
   generate: (
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
       <path
@@ -175,9 +159,9 @@ const FEATURE_CARD_ICONS: Record<(typeof FEATURES)[number]["id"], ReactNode> = {
 
 const FEATURE_DESKTOP_ROWS = [
   { cols: "lg:grid-cols-[1fr_1.35fr]", indices: [1, 0], staggers: [0, 1] },
-  { cols: "lg:grid-cols-3", indices: [2, 5, 6], staggers: [2, 3, 4] },
-  { cols: "lg:grid-cols-[1fr_1.35fr]", indices: [7, 3], staggers: [5, 6] },
-  { cols: "lg:grid-cols-3", indices: [4, 8, 9], staggers: [7, 8, 9] },
+  { cols: "lg:grid-cols-3", indices: [2, 4, 5], staggers: [2, 3, 4] },
+  { cols: "lg:grid-cols-[1.35fr_1fr]", indices: [6, 3], staggers: [5, 6] },
+  { cols: "lg:grid-cols-[1fr_1.35fr]", indices: [8, 7], staggers: [7, 8] },
 ] as const
 
 export function HomeFeaturesSection() {

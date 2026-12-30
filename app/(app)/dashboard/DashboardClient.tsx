@@ -25,9 +25,6 @@ import { Badge } from "@/components/ui/badge"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import {
   Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
 } from "@/components/ui/card"
 import { useLanguage } from "@/components/LanguageProvider"
 import { localeForLanguage } from "@/lib/i18n/locale"
@@ -54,12 +51,6 @@ type FeatureUsagePoint = {
   usage_count: number
 }
 
-type RoiData = {
-  hoursSaved: number
-  savingsEur: number
-  subscriptionCostEur: number
-  subscriptionTier: string
-}
 
 type UpcomingDeadlinePreview = {
   id: string
@@ -112,7 +103,6 @@ type BodyProps = {
   }
   featureUsage: FeatureUsagePoint[]
   recentActivity: ActivityItem[]
-  roiData: RoiData
   upcomingDeadlines: UpcomingDeadlinePreview[]
   top3Deadlines: UpcomingDeadlinePreview[]
   activeMatters: {
@@ -255,7 +245,6 @@ export function DashboardBody({
   signatureMetrics,
   featureUsage,
   recentActivity,
-  roiData,
   upcomingDeadlines,
   top3Deadlines,
   activeMatters,
@@ -577,35 +566,6 @@ export function DashboardBody({
               </div>
             </Card>
 
-            {roiData.hoursSaved > 0 ? (
-              <Card>
-                <CardHeader><CardTitle>{t("dashboard.roi.title")}</CardTitle></CardHeader>
-                <CardContent className="space-y-2 text-sm">
-                  <p>{t("dashboard.roi.hoursPrefix")} <strong>{roiData.hoursSaved.toFixed(1)}h</strong> {t("dashboard.roi.hoursSuffix")}</p>
-                  {planId !== "free" && (
-                    <p>{t("dashboard.roi.valuePrefix")} <strong>€{roiData.savingsEur.toFixed(0)}</strong> {t("dashboard.roi.valueMiddle")} <strong>{t(`dashboard.planTier.${planId}`)} {t("dashboard.header.planSuffix")} €{roiData.subscriptionCostEur}/month</strong>.</p>
-                  )}
-                  {planId !== "free" && roiData.subscriptionCostEur > 0 && (
-                    <p className="text-xs text-muted-foreground">{t("dashboard.roi.ratioPrefix")} {(roiData.savingsEur / roiData.subscriptionCostEur).toFixed(1)}× {t("dashboard.roi.ratioSuffix")}</p>
-                  )}
-                </CardContent>
-              </Card>
-            ) : (
-              <Card>
-                <CardHeader><CardTitle>{t("dashboard.roi.title")}</CardTitle></CardHeader>
-                <CardContent className="space-y-2 text-sm">
-                  <p className="text-muted-foreground">
-                    {t("dashboard.roi.emptyState.body")}
-                  </p>
-                  <Link
-                    href="/dashboard/research"
-                    className="text-xs text-primary hover:underline"
-                  >
-                    {t("dashboard.roi.emptyState.cta")}
-                  </Link>
-                </CardContent>
-              </Card>
-            )}
           </div>
         </section>
     </>

@@ -78,8 +78,6 @@ const LANGUAGE_OPTIONS = [
   "English",
 ] as const
 
-const CURRENCY_OPTIONS = ["EUR", "BAM", "RSD", "HRK"] as const
-
 export default function SettingsPageClient({
   user,
   profile,
@@ -115,16 +113,6 @@ export default function SettingsPageClient({
   const [profileSaving, setProfileSaving] = useState(false)
   const [profileMessage, setProfileMessage] = useState<string | null>(null)
   const [profileError, setProfileError] = useState<string | null>(null)
-
-  // Preferences tab state (not yet persisted)
-  const [defaultJurisdiction, setDefaultJurisdiction] = useState<string>(
-    preferredJurisdiction
-  )
-  const [currency, setCurrency] = useState<(typeof CURRENCY_OPTIONS)[number]>("EUR")
-  const [emailNotifications, setEmailNotifications] = useState<boolean>(true)
-  const [preferencesSaving, setPreferencesSaving] = useState(false)
-  const [preferencesMessage, setPreferencesMessage] = useState<string | null>(null)
-  const [preferencesError, setPreferencesError] = useState<string | null>(null)
 
   // Security tab state
   const [currentPassword, setCurrentPassword] = useState("")
@@ -269,41 +257,6 @@ export default function SettingsPageClient({
       )
     } finally {
       setProfileSaving(false)
-    }
-  }
-
-  async function handleSavePreferences() {
-    setPreferencesSaving(true)
-    setPreferencesMessage(null)
-    setPreferencesError(null)
-    try {
-      const res = await fetch("/api/settings/preferences", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          defaultJurisdiction,
-          currency,
-          emailNotifications,
-          theme: "dark",
-        }),
-      })
-      const json: unknown = await res.json().catch(() => ({}))
-      if (!res.ok) {
-        const errorMessage =
-          json && typeof json === "object" && "error" in json
-            ? String((json as Record<string, unknown>).error)
-            : t("settings.errors.failedToSavePreferences")
-        throw new Error(errorMessage)
-      }
-      setPreferencesMessage(
-        t("settings.messages.preferencesSaved")
-      )
-    } catch (error) {
-      setPreferencesError(
-        error instanceof Error ? error.message : t("settings.errors.failedToSavePreferences")
-      )
-    } finally {
-      setPreferencesSaving(false)
     }
   }
 
@@ -502,7 +455,6 @@ export default function SettingsPageClient({
         >
           <TabsList className="w-max [&>[data-slot=tabs-trigger]]:flex-none">
             <TabsTrigger value="profile">{t("settings.tabs.profile")}</TabsTrigger>
-            <TabsTrigger value="preferences">{t("settings.tabs.preferences")}</TabsTrigger>
             <TabsTrigger value="banking">{t("settings.tabs.banking")}</TabsTrigger>
             <TabsTrigger value="security">{t("settings.tabs.security")}</TabsTrigger>
             <TabsTrigger value="danger">{t("settings.tabs.danger")}</TabsTrigger>
@@ -603,93 +555,6 @@ export default function SettingsPageClient({
               <div className="flex justify-end">
                 <Button type="button" onClick={handleSaveProfile} disabled={profileSaving}>
                   {profileSaving ? t("settings.common.saving") : t("settings.profile.actions.save")}
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="preferences">
-          <Card>
-            <CardHeader>
-              <CardTitle>{t("settings.preferences.title")}</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-6">
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor="default_jurisdiction">
-                    {t("settings.preferences.defaultJurisdiction.label")}
-                  </Label>
-                  <Select
-                    value={defaultJurisdiction}
-                    onValueChange={setDefaultJurisdiction}
-                  >
-                    <SelectTrigger id="default_jurisdiction">
-                      <SelectValue placeholder={t("settings.preferences.defaultJurisdiction.placeholder")} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {JURISDICTION_VALUES.map((value) => (
-                        <SelectItem key={value} value={value}>
-                          {t(`settings.jurisdictions.${value}`)}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="space-y-2">
-                  <Label>{t("settings.preferences.currency.label")}</Label>
-                  <div className="flex flex-wrap gap-2">
-                    {CURRENCY_OPTIONS.map((c) => (
-                      <Button
-                        key={c}
-                        type="button"
-                        variant={currency === c ? "default" : "outline"}
-                        size="sm"
-                        onClick={() => setCurrency(c)}
-                      >
-                        {c}
-                      </Button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between gap-4 rounded-md border border-dashed border-border bg-muted/40 px-4 py-3">
-                <div className="space-y-0.5">
-                  <p className="text-sm font-medium">{t("settings.preferences.emailNotifications.title")}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {t("settings.preferences.emailNotifications.subtitle")}
-                  </p>
-                </div>
-                <Switch
-                  checked={emailNotifications}
-                  onCheckedChange={setEmailNotifications}
-                />
-              </div>
-
-              <p className="text-xs text-muted-foreground">
-                {t("settings.preferences.note")}
-              </p>
-
-              {preferencesMessage && (
-                <p className="text-sm text-emerald-600 dark:text-emerald-400">
-                  {preferencesMessage}
-                </p>
-              )}
-              {preferencesError && (
-                <p className="text-sm text-red-600 dark:text-red-400">
-                  {preferencesError}
-                </p>
-              )}
-
-              <div className="flex justify-end">
-                <Button
-                  type="button"
-                  onClick={handleSavePreferences}
-                  disabled={preferencesSaving}
-                >
-                  {preferencesSaving ? t("settings.common.saving") : t("settings.preferences.actions.save")}
                 </Button>
               </div>
             </CardContent>

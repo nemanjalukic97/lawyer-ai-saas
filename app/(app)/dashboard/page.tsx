@@ -42,7 +42,6 @@ async function DashboardSecondary({
     supabase,
     identity.userId,
     identity.profile,
-    identity.firm,
   )
 
   return (
@@ -54,7 +53,6 @@ async function DashboardSecondary({
       usageSummary={metrics.usageSummary}
       featureUsage={metrics.featureUsage}
       recentActivity={metrics.recentActivity}
-      roiData={metrics.roiData}
       upcomingDeadlines={metrics.upcomingDeadlines}
       top3Deadlines={metrics.top3Deadlines}
       unbilledHours={metrics.unbilledHours}

@@ -44,8 +44,7 @@ export const enMessages: Messages = {
       loginDescription:
         "Enter your email and password to access your dashboard.",
       signupTitle: "Create your Legantis account",
-      signupDescription:
-        "Sign up to start using Legantis for your legal team.",
+      signupDescription: "Sign up to start using Legantis in your legal work.",
       emailLabel: "Email",
       passwordLabel: "Password",
       loginButton: "Log in",
@@ -548,22 +547,22 @@ export const enMessages: Messages = {
         },
       },
       features: {
-        badge: "16+ AI features",
+        badge: "AI tools and practice management",
         title: "Everything you need to work smarter",
         titleNew: "Everything a modern law firm needs",
         subtitle:
-          "One platform for AI drafting, research, analysis, matter management, time tracking, and client collaboration.",
+          "One platform for AI drafting, research, analysis, matter management, time tracking, and client records.",
         seeAll: "See all features →",
         items: {
           contracts: {
             title: "AI Contract Drafting",
             description:
-              "Draft and customize contracts with jurisdiction-specific clauses. Get real-time suggestions based on local legal patterns so every version is ready for review faster.",
+              "Draft contracts with jurisdiction-specific clauses. You get a first draft to review and adapt.",
           },
           prediction: {
             title: "Case Prediction",
             description:
-              "Estimate case outcomes using precedent and local law. Compare strategy scenarios with confidence signals and explain options clearly to clients.",
+              "Estimate case outcomes using precedent and local law. See the key factors, the risks, and a confidence level you can explain to clients.",
           },
           analysis: {
             title: "Document Analysis",
@@ -573,17 +572,12 @@ export const enMessages: Messages = {
           time: {
             title: "Time Tracking",
             description:
-              "Track billable time and generate invoices. Capture work from daily activity to reduce missed hours and keep billing records accurate.",
-          },
-          portal: {
-            title: "Client Portal",
-            description:
-              "Secure file sharing and messaging with clients. Keep conversations, documents, and status updates in one protected workspace.",
+              "Track billable time and generate invoices. Log your hours by client and matter and see what has not been billed yet.",
           },
           generate: {
             title: "AI Document Generation",
             description:
-              "Generate NDAs, employment contracts, leases, and other legal documents with jurisdiction-specific clauses. Produce first drafts in minutes and refine them with built-in AI assistance.",
+              "Generate NDAs, employment contracts, leases, and other legal documents with jurisdiction-specific clauses. Get a first draft in minutes, then review and edit it yourself.",
           },
           redline: {
             title: "Document Redlining",
@@ -611,7 +605,7 @@ export const enMessages: Messages = {
         noFees: "Simple pricing. No hidden fees.",
         title: "Simple, Transparent Pricing",
         subtitle:
-          "Choose the plan that fits your practice. All plans include core AI features.",
+          "Every plan includes document generation, contract drafting, and legal research. Case prediction, document analysis, and redlining start with Professional.",
         recommended: "Most Popular",
         trustLine:
           "Secure payment via Paddle · GDPR compliant · Cancel anytime",
@@ -623,9 +617,7 @@ export const enMessages: Messages = {
           rowAiCalls: "AI calls/day",
           rowContractTypes: "Contract types",
           rowUsers: "Users",
-          rowPriority: "Priority support",
           all: "All",
-          usersFirm: "Up to 5",
           yes: "✓",
           no: "✗",
         },
@@ -646,7 +638,6 @@ export const enMessages: Messages = {
               "Case outcome predictions": "Case outcome predictions",
               "Document analysis": "Document analysis",
               "Time tracking & billing": "Time tracking & billing",
-              "Client portal": "Client portal",
               "100 AI calls/day": "100 AI calls/day",
             },
           },
@@ -654,9 +645,7 @@ export const enMessages: Messages = {
             name: "Firm",
             features: {
               "Everything in Professional": "Everything in Professional",
-              "Priority support": "Priority support",
               "300 AI calls/day": "300 AI calls/day",
-              "Multiple team members": "Multiple team members",
             },
           },
         },
@@ -711,7 +700,7 @@ export const enMessages: Messages = {
           q4: {
             question: "How is client data protected?",
             answer:
-              "We use secure access controls and encrypted storage practices to protect legal data and communication. Our infrastructure partners host data in regions described in our Privacy Policy. You control what matter data you store and which team members can access it.",
+              "We use secure access controls and encrypted storage practices to protect legal data and communication. Our infrastructure partners host data in regions described in our Privacy Policy. You control what matter data you store.",
           },
           q5: {
             question: "Can I cancel or change my plan anytime?",
@@ -1493,8 +1482,7 @@ export const enMessages: Messages = {
       header: {
         kicker: "Legantis · Clients",
         title: "Clients",
-        subtitle:
-          "Manage your client list, store key contact details, and prepare for secure client-portal access.",
+        subtitle: "Manage your client list and store key contact details.",
         back: "Back to dashboard",
       },
       actions: {
@@ -1724,7 +1712,7 @@ export const enMessages: Messages = {
         statusPrefix: "Your subscription status is",
         noPaidPlanBadge: "No paid plan",
         freeHint:
-          "You are on the free tier (document generation only). Choose a plan below to unlock the full product.",
+          "You are on the free plan: document generation, legal research, and up to 10 AI calls a day. Choose a plan below for more features.",
       },
       actions: {
         manageSubscription: "Manage subscription",
@@ -1749,12 +1737,9 @@ export const enMessages: Messages = {
           caseOutcomePredictions: "Case outcome predictions",
           documentAnalysis: "Document analysis",
           timeTrackingBilling: "Time tracking & billing",
-          clientPortal: "Client portal",
           aiCalls100: "100 AI calls/day",
           everythingInProfessional: "Everything in Professional",
-          prioritySupport: "Priority support",
           aiCalls300: "300 AI calls/day",
-          multipleTeamMembers: "Multiple team members",
         },
       },
       footer: {
@@ -1776,11 +1761,10 @@ export const enMessages: Messages = {
     settings: {
       header: {
         title: "Settings",
-        subtitle: "Manage your profile, preferences, security, and account lifecycle.",
+        subtitle: "Manage your profile, bank details, security, and account.",
       },
       tabs: {
         profile: "Profile",
-        preferences: "Preferences",
         banking: "Banking",
         security: "Security",
         danger: "Danger Zone",
@@ -1845,31 +1829,6 @@ export const enMessages: Messages = {
           save: "Save profile",
         },
       },
-      preferences: {
-        title: "Preferences",
-        defaultJurisdiction: {
-          label: "Default jurisdiction",
-          placeholder: "Select default jurisdiction",
-        },
-        currency: {
-          label: "Default currency",
-        },
-        theme: {
-          label: "Theme",
-          light: "Light",
-          dark: "Dark",
-        },
-        emailNotifications: {
-          title: "Email notifications",
-          subtitle:
-            "Receive important updates about billing, activity, and product changes.",
-        },
-        note:
-          "Theme is saved as soon as you change it. Currency and notification preferences are being wired into billing and activity alerts. Some options are currently informational only and may not affect existing behavior yet.",
-        actions: {
-          save: "Save preferences",
-        },
-      },
       security: {
         title: "Change password",
         currentPassword: {
@@ -1899,7 +1858,7 @@ export const enMessages: Messages = {
         title: "Current plan",
         tierLabel: "Subscription tier:",
         statusLabel: "Status:",
-        tierNone: "None (free — documents only)",
+        tierNone: "None (free plan)",
         statusNone: "Not subscribed",
         note: "Manage billing, invoices, and upgrades from the dedicated billing page.",
         actions: {
@@ -1949,12 +1908,9 @@ export const enMessages: Messages = {
       },
       messages: {
         profileUpdated: "Profile updated successfully.",
-        preferencesSaved:
-          "Preferences saved. Some options are not yet persisted (coming soon).",
       },
       errors: {
         failedToSaveProfile: "Failed to save profile",
-        failedToSavePreferences: "Failed to save preferences",
       },
       common: {
         saving: "Saving...",
@@ -2144,7 +2100,7 @@ export const enMessages: Messages = {
         },
         clients: {
           title: "Clients",
-          description: "Manage client contacts and prepare portal access.",
+          description: "Manage your clients and their contact details.",
         },
         templates: {
           title: "Template Library",
@@ -2180,21 +2136,6 @@ export const enMessages: Messages = {
           "Detailed per-feature usage will appear here as you start using contract generation, case prediction, and document analysis.",
         featuresTitle: "Feature usage (recent)",
         featuresEmpty: "No feature usage recorded yet.",
-      },
-      roi: {
-        title: "ROI this month",
-        hoursPrefix: "You've saved approximately",
-        hoursSuffix: "of work this month.",
-        valuePrefix: "That time is worth about",
-        valueMiddle: "compared to your",
-        ratioPrefix: "Approximate ROI:",
-        ratioSuffix: "your subscription.",
-        freeTierHint:
-          "Subscribe to a paid plan to compare savings with subscription cost.",
-        emptyState: {
-          body: "Start using Legantis AI tools to track time saved and value.",
-          cta: "Try it now →",
-        },
       },
       activity: {
         title: "Recent activity",

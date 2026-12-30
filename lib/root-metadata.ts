@@ -5,7 +5,7 @@ export const rootMetadata: Metadata = {
   metadataBase: new URL("https://www.legantis.app"),
   title: "Legantis | AI Legal Assistant for Balkan Lawyers",
   description:
-    "Legantis is an AI legal assistant for lawyers in Bosnia & Herzegovina, Serbia, Croatia, Montenegro, and Slovenia. Contract drafting, case prediction, document analysis, time tracking, and client portal.",
+    "Legantis is an AI legal assistant for lawyers in Bosnia & Herzegovina, Serbia, Croatia, Montenegro, and Slovenia. Contract drafting, case prediction, document analysis, legal research, and time tracking.",
   icons: {
     icon: [
       { url: "/favicon.svg", type: "image/svg+xml" },
