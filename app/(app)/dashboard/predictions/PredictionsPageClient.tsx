@@ -614,7 +614,7 @@ export default function PredictionsPageClient({ selectedId, prefillMatterId }: C
           console.error("Failed to load prediction detail:", error)
         }
         setDetail(null)
-        setDetailError(t("predictions.sidebar.recordNotFound"))
+        setDetailError(t("dashboard.recordLoadFailed"))
       } finally {
         if (isMounted) {
           setDetailLoading(false)

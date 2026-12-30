@@ -221,7 +221,7 @@ export default function ClientsPageClient({ selectedId }: Props) {
           console.error("Failed to load client detail:", error)
         }
         setSelectedClient(null)
-        setSelectedError(t("clients.sidebar.recordNotFound"))
+        setSelectedError(t("dashboard.recordLoadFailed"))
       } finally {
         if (isMounted) {
           setSelectedLoading(false)

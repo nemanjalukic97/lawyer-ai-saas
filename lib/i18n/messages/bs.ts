@@ -597,7 +597,7 @@ export const bsMessages: Messages = {
           templates: {
             title: "Biblioteka predložaka",
             description:
-              "Pregledajte odabrane predloške prilagođene jurisdikciji za uobičajene pravne dokumente. Krenite od jake osnove i brže prilagodite klauzule svakom klijentu.",
+              "Pregledajte kratke primjere tekstova za uobičajene pravne dokumente, po jurisdikciji. Izaberite jedan i generator se otvara sa već postavljenom vrstom dokumenta i jurisdikcijom.",
           },
         },
       },
@@ -736,6 +736,7 @@ export const bsMessages: Messages = {
       supportEmail: "support@legantis.app",
     },
     dashboard: {
+      recordLoadFailed: "Zapis nije moguće učitati. Provjerite vezu i pokušajte ponovo.",
       featureUsage: {
         title: "Korištenje funkcija (nedavno)",
         usageCount: "Broj korištenja",
@@ -859,7 +860,7 @@ export const bsMessages: Messages = {
         templates: {
           title: "Biblioteka šablona",
           description:
-            "Pregledajte unaprijed pripremljene šablone i brzo krenite od dobre osnove.",
+            "Pregledajte kratke primjere po jurisdikciji i otvorite generator sa već postavljenom vrstom dokumenta.",
         },
       },
       workspace: {
@@ -1250,15 +1251,16 @@ export const bsMessages: Messages = {
         saved: "Dokument je sačuvan u vaš prostor.",
         notSaved: "Dokument NIJE sačuvan u vaš prostor. Preuzmite ga prije nego što napustite stranicu ili generišete novi.",
         templateLoaded: {
-          prefix: "Učitan šablon:",
+          prefix: "Vrsta dokumenta i jurisdikcija preuzete su iz šablona:",
           suffix:
-            "Popunite detalje iznad i kliknite „Generiši dokument” da kreirate nacrt prilagođen jurisdikciji.",
+            "Tekst šablona se ne koristi: AI piše nacrt na osnovu podataka koje unesete. Popunite ih i kliknite „Generiši dokument”.",
         },
         empty:
           "Generisani dokument će se pojaviti ovdje. Izaberite vrstu dokumenta, jurisdikciju i jezik, unesite ključne detalje i kliknite „Generiši dokument” da kreirate nacrt prilagođen vašem slučaju.",
         emptyShort: "Generisani dokument će se pojaviti ovdje",
         caseLawSection: {
           title: "Relevantna sudska praksa",
+          note: "Informacija za advokata. Nije dio dokumenta.",
           basedOn: "Na osnovu {count} presuda iz baze sudske prakse.",
         },
       },
@@ -2357,7 +2359,7 @@ export const bsMessages: Messages = {
         kicker: "Legantis · Biblioteka šablona",
         title: "Unaprijed pripremljeni pravni šabloni",
         subtitle:
-          "Pregledajte odabrane šablone specifične za jurisdikciju i započnite AI asistirano sastavljanje.",
+          "Pregledajte kratke primjere po jurisdikciji i otvorite generator sa već postavljenom vrstom dokumenta i jurisdikcijom.",
       },
       filters: {
         documentType: {
@@ -2400,14 +2402,14 @@ export const bsMessages: Messages = {
       },
       preview: {
         title: "Pregled šablona",
-        subtitle: "Pregledajte osnovni tekst prije generisanja prilagođenog nacrta.",
+        subtitle: "Kratak primjer. Generator iz njega preuzima samo vrstu dokumenta i jurisdikciju; ovaj tekst ne koristi.",
         empty:
           "Izaberite šablon sa liste da biste ovdje vidjeli detalje i pregled sadržaja.",
       },
       actions: {
         goToGenerator: "Idi na generator",
         preview: "Pregled",
-        useTemplate: "Koristi ovaj šablon",
+        useTemplate: "Napravi dokument ove vrste",
       },
       common: {
         notSpecified: "Nije navedeno",

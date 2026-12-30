@@ -598,7 +598,7 @@ export const hrMessages: Messages = {
           templates: {
             title: "Biblioteka predložaka",
             description:
-              "Pregledajte odabrane predloške prilagođene jurisdikciji za uobičajene pravne dokumente. Krenite od jake osnove i brže prilagodite klauzule svakom klijentu.",
+              "Pregledajte kratke primjere tekstova za uobičajene pravne dokumente, po jurisdikciji. Odaberite jedan i generator se otvara s već postavljenom vrstom dokumenta i jurisdikcijom.",
           },
         },
       },
@@ -1184,7 +1184,7 @@ export const hrMessages: Messages = {
         kicker: "Legantis · Biblioteka predložaka",
         title: "Unaprijed pripremljeni pravni predlošci",
         subtitle:
-          "Pregledajte odabrane predloške specifične za jurisdikciju i započnite AI potpomognuto sastavljanje.",
+          "Pregledajte kratke primjere po jurisdikciji i otvorite generator s već postavljenom vrstom dokumenta i jurisdikcijom.",
       },
       filters: {
         documentType: {
@@ -1227,14 +1227,14 @@ export const hrMessages: Messages = {
       },
       preview: {
         title: "Pregled predloška",
-        subtitle: "Pregledajte osnovni tekst prije generiranja prilagođenog nacrta.",
+        subtitle: "Kratak primjer. Generator iz njega preuzima samo vrstu dokumenta i jurisdikciju; ovaj tekst ne koristi.",
         empty:
           "Odaberite predložak s liste da biste ovdje vidjeli detalje i pregled sadržaja.",
       },
       actions: {
         goToGenerator: "Idi na generator",
         preview: "Pregled",
-        useTemplate: "Koristi ovaj predložak",
+        useTemplate: "Izradi dokument ove vrste",
       },
       common: {
         notSpecified: "Nije navedeno",
@@ -1242,6 +1242,7 @@ export const hrMessages: Messages = {
       },
     },
     dashboard: {
+      recordLoadFailed: "Zapis nije moguće učitati. Provjerite vezu i pokušajte ponovno.",
       featureUsage: {
         title: "Korištenje funkcionalnosti (nedavno)",
         usageCount: "Broj korištenja",
@@ -1365,7 +1366,7 @@ export const hrMessages: Messages = {
         templates: {
           title: "Biblioteka predložaka",
           description:
-            "Pregledajte unaprijed pripremljene predloške i brzo krenite od jake osnove.",
+            "Pregledajte kratke primjere po jurisdikciji i otvorite generator s već postavljenom vrstom dokumenta.",
         },
       },
       workspace: {
@@ -1756,15 +1757,16 @@ export const hrMessages: Messages = {
         saved: "Dokument je spremljen u vaš prostor.",
         notSaved: "Dokument NIJE spremljen u vaš prostor. Preuzmite ga prije nego što napustite stranicu ili generirate novi.",
         templateLoaded: {
-          prefix: "Učitani predložak:",
+          prefix: "Vrsta dokumenta i jurisdikcija preuzete su iz predloška:",
           suffix:
-            "Popunite detalje iznad i kliknite „Generiraj dokument” kako biste kreirali nacrt prilagođen jurisdikciji.",
+            "Tekst predloška se ne koristi: AI piše nacrt na temelju podataka koje unesete. Popunite ih i kliknite „Generiraj dokument”.",
         },
         empty:
           "Generirani dokument će se pojaviti ovdje. Odaberite vrstu dokumenta, jurisdikciju i jezik, unesite ključne detalje i kliknite „Generiraj dokument” kako biste kreirali nacrt prilagođen vašem slučaju.",
         emptyShort: "Generirani dokument pojavit će se ovdje",
         caseLawSection: {
           title: "Relevantna sudska praksa",
+          note: "Informacija za odvjetnika. Nije dio dokumenta.",
           basedOn: "Na temelju {count} presuda iz baze sudske prakse.",
         },
       },

@@ -1,5 +1,6 @@
-import { NextResponse } from "next/server"
+import { after, NextResponse } from "next/server"
 
+import { notifyNewSubmission } from "@/lib/intake/notifyNewSubmission"
 import { supabaseAdmin } from "@/lib/supabase/admin"
 import type { Json } from "@/lib/supabase/types"
 
@@ -80,7 +81,7 @@ export async function POST(request: Request) {
 
   const { data: form, error: formError } = await supabaseAdmin
     .from("intake_forms")
-    .select("id, user_id, is_active")
+    .select("id, user_id, title, is_active")
     .eq("id", formId)
     .maybeSingle()
 
@@ -110,6 +111,8 @@ export async function POST(request: Request) {
       { status: 500 }
     )
   }
+
+  after(() => notifyNewSubmission({ id: form.id, user_id: form.user_id, title: form.title }))
 
   return NextResponse.json({ success: true })
 }

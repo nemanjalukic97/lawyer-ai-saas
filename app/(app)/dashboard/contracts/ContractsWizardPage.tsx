@@ -614,7 +614,7 @@ export default function ContractsWizardPage({
           console.error("Failed to load contract detail:", error)
         }
         setDetail(null)
-        setDetailError(t("contracts.sidebar.recordNotFound"))
+        setDetailError(t("dashboard.recordLoadFailed"))
       } finally {
         if (isMounted) {
           setDetailLoading(false)
