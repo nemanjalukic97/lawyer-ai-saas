@@ -367,3 +367,15 @@ Two jobs run once a day (`vercel.json`): the trial job at 09:00 UTC and the dead
 What stops with them: trial warnings and downgrades, deadline reminders, and since 2026-12-30 the daily check of the Paddle key. That check exists so that a dead key is noticed, so its own silence would look like good news.
 
 It is the same shape as the quarterly sync, which failed twice unseen: an alert sent by the job cannot report that the job did not run. Only something outside it can, by noticing that an expected run is missing.
+
+## The public guide gives two different free-plan limits
+
+Recorded 2026-12-30. Left on purpose.
+
+In `public/Legantis-Vodic-za-Korisnike-2026.pdf` the table in section 4 says 5 AI calls a day for the free plan, and the FAQ says 10. The product gives 10. The plan tables wait for the plans to be rewritten.
+
+## The privacy page does not name every company that handles data
+
+Recorded 2026-12-30. Not fixed.
+
+The privacy page (`app/(app)/privacy/page.tsx`, section 5, every language) names OpenAI, Paddle and Supabase. Vercel (hosting) and Resend (email) also handle user data and are missing. The guide names all five.

@@ -288,7 +288,7 @@ def build_html_mejl1(rod, prezime, body_paragraphs, mjeseci_tekst, jurisdikcija)
     <div style="border-top:1px solid #eee;margin:20px 0;"></div>
 
     <p style="margin:0 0 20px;font-size:15px;line-height:1.65;color:#222;">
-      Trenutno nudimo ograničenom broju advokatskih kancelarija
+      Advokatskim kancelarijama nudimo
       <strong>besplatan Firm paket na {mjeseci_tekst}</strong>, bez obaveze.
     </p>
 
@@ -412,13 +412,13 @@ EMAIL_TEMPLATES = {
         "paragraphs": [
             "obraćam Vam se kao osnivač Legantisa — AI pravnog asistenta razvijenog isključivo za advokate koji rade po zakonodavstvu Bosne i Hercegovine, Srbije, Hrvatske, Crne Gore i Slovenije.",
             "Platforma je dostupna na {link} i trenutno je u beta fazi sa prvim korisnicima iz regije.",
-            "Legantis sadrži opsežnu bazu zakonodavstva i sudske prakse Republike Srpske, redovno ažuriranu.",
-            "Platforma omogućava generisanje pravnih dokumenata, predviđanje ishoda spora, pravno istraživanje, analizu ugovora, e-potpis i upravljanje predmetima — sve na jednom mjestu.",
+            "Legantis sadrži zakone i sudsku praksu Republike Srpske.",
+            "Platforma omogućava izradu nacrta pravnih dokumenata, predviđanje ishoda spora, pravno istraživanje, analizu ugovora, e-potpis i upravljanje predmetima — sve na jednom mjestu.",
         ],
         "mjeseci": "1 mjesec",
         "mejl2": [
             "kratko se nadovezujem na prethodni mejl.",
-            "Jedan konkretan primjer: ukucate \"otkazni rok\" i za par sekundi dobijete relevantne članove zakona i sudske presude — bez sati pretraživanja.",
+            "Jedan konkretan primjer: ukucate \"otkazni rok\" i dobijete relevantne članove zakona i sudske presude na jednom mjestu.",
             "Ako Vam odgovara, rado ću izdvojiti 15 minuta za kratak poziv i pokazati Vam platformu uživo.",
         ],
         "mejl3": _MEJL3_BHS,
@@ -429,13 +429,13 @@ EMAIL_TEMPLATES = {
         "paragraphs": [
             "obraćam Vam se kao osnivač Legantisa — AI pravnog asistenta razvijenog isključivo za advokate koji rade po zakonodavstvu Bosne i Hercegovine, Srbije, Hrvatske, Crne Gore i Slovenije.",
             "Platforma je dostupna na {link} i trenutno je u beta fazi sa prvim korisnicima iz regije.",
-            "Legantis sadrži opsežnu bazu zakonodavstva i sudske prakse Federacije BiH, redovno ažuriranu.",
-            "Platforma omogućava generisanje pravnih dokumenata, predviđanje ishoda spora, pravno istraživanje, analizu ugovora, e-potpis i upravljanje predmetima — sve na jednom mjestu.",
+            "Legantis sadrži zakone i sudsku praksu Federacije BiH.",
+            "Platforma omogućava izradu nacrta pravnih dokumenata, predviđanje ishoda spora, pravno istraživanje, analizu ugovora, e-potpis i upravljanje predmetima — sve na jednom mjestu.",
         ],
         "mjeseci": "1 mjesec",
         "mejl2": [
             "kratko se nadovezujem na prethodni mejl.",
-            "Jedan konkretan primjer: ukucate \"otkazni rok\" i za par sekundi dobijete relevantne članove zakona i sudske presude — bez sati pretraživanja.",
+            "Jedan konkretan primjer: ukucate \"otkazni rok\" i dobijete relevantne članove zakona i sudske presude na jednom mjestu.",
             "Ako Vam odgovara, rado ću izdvojiti 15 minuta za kratak poziv i pokazati Vam platformu uživo.",
         ],
         "mejl3": _MEJL3_BHS,
@@ -446,13 +446,13 @@ EMAIL_TEMPLATES = {
         "paragraphs": [
             "obraćam Vam se kao osnivač Legantisa — AI pravnog asistenta razvijenog isključivo za advokate koji rade po zakonodavstvu Bosne i Hercegovine, Srbije, Hrvatske, Crne Gore i Slovenije.",
             "Platforma je dostupna na {link} i trenutno je u beta fazi sa prvim korisnicima iz regije.",
-            "Legantis sadrži opsežnu bazu zakonodavstva i sudske prakse, uključujući Brčko distrikt, redovno ažuriranu.",
-            "Platforma omogućava generisanje pravnih dokumenata, predviđanje ishoda spora, pravno istraživanje, analizu ugovora, e-potpis i upravljanje predmetima — sve na jednom mjestu.",
+            "Legantis sadrži zakone i sudsku praksu, uključujući Brčko distrikt.",
+            "Platforma omogućava izradu nacrta pravnih dokumenata, predviđanje ishoda spora, pravno istraživanje, analizu ugovora, e-potpis i upravljanje predmetima — sve na jednom mjestu.",
         ],
         "mjeseci": "1 mjesec",
         "mejl2": [
             "kratko se nadovezujem na prethodni mejl.",
-            "Jedan konkretan primjer: ukucate \"otkazni rok\" i za par sekundi dobijete relevantne članove zakona i sudske presude — bez sati pretraživanja.",
+            "Jedan konkretan primjer: ukucate \"otkazni rok\" i dobijete relevantne članove zakona i sudske presude na jednom mjestu.",
             "Ako Vam odgovara, rado ću izdvojiti 15 minuta za kratak poziv i pokazati Vam platformu uživo.",
         ],
         "mejl3": _MEJL3_BHS,
@@ -463,13 +463,13 @@ EMAIL_TEMPLATES = {
         "paragraphs": [
             "obraćam Vam se kao osnivač Legantisa — AI pravnog asistenta napravljenog za advokate koji rade u srpskom pravnom sistemu.",
             "Legantis je dostupan na {link} i u beta je fazi sa prvim korisnicima iz regije.",
-            "Legantis sadrži opsežnu bazu srpskog zakonodavstva i sudske prakse, redovno ažuriranu.",
-            "Platforma omogućava generisanje pravnih dokumenata u skladu sa srpskim zakonodavstvom, predviđanje ishoda spora na osnovu stvarnih presuda, pravno istraživanje, analizu ugovora i upravljanje predmetima.",
+            "Legantis sadrži srpske zakone i sudsku praksu.",
+            "Platforma omogućava izradu nacrta pravnih dokumenata prilagođenih srpskom pravu, predviđanje ishoda spora na osnovu stvarnih presuda, pravno istraživanje, analizu ugovora i upravljanje predmetima.",
         ],
         "mjeseci": "1 mesec",
         "mejl2": [
             "kratko se nadovezujem na prethodni mejl.",
-            "Jedan konkretan primer: ukucate \"otkazni rok\" i za par sekundi dobijete relevantne članove zakona i sudske presude — bez sati pretraživanja.",
+            "Jedan konkretan primer: ukucate \"otkazni rok\" i dobijete relevantne članove zakona i sudske presude na jednom mestu.",
             "Ako Vam odgovara, rado ću izdvojiti 15 minuta za kratak poziv i pokazati Vam platformu uživo.",
         ],
         "mejl3": _MEJL3_SRBIJA,
@@ -480,13 +480,13 @@ EMAIL_TEMPLATES = {
         "paragraphs": [
             "obraćam Vam se kao osnivač Legantisa — AI pravnog asistenta napravljenog za advokate koji rade u srpskom pravnom sistemu.",
             "Legantis je dostupan na {link} i u beta je fazi sa prvim korisnicima iz regije.",
-            "Legantis sadrži opsežnu bazu srpskog zakonodavstva i sudske prakse, redovno ažuriranu.",
-            "Platforma omogućava generisanje pravnih dokumenata u skladu sa srpskim zakonodavstvom, predviđanje ishoda spora na osnovu stvarnih presuda, pravno istraživanje, analizu ugovora i upravljanje predmetima.",
+            "Legantis sadrži srpske zakone i sudsku praksu.",
+            "Platforma omogućava izradu nacrta pravnih dokumenata prilagođenih srpskom pravu, predviđanje ishoda spora na osnovu stvarnih presuda, pravno istraživanje, analizu ugovora i upravljanje predmetima.",
         ],
         "mjeseci": "1 mesec",
         "mejl2": [
             "kratko se nadovezujem na prethodni mejl.",
-            "Jedan konkretan primer: ukucate \"otkazni rok\" i za par sekundi dobijete relevantne članove zakona i sudske presude — bez sati pretraživanja.",
+            "Jedan konkretan primer: ukucate \"otkazni rok\" i dobijete relevantne članove zakona i sudske presude na jednom mestu.",
             "Ako Vam odgovara, rado ću izdvojiti 15 minuta za kratak poziv i pokazati Vam platformu uživo.",
         ],
         "mejl3": _MEJL3_SRBIJA,
@@ -497,13 +497,13 @@ EMAIL_TEMPLATES = {
         "paragraphs": [
             "obraćam Vam se kao osnivač Legantisa — AI pravnog asistenta razvijenog za odvjetnike koji rade po hrvatskom pravnom sustavu.",
             "Platforma je dostupna na {link} i trenutno je u beta fazi.",
-            "Legantis sadrži opsežnu bazu hrvatskog zakonodavstva i sudske prakse, redovno ažuriranu.",
-            "Legantis omogućava generiranje pravnih dokumenata, predviđanje ishoda spora na temelju stvarnih presuda, pravno istraživanje, analizu i redline ugovora te upravljanje predmetima i fakturama.",
+            "Legantis sadrži hrvatske zakone i sudsku praksu.",
+            "Legantis omogućava izradu nacrta pravnih dokumenata, predviđanje ishoda spora na temelju stvarnih presuda, pravno istraživanje, analizu i redline ugovora te upravljanje predmetima i fakturama.",
         ],
         "mjeseci": "1 mjesec",
         "mejl2": [
             "kratko se nadovezujem na prethodni email.",
-            "Jedan konkretan primjer: upišete \"otkazni rok\" i za par sekundi dobijete relevantne članke zakona i sudske presude — bez sati pretraživanja.",
+            "Jedan konkretan primjer: upišete \"otkazni rok\" i dobijete relevantne članke zakona i sudske presude na jednom mjestu.",
             "Ako Vam odgovara, rado ću izdvojiti 15 minuta za kratak poziv i pokazati Vam platformu uživo.",
         ],
         "mejl3": _MEJL3_HRVATSKA,
@@ -514,13 +514,13 @@ EMAIL_TEMPLATES = {
         "paragraphs": [
             "obraćam Vam se kao osnivač Legantisa — AI pravnog asistenta koji je prilagođen pravnom sistemu Crne Gore.",
             "Platforma je dostupna na {link} i u beta je fazi sa prvim korisnicima.",
-            "Legantis sadrži opsežnu bazu crnogorskog zakonodavstva i sudske prakse, redovno ažuriranu.",
-            "Legantis advokatima omogućava generisanje dokumenata prema crnogorskom pravu, predviđanje ishoda spora, pravno istraživanje i upravljanje predmetima — sve na jednom mjestu.",
+            "Legantis sadrži crnogorske zakone i sudsku praksu.",
+            "Legantis advokatima omogućava izradu nacrta dokumenata prilagođenih crnogorskom pravu, predviđanje ishoda spora, pravno istraživanje i upravljanje predmetima — sve na jednom mjestu.",
         ],
         "mjeseci": "1 mjesec",
         "mejl2": [
             "kratko se nadovezujem na prethodni mejl.",
-            "Jedan konkretan primjer: ukucate \"otkazni rok\" i za par sekundi dobijete relevantne članove zakona i sudske presude — bez sati pretraživanja.",
+            "Jedan konkretan primjer: ukucate \"otkazni rok\" i dobijete relevantne članove zakona i sudske presude na jednom mjestu.",
             "Ako Vam odgovara, rado ću izdvojiti 15 minuta za kratak poziv i pokazati Vam platformu uživo.",
         ],
         "mejl3": _MEJL3_BHS,
@@ -531,13 +531,13 @@ EMAIL_TEMPLATES = {
         "paragraphs": [
             "pišem vam kot ustanovitelj Legantisa — AI pravnega pomočnika, razvitega posebej za odvetnike, ki delajo po slovenskem pravnem sistemu.",
             "Platforma je dostopna na {link} in je trenutno v beta fazi.",
-            "Legantis vsebuje obsežno bazo slovenskega zakonodajstva in sodne prakse, redno posodobljeno.",
-            "Legantis omogoča generiranje pravnih dokumentov, napovedovanje izidov sporov na podlagi dejanskih sodnih odločb, pravno raziskovanje ter upravljanje zadev in računov.",
+            "Legantis vsebuje slovenske zakone in sodno prakso.",
+            "Legantis omogoča pripravo osnutkov pravnih dokumentov, napovedovanje izidov sporov na podlagi dejanskih sodnih odločb, pravno raziskovanje ter upravljanje zadev in računov.",
         ],
         "mjeseci": "1 mesec",
         "mejl2": [
             "na kratko se navezujem na prejšnje sporočilo.",
-            "Konkreten primer: vtipkate \"odpovedni rok\" in v nekaj sekundah dobite relevantne člene zakonov in sodne odločbe — brez ur iskanja.",
+            "Konkreten primer: vtipkate \"odpovedni rok\" in dobite relevantne člene zakonov in sodne odločbe na enem mestu.",
             "Če vam ustreza, z veseljem namenim 15 minut za kratek klic in prikaz platforme v živo.",
         ],
         "mejl3": _MEJL3_SLOVENIJA,
@@ -690,7 +690,7 @@ def build_plain_text(rod, prezime, paragraphs, jurisdikcija, touch, mjeseci=None
     )
     if touch_num == 1 and mjeseci:
         body += (
-            f"\n\nTrenutno nudimo ograničenom broju advokatskih kancelarija "
+            f"\n\nAdvokatskim kancelarijama nudimo "
             f"besplatan Firm paket na {mjeseci}, bez obaveze."
         )
         body += f"\n\nPosjetite: {cta}"
