@@ -23,7 +23,7 @@ _T0_EKAVICA = """{pozdrav} {ime},
 
 Nemanja Lukić, osnivač Legantisa — javljam se lično jer platformu razvijam sam i svaki novi korisnik mi je bitan.
 
-Ako imate dva minuta, predlažem da počnete od Pravnog istraživanja: ukucajte {primer_upita} i videćete tačan član zakona sa punim tekstom, plus relevantne sudske odluke. Baza sadrži zakone i praksu za Vašu jurisdikciju, ne uopštene odgovore.
+Ako imate dva minuta, predlažem da počnete od Pravnog istraživanja: ukucajte {primer_upita} i videćete relevantne članove zakona i sudske odluke. Baza sadrži zakone i praksu za Vašu jurisdikciju, ne uopštene odgovore.
 
 Ako Vam nešto ne radi kako očekujete ili nedostaje neki propis — odgovorite direktno na ovaj mejl. Ja sam i podrška i razvoj u jednoj osobi, pa se stvari rešavaju brzo.
 
@@ -35,7 +35,7 @@ _T0_IJEKAVICA = """{pozdrav} {ime},
 
 Nemanja Lukić, osnivač Legantisa — javljam se lično jer platformu razvijam sam i svaki novi korisnik mi je bitan.
 
-Ako imate dva minuta, predlažem da počnete od Pravnog istraživanja: ukucajte {primer_upita} i vidjećete tačan član zakona sa punim tekstom, plus relevantne sudske odluke. Baza sadrži zakone i praksu za Vašu jurisdikciju, ne uopštene odgovore.
+Ako imate dva minuta, predlažem da počnete od Pravnog istraživanja: ukucajte {primer_upita} i vidjećete relevantne članove zakona i sudske odluke. Baza sadrži zakone i praksu za Vašu jurisdikciju, ne uopštene odgovore.
 
 Ako Vam nešto ne radi kako očekujete ili nedostaje neki propis — odgovorite direktno na ovaj mejl. Ja sam i podrška i razvoj u jednoj osobi, pa se stvari rješavaju brzo.
 
@@ -47,7 +47,7 @@ _T0_HR = """{pozdrav} {ime},
 
 Nemanja Lukić, osnivač Legantisa — javljam se osobno jer platformu razvijam sam i svaki novi korisnik mi je važan.
 
-Ako imate dvije minute, predlažem da počnete od Pravnog istraživanja: upišite {primer_upita} i vidjet ćete točan članak zakona s punim tekstom, plus relevantne sudske odluke. Baza sadrži hrvatske propise i praksu, ne uopćene odgovore.
+Ako imate dvije minute, predlažem da počnete od Pravnog istraživanja: upišite {primer_upita} i vidjet ćete relevantne članke zakona i sudske odluke. Baza sadrži hrvatske propise i praksu, ne uopćene odgovore.
 
 Ako Vam nešto ne radi kako očekujete ili nedostaje neki propis — odgovorite izravno na ovaj mail. Ja sam i podrška i razvoj u jednoj osobi, pa se stvari rješavaju brzo.
 
@@ -59,7 +59,7 @@ _T0_SI = """{pozdrav} {ime},
 
 Nemanja Lukić, ustanovitelj Legantisa — oglašam se osebno, ker platformo razvijam sam in vsak nov uporabnik mi veliko pomeni.
 
-Če imate dve minuti, predlagam, da začnete pri Pravnem raziskovanju: vpišite {primer_upita} in videli boste točen člen zakona s celotnim besedilom ter relevantne sodne odločbe. Baza vsebuje slovenske predpise in sodno prakso, ne splošnih odgovorov.
+Če imate dve minuti, predlagam, da začnete pri Pravnem raziskovanju: vpišite {primer_upita} in videli boste relevantne člene zakona in sodne odločbe. Baza vsebuje slovenske predpise in sodno prakso, ne splošnih odgovorov.
 
 Če kaj ne deluje po pričakovanjih ali kakšen predpis manjka — odgovorite neposredno na to sporočilo. Sem hkrati podpora in razvoj, zato se stvari rešujejo hitro.
 
@@ -105,7 +105,7 @@ Nemanja"""
 
 _T5_EKAVICA = """{ime}, poslednji put Vas kontaktiram u vezi ovoga — ne želim da dosađujem.
 
-Ponuda ostaje otvorena: ako Vam ikad zatreba, nalog Vam stoji i pristup ne gasim. A ako Vam je lakše da vidite uživo nego da sami istražujete, javite se pa Vam za 15 minuta preko poziva pokažem kako izgleda na jednom Vašem stvarnom predmetu. Bez ikakve obaveze.
+Ponuda ostaje otvorena: ako Vam ikad zatreba, nalog Vam ostaje. A ako Vam je lakše da vidite uživo nego da sami istražujete, javite se pa Vam za 15 minuta preko poziva pokažem kako izgleda na jednom Vašem stvarnom predmetu. Bez ikakve obaveze.
 
 U svakom slučaju — sve najbolje u radu.
 
@@ -113,7 +113,7 @@ Nemanja"""
 
 _T5_IJEKAVICA = """{ime}, posljednji put Vas kontaktiram u vezi ovoga — ne želim da dosađujem.
 
-Ponuda ostaje otvorena: ako Vam ikad zatreba, nalog Vam stoji i pristup ne gasim. A ako Vam je lakše da vidite uživo nego da sami istražujete, javite se pa Vam za 15 minuta preko poziva pokažem kako izgleda na jednom Vašem stvarnom predmetu. Bez ikakve obaveze.
+Ponuda ostaje otvorena: ako Vam ikad zatreba, nalog Vam ostaje. A ako Vam je lakše da vidite uživo nego da sami istražujete, javite se pa Vam za 15 minuta preko poziva pokažem kako izgleda na jednom Vašem stvarnom predmetu. Bez ikakve obaveze.
 
 U svakom slučaju — sve najbolje u radu.
 
@@ -121,7 +121,7 @@ Nemanja"""
 
 _T5_HR = """{ime}, posljednji put Vas kontaktiram u vezi s ovim — ne želim dosađivati.
 
-Ponuda ostaje otvorena: ako Vam ikad zatreba, račun Vam stoji i pristup ne gasim. A ako Vam je lakše vidjeti uživo nego sami istraživati, javite se pa Vam u 15 minuta preko poziva pokažem kako izgleda na jednom Vašem stvarnom predmetu. Bez ikakve obveze.
+Ponuda ostaje otvorena: ako Vam ikad zatreba, račun Vam ostaje. A ako Vam je lakše vidjeti uživo nego sami istraživati, javite se pa Vam u 15 minuta preko poziva pokažem kako izgleda na jednom Vašem stvarnom predmetu. Bez ikakve obveze.
 
 U svakom slučaju — sve najbolje u radu.
 
@@ -129,7 +129,7 @@ Nemanja"""
 
 _T5_SI = """{ime}, zadnjič Vas nadlegujem s tem — ne želim biti vsiljiv.
 
-Ponudba ostaja odprta: če boste kdaj potrebovali, račun Vam ostaja in dostopa ne ukinjam. Če pa Vam je lažje videti v živo kot sami raziskovati, se oglasite in Vam v 15 minutah prek klica pokažem, kako izgleda na enem Vašem resničnem primeru. Brez vsakršne obveznosti.
+Ponudba ostaja odprta: če boste kdaj potrebovali, račun Vam ostaja. Če pa Vam je lažje videti v živo kot sami raziskovati, se oglasite in Vam v 15 minutah prek klica pokažem, kako izgleda na enem Vašem resničnem primeru. Brez vsakršne obveznosti.
 
 V vsakem primeru — vse dobro pri delu.
 
