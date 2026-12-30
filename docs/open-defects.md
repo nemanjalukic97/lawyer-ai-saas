@@ -234,7 +234,25 @@ In only 3 of the 41 rows is the stored number among the row's own headings. A mo
 Recorded 2026-12-23. gpt-6.2-sol is the decision for gpt-4o. Not done:
 
 - **gpt-4o-mini has no replacement chosen** and stops the same day. It is used by `lib/distillCaseInstitutes.ts` in every prediction, and by the article builders and the template translator.
+- **Blocked on OpenAI credit, 2026-12-30:** choosing and measuring that replacement, and measuring the new citation rules (next entry).
 - **Document analysis, redline and source-preview translation have no comparison with gpt-4o.** They go through `callAI`, so they switched with the model string. Smoke test on gpt-6.2-sol, 2026-12-24, two short invented contracts: 6 of 6 calls finished within the token cap and parsed. Translation took 7 to 8 s, redline 23 and 28 s, document analysis 39 and 44 s with retrieval. The content of the answers was not assessed. A gpt-4o baseline can only be taken before the shutdown.
+
+## New citation rules shipped unmeasured: the revert criterion
+
+Written 2026-12-30, before the prompt was changed. **Measuring it is blocked on OpenAI credit**, together with choosing the gpt-4o-mini replacement (see "Still to do before gpt-4o and gpt-4o-mini shut down").
+
+**State before the change (master `29c8c30`).** The 44 answers stored before 13 December 2026 (36 predictions, 8 analyses) were read by hand against the corpus on 2026-12-30. They hold 58 law citations: 14 SUPPORTS, **34 DOES NOT SUPPORT**, 10 CANNOT TELL.
+
+**Test, when credit returns.** Replay the inputs of the same 44 through the new prompt, on the measurement key, and read every citation by hand with the same three verdicts.
+
+**Revert if DOES NOT SUPPORT is not clearly below 34.** "Clearly below" is fixed here as **17 or fewer**, half. A smaller drop would not show that the prompt did it: 5 of the 34 followed hand-written articles that left the corpus in September 2026, so 29 can be reached with no better prompt.
+
+Two things would make a low count misleading, so they are read in the same run:
+
+- **The model and the corpus have changed too.** The 44 came from gpt-4o. Replay the old prompt (`29c8c30`) as well, on the same day, model and corpus. If old and new come out alike, the new prompt did not earn the drop.
+- **Fewer citations also means fewer wrong ones.** Report SUPPORTS and the number of named gaps beside the count. A sentence that names a gap but also says what the law is, or states a legal rule with no citation and no gap, counts as DOES NOT SUPPORT.
+
+Some of the 44 inputs are other accounts' case facts and documents. Replaying them sends them to OpenAI again, so that is decided before the run.
 
 ## Document analysis runs close to the 60-second limit
 
