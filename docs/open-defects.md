@@ -379,3 +379,18 @@ In `public/Legantis-Vodic-za-Korisnike-2026.pdf` the table in section 4 says 5 A
 Recorded 2026-12-30. Not fixed.
 
 The privacy page (`app/(app)/privacy/page.tsx`, section 5, every language) names OpenAI, Paddle and Supabase. Vercel (hosting) and Resend (email) also handle user data and are missing. The guide names all five.
+
+## The outreach scripts run from a folder that is behind production
+
+Recorded 2026-12-30. Not fixed; updating the folder is a separate job with its own risk.
+
+The outreach and welcome mails are sent from the main `my-app` folder, not from a deployment. On 30 December that folder was 152 commits behind `master` and had one commit of its own. It shares nothing with `master` after 5 December.
+
+**Merging a text fix does not change the mails that go out.** Until the folder is brought up to date, every changed file in `scripts/outreach/` has to be copied there by hand. `send_outreach.py` and `welcome_templates.py` were copied on 30 December, after PR 50. They show there as uncommitted changes, which matters when the folder is updated.
+
+## Slovenian wording waiting for a native reader
+
+Recorded 2026-12-30. Not fixed.
+
+- **First outreach mail** (`scripts/outreach/send_outreach.py`): the offer, the guide text, the link line and the sign-off are in Bosnian, because every jurisdiction shares them. The second mail has the same Bosnian sign-off.
+- **Welcome window** (`lib/i18n/messages/sl.ts`, `welcomeModal`): it suggests searching for "otkazni rok". The Slovenian term is "odpovedni rok", which the mails already use.
