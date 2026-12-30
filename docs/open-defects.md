@@ -388,9 +388,29 @@ The outreach and welcome mails are sent from the main `my-app` folder, not from 
 
 **Merging a text fix does not change the mails that go out.** Until the folder is brought up to date, every changed file in `scripts/outreach/` has to be copied there by hand. `send_outreach.py` and `welcome_templates.py` were copied on 30 December, after PR 50. They show there as uncommitted changes, which matters when the folder is updated.
 
+**The user guides have the same problem.** The folder holds three copies, and a change to a guide has to reach all of them:
+
+| Copy in `my-app` | Must match |
+|---|---|
+| `Legantis-Vodic-za-Korisnike-2026.pdf` (untracked) | `public/` on `master` |
+| `public/Legantis-Vodic-za-Korisnike-2026.pdf`, which `/vodic` opens when the app runs from that folder | `public/` on `master` |
+| `scripts/outreach/Legantis-Vodic-za-Korisnike-2026.pdf` | `scripts/outreach/` on `master` |
+
+All three matched on 30 December, after PR 53. Older copies remain in `scripts/outreach/Desktop/`, a copy of a desktop folder that git ignores. Nothing serves from it, and it was left alone.
+
 ## Slovenian wording waiting for a native reader
 
 Recorded 2026-12-30. Not fixed.
 
 - **First outreach mail** (`scripts/outreach/send_outreach.py`): the offer, the guide text, the link line and the sign-off are in Bosnian, because every jurisdiction shares them. The second mail has the same Bosnian sign-off.
 - **Welcome window** (`lib/i18n/messages/sl.ts`, `welcomeModal`): it suggests searching for "otkazni rok". The Slovenian term is "odpovedni rok", which the mails already use.
+
+## Closed: case law inside the downloaded document
+
+Recorded 2026-12-30. Closed the same day; nobody was affected.
+
+PR 52 put the rulings listed under a generated document on an extra last page of its DOCX and PDF, where they could go to the other side by mistake. PR 53 took them out and gave them a file of their own.
+
+PR 52 was merged at 15:58 UTC and PR 53 was live at 16:09 UTC. Checked read-only on production at 16:10 UTC: no document has ever been saved with a case-law list, no document was saved that day, and no AI call was recorded after PR 52 was merged. The last generated document is from 29 November. No warning to users is needed.
+
+**The rule:** the list never goes into the document's DOCX or PDF, not even marked as not part of it. `lib/caseLawAppendix.test.ts` guards this.
