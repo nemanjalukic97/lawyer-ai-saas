@@ -3710,10 +3710,9 @@ export function validateCitations(
   const citedArticles = extractArticleReferences(aiResponse)
 
   const validArticleNumbers = new Set<string>()
-  const excerptChunks: LegalChunk[] = []
   for (const chunk of chunks) {
-    if (chunk.is_excerpt === true) excerptChunks.push(chunk)
-    else validArticleNumbers.add(normalizeArticleNumber(chunk.article_num))
+    // An excerpt has no known article number, so no cited number can match it.
+    if (chunk.is_excerpt !== true) validArticleNumbers.add(normalizeArticleNumber(chunk.article_num))
   }
 
   const normalizedCited = citedArticles.map((c) => normalizeArticleNumber(c))
@@ -3727,18 +3726,9 @@ export function validateCitations(
     .map((c) => c.article_num)
     .filter((articleNum) => !aiLower.includes(articleNum.toLowerCase()))
 
-  const excerptsCitedByLawName =
-    excerptChunks.length > 0 &&
-    excerptChunks.every((chunk) => {
-      const name = normaliseLawName(chunk.law_name_local.trim())
-      return name.length >= 3 && aiLower.includes(name.toLowerCase())
-    })
-  const realChunks = chunks.length - excerptChunks.length
-  const valid =
-    invalidCitations.length === 0 &&
-    (realChunks > 0
-      ? citedArticles.length > 0
-      : excerptsCitedByLawName && citedArticles.length === 0)
+  // Citing nothing is allowed (CITATION_RULES). The number of articles cited is logged beside this,
+  // so an answer with none can still be told from one whose citations all hold.
+  const valid = invalidCitations.length === 0
 
   return {
     valid,
@@ -3936,6 +3926,33 @@ export function buildCombinedRagPrompt(
   )
 }
 
+/**
+ * Rule 1 of every answer that cites law (predictions, analyses). No sample article numbers: the model
+ * copied the ones that stood here, two of them wrong, into 8 of the 34 unsupported citations found
+ * 2026-12-30. A gap is named, never filled.
+ */
+export const CITATION_RULES = `RULE 1 — CITATIONS:
+Cite an article only when its text, as given in this prompt, states the rule in your sentence.
+Format: (Član X, Law Name Local), with the word for "article" in the output language.
+
+Before each citation, find the words in the article that state the rule. If you cannot point to them, do not cite it. The same topic or the same law is not enough.
+
+When no provided article states the rule, choose one:
+a) Leave the point out, if the answer does not need it.
+b) If the lawyer needs the point, name the gap and do not fill it. Write, in the output language:
+"The provided articles do not cover this point. [One sentence saying what the open question is.] Check it before relying on the answer."
+Say WHICH question is open. Do not say what the law says about it: no rule, no article number, no period, no amount and no deadline, from memory or otherwise.
+
+Facts of the case, assessments of evidence, risks and practical advice are not legal rules. Write them without a citation. If such a sentence also says what the law requires, that part follows the rules above.
+
+An answer with few citations, or none, is acceptable. A citation that does not support its sentence is a serious error. No section, including the conclusion, requires a citation.
+
+If an article covers only part of a sentence, split the sentence and cite only the part it covers. If an article applies only to certain persons or situations, check that this case is one of them.
+
+List as sources only the articles cited above.
+
+`
+
 type MandatoryRuleScope = "statutes_only" | "combined"
 
 function buildMandatoryRulesSuffix(
@@ -3953,135 +3970,40 @@ function buildMandatoryRulesSuffix(
       : "⚠️ CONFIDENCE: LOW — The retrieved provisions have weak relevance \n   to this query. Do NOT provide a definitive legal conclusion. State \n   explicitly that the directly applicable provision may not be in \n   the database yet."
 
   const hasExcerpt = ragResult.chunks.some((chunk) => chunk.is_excerpt === true)
+  const articleForm =
+    answerMode === "drafting"
+      ? "A block marked ARTICLE still requires"
+      : "A citation of a block marked ARTICLE is written"
   const excerptRule = hasExcerpt
-    ? `EXCERPT BLOCKS HAVE NO ARTICLE NUMBER:\nA block marked EXCERPT: no article number is cited by law name only:\n  "(Law Name Local)"\nDo not invent an article number for an excerpt block.\nA block marked ARTICLE still requires "(Član X, Law Name Local)", "(Člen X, Law Name Local)", or "(Article X, {law_name_local})".\n\n`
+    ? `EXCERPT BLOCKS HAVE NO ARTICLE NUMBER:\nA block marked EXCERPT: no article number is cited by law name only:\n  "(Law Name Local)"\nDo not invent an article number for an excerpt block.\n` +
+      articleForm +
+      ` "(Član X, Law Name Local)", "(Člen X, Law Name Local)", or "(Article X, {law_name_local})".\n\n`
     : ""
 
-  const extractedBlock = `=== ANSWER FORMAT (EXTRACTED MODE) ===
-
-CRITICAL — MANDATORY CITATION FORMAT:
-Every sentence that states a legal fact or legal 
-rule MUST end with a citation in this exact format:
-(Član X, Law Name Local) — for Serbian/Bosnian/Croatian
-(Člen X, Law Name Local) — for Slovenian
-
-EXAMPLES OF CORRECT RESPONSES:
-✓ 'Ugovor o prodaji mora biti zaključen u pisanoj 
-   formi (Član 26, Zakon o obligacionim odnosima).'
-✓ 'Kupac je dužan da plati cenu u roku određenom 
-   ugovorom (Član 488, Zakon o obligacionim odnosima).'
-✓ 'Predmet ugovora mora biti u prometu (Član 458, 
-   Zakon o obligacionim odnosima).'
-
-EXAMPLES OF WRONG RESPONSES (NO CITATION = INVALID):
-✗ 'Ugovor o prodaji mora biti zaključen u pisanoj formi.'
-✗ 'Ne postoji zakonski zahtev za notarsku overu.'
-✗ 'Tužilac ima pravo na naknadu štete.'
-
-If you cannot find a retrieved article that supports 
-a legal claim, DO NOT make that claim.
-Every legal sentence needs its own citation.
-General statements without citations are forbidden.
-IMPORTANT: Every single legal claim in EVERY section must 
-include a citation in this format: (Član X, Law Name)
-If you cannot cite a retrieved article for a claim, 
-do not make that claim.
-
-RULE 5 — RELEVANCE CHECK:
-Before citing any article, verify it is actually 
-relevant to the specific legal question asked.
-Do NOT cite an article just because it was retrieved.
-Only cite articles whose content directly answers 
-the question.
-If no retrieved article is directly relevant to a 
-specific claim, do not make that claim.
-
-STEP 1 — IDENTIFY:
-State which articles apply. Format:
-"Primenjuju se: Član X (Law Name), Član Y (Law Name)"
-
-STEP 2 — QUOTE:
-Quote the exact relevant sentence(s) with citation.
-Format: "..." (Član X, Law Name)
-
-STEP 3 — LEGAL ANALYSIS:
-Every sentence that states a legal fact MUST end with 
-a citation: (Član X, Law Name)
-Never write a legal conclusion without citing its source.
-
-STEP 4 — APPLY TO FACTS:
-Apply the cited articles to the specific case facts.
-Every application must reference the cited article.
-
-STEP 5 — CONCLUSION:
-One sentence with at least one citation.
-
-STEP 6 — SOURCES:
-List ALL articles cited above:
-- Član X — Law Name Local
-${hasExcerpt ? `
+  const excerptSources = hasExcerpt
+    ? `
 EXCERPT SOURCES:
-When the source block says EXCERPT: no article number, end the sentence with the law name only:
+When the source block says EXCERPT: no article number, cite the law name only:
 (Law Name Local)
 Do not invent an article number for that block.
-A numbered citation is still required for a block marked ARTICLE.
-` : ""}`
+`
+    : ""
+
+  const extractedBlock = excerptSources
 
   const analyticalBlock = `=== ANSWER FORMAT (ANALYTICAL MODE) ===
 
-CRITICAL — MANDATORY CITATION FORMAT:
-Every sentence that states a legal fact or legal 
-rule MUST end with a citation in this exact format:
-(Član X, Law Name Local) — for Serbian/Bosnian/Croatian
-(Člen X, Law Name Local) — for Slovenian
-
-EXAMPLES OF CORRECT RESPONSES:
-✓ 'Ugovor o prodaji mora biti zaključen u pisanoj 
-   formi (Član 26, Zakon o obligacionim odnosima).'
-✓ 'Kupac je dužan da plati cenu u roku određenom 
-   ugovorom (Član 488, Zakon o obligacionim odnosima).'
-✓ 'Predmet ugovora mora biti u prometu (Član 458, 
-   Zakon o obligacionim odnosima).'
-
-EXAMPLES OF WRONG RESPONSES (NO CITATION = INVALID):
-✗ 'Ugovor o prodaji mora biti zaključen u pisanoj formi.'
-✗ 'Ne postoji zakonski zahtev za notarsku overu.'
-✗ 'Tužilac ima pravo na naknadu štete.'
-
-If you cannot find a retrieved article that supports 
-a legal claim, DO NOT make that claim.
-Every legal sentence needs its own citation.
-General statements without citations are forbidden.
-RULE 5 — RELEVANCE CHECK:
-Before citing any article, verify it is actually 
-relevant to the specific legal question asked.
-Do NOT cite an article just because it was retrieved.
-Only cite articles whose content directly answers 
-the question.
-If no retrieved article is directly relevant to a 
-specific claim, do not make that claim.
 Structure your answer as:
 
 APPLICABLE PROVISION:
 [Quote the most relevant sentence(s) from the retrieved article(s)]
 
 LEGAL ANALYSIS:
-[Explain what this means in context. Cite articles inline using 
-the format: (Article X, Law Name)]
+[Explain what this means in context, citing as RULE 1 says]
 
 CONCLUSION:
 [One sentence summary of the legal position]
-
-SOURCES:
-[List every article cited: law name local, article number, 
-paragraph if applicable]
-${hasExcerpt ? `
-EXCERPT SOURCES:
-When the source block says EXCERPT: no article number, cite the law name only:
-(Law Name Local)
-Do not invent an article number for that block.
-A numbered citation is still required for a block marked ARTICLE.
-` : ""}`
+${excerptSources}`
 
   const draftingBlockStatutes = `=== DOCUMENT DRAFTING MODE ===
 
@@ -4122,10 +4044,10 @@ DRAFTING RULES:
 6. Structure the document professionally with 
    numbered clauses.`
 
-  const rule2Statutes =
+  const draftingRule2Statutes =
     `RULE 2 — NO EXTERNAL KNOWLEDGE:\nYou are ONLY permitted to use the legal provisions listed above.\nNEVER recall, infer, or generate articles from your training data.\nNEVER cite an article not present in the LEGAL KNOWLEDGE BASE above.\nIf you cannot answer from the provided provisions, respond with:\n  \"The applicable provision was not found in the loaded legal \n   database for ${jurisdiction}.\"\n\n`
 
-  const rule2Combined =
+  const draftingRule2Combined =
     `RULE 2 — NO EXTERNAL KNOWLEDGE:\nYou are ONLY permitted to use the statutes summarized under \n[RELEVANT LEGISLATION] and the court summaries under \n[COURT DECISIONS — CASE LAW] above.\nNEVER invent statutory articles or court decisions beyond those sections.\nNEVER cite an article not present under [RELEVANT LEGISLATION]\nor cite a court decision not listed under \n[COURT DECISIONS — CASE LAW].\nIf the material provided is insufficient for ${jurisdiction}, say so plainly.\n\n`
 
   const useExtractedFormat =
@@ -4145,16 +4067,36 @@ DRAFTING RULES:
     answerFormatBlock = analyticalBlock
   }
 
-  const rule2 = ruleScope === "combined" ? rule2Combined : rule2Statutes
+  const answerRule2 =
+    `RULE 2 — NO EXTERNAL KNOWLEDGE:\nFor what the law says, use ONLY ` +
+    (ruleScope === "combined"
+      ? `the statutes under [RELEVANT LEGISLATION], the court summaries under [COURT DECISIONS — CASE LAW]`
+      : `the provisions in the LEGAL KNOWLEDGE BASE above`) +
+    ` and, if this prompt has that section, the [COMPUTED LIMITATION FACTS].\nNEVER recall, infer or invent an article or a court decision, and NEVER cite one that is not in those sections.\nWhat they do not cover for ${jurisdiction} is a gap: follow RULE 1 (a) or (b). Do not fill it.\n\n`
 
-  const rule1Lead =
+  const draftingRule1 =
     ruleScope === "combined"
       ? `RULE 1 — CITATION REQUIRED:\nEvery statutory legal claim must cite its source in this exact format:\n  "(Article X, {law_name_local})"\nExample: "The employer must provide a written contract \n(Article 30, Zakon o radu)"\nFor case law references, identify the deciding court together with its case reference number.\n\n`
       : `RULE 1 — CITATION REQUIRED:\nEvery legal claim must cite its source in this exact format:\n  "(Article X, {law_name_local})"\nExample: "The employer must provide a written contract \n(Article 30, Zakon o radu)"\n\n`
 
+  // A drafted document carries no citations and must never carry the sentence that names a gap,
+  // so drafting keeps the rules it had.
+  const drafting = answerMode === "drafting"
+  const rule1 = drafting
+    ? draftingRule1
+    : CITATION_RULES +
+      (ruleScope === "combined"
+        ? `For case law references, identify the deciding court together with its case reference number.\n\n`
+        : "")
+  const rule2 = drafting
+    ? ruleScope === "combined"
+      ? draftingRule2Combined
+      : draftingRule2Statutes
+    : answerRule2
+
   return (
     `=== MANDATORY RULES — READ BEFORE ANSWERING ===\n\n` +
-    rule1Lead +
+    rule1 +
     excerptRule +
     rule2 +
     `RULE 3 — NO SEMANTIC DRIFT:\nDo not reinterpret, expand, or generalize beyond what is explicitly \nwritten in the provision text. Only restate or closely paraphrase \nwhat is written. Do not add meaning that is not present.` +

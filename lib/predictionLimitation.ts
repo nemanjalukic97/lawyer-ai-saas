@@ -904,6 +904,20 @@ function barredInOtherWords(s: string): boolean {
   return false
 }
 
+/**
+ * The match stands inside a question that the answer leaves open, in its own clause: "Otvoreno je da li je
+ * potraživanje zastarelo", "Odprto je vprašanje, ali je terjatev zastarala". The citation rules ask for this
+ * sentence when no article covers a point (2026-12-30). "Ali" alone is not enough: in BCS it means "but"
+ * ("…, ali je potraživanje zastarelo" concludes).
+ */
+const ASKED_IN_CLAUSE = /(?<!\p{L})(?:li|whether)(?!\p{L})/iu
+const SL_ASKED = /(?:vprašanj\p{L}*|(?<!\p{L})ni\s+(?:jasno|znano)),?\s*$/iu
+function leftOpen(s: string, clauseStart: number, at: number, end: number): boolean {
+  if (ASKED_IN_CLAUSE.test(s.slice(clauseStart, end))) return true
+  if (!/^[\s\-*•–]*ali(?!\p{L})/iu.test(s.slice(clauseStart, at + 1))) return false
+  return SL_ASKED.test(s.slice(0, clauseStart)) || (clauseStart === 0 && /\?\s*$/.test(s))
+}
+
 export function isUnhedgedBarred(sentence: string): boolean {
   const s = cyrillicToLatin(sentence)
   if (!RISK_SENTENCE.test(s) && barredInOtherWords(s)) return true
@@ -916,6 +930,7 @@ export function isUnhedgedBarred(sentence: string): boolean {
     const start = Math.max(s.lastIndexOf(",", i), s.lastIndexOf(";", i), s.lastIndexOf(":", i)) + 1
     const after = s.slice(i + m[0].length).search(/[,;:]/)
     const clause = s.slice(start, after < 0 ? s.length : i + m[0].length + after)
+    if (leftOpen(s, start, i, i + m[0].length)) continue
     if (!NEGATION.test(clause) && !HEDGE.test(clause)) return true
   }
   return false

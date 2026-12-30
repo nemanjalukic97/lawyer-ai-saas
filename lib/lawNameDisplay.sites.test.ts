@@ -356,6 +356,16 @@ const ALLOW: Allow[] = [
     line: 'return { id: `${law}-${article}`, jurisdiction: "x", law_name: law, law_name_local: law, law_category: "civil", article_num: article, paragraph_num: null, text: "stub", text_local: text, source_url: null, similarity: 0.8 } as LegalChunk',
     why: "test fixture.",
   },
+  {
+    file: "lib/citationRules.test.ts",
+    line: "({ id: article, jurisdiction: \"serbia\", law_name: \"ЗАКОН о раду\", law_name_local: \"ЗАКОН о раду\", law_category: \"labor\", article_num: article, paragraph_num: null, text: \"текст\", text_local: \"текст\", source_url: null, similarity: 0.6, is_excerpt }) as LegalChunk",
+    why: "test fixture.",
+  },
+  {
+    file: "lib/citationRules.test.ts",
+    line: "const art = { ...chunk(\"371\"), law_name: law, law_name_local: law, text_local: \"Општи рок застарелости\\nЧлан 371.\\nПотраживања застаревају за десет година, ако законом није одређен неки други рок застарелости.\" } as LegalChunk",
+    why: "test fixture.",
+  },
 ]
 
 function walk(dir: string): string[] {
@@ -415,7 +425,7 @@ test("the citation format token is not a column read", () => {
   assert.doesNotMatch(src, /\$\{chunk\.law_name_local\}/)
 })
 
-test("the five display sites and the child-name alias call the display normaliser", () => {
+test("the display sites and the child-name alias call the display normaliser", () => {
   const research = readFileSync(
     path.join(ROOT, "app/(app)/dashboard/research/ResearchPageClient.tsx"),
     "utf8",
@@ -435,7 +445,6 @@ test("the five display sites and the child-name alias call the display normalise
   assert.equal(panel.split("{lawTitle}").length - 1, 3)
   assert.match(rag, /from "\.\/lawNameDisplay"/)
   assert.match(rag, /const law = normaliseLawName\(chunk\.law_name_local\)/)
-  assert.match(rag, /const name = normaliseLawName\(chunk\.law_name_local\.trim\(\)\)/)
   assert.match(email, /from "@\/lib\/lawNameDisplay"/)
   assert.equal(email.split("normaliseLawName(law.lawNameLocal)").length - 1, 2)
 })

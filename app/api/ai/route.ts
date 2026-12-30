@@ -766,6 +766,8 @@ export async function POST(req: NextRequest) {
           response_time_ms: Date.now() - requestStarted,
           metadata: {
             ...(ragQueryLogMetadata ?? {}),
+            // An answer may cite nothing and still be valid; this tells the two apart.
+            cited_articles: ragMetadata.validation?.citedArticles.length ?? null,
             timing: {
               statute_ms: statuteMs,
               case_law_ms: caseLawMs,

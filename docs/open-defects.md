@@ -252,6 +252,10 @@ Two things would make a low count misleading, so they are read in the same run:
 - **The model and the corpus have changed too.** The 44 came from gpt-4o. Replay the old prompt (`29c8c30`) as well, on the same day, model and corpus. If old and new come out alike, the new prompt did not earn the drop.
 - **Fewer citations also means fewer wrong ones.** Report SUPPORTS and the number of named gaps beside the count. A sentence that names a gap but also says what the law is, or states a legal rule with no citation and no gap, counts as DOES NOT SUPPORT.
 
+The log's meaning changed with it: from this change `valid_citations` is true for an answer that cites nothing, and `metadata.cited_articles` holds how many articles were cited. Do not compare the valid share across the change.
+
+Left as it was: document drafting keeps its old Rule 1, whose sample (Article 30, Zakon o radu, written contract) does not match the stored Article 30 either. Drafting forbids citations inside the document, so it does not reach an answer.
+
 Some of the 44 inputs are other accounts' case facts and documents. Replaying them sends them to OpenAI again, so that is decided before the run.
 
 ## Document analysis runs close to the 60-second limit
