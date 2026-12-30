@@ -10,6 +10,8 @@
  *   or DRY_RUN=1 / DRY_RUN=true
  */
 
+import { paddle } from "@/lib/paddle"
+import { checkPaddleKey } from "@/lib/paddleFailure"
 import { runTrialLifecycle } from "@/lib/trials/runTrialLifecycle"
 
 function unauthorized() {
@@ -36,6 +38,15 @@ export async function GET(request: Request) {
   if (auth !== expected) return unauthorized()
 
   const dryRun = isDryRun(request)
-  const result = await runTrialLifecycle({ dryRun })
-  return Response.json({ dryRun, ...result })
+  // Side by side, so neither can stop the other. A dry run sends no mail, so it skips the check.
+  const [trials, paddleKey] = await Promise.allSettled([
+    runTrialLifecycle({ dryRun }),
+    dryRun ? "skipped" : checkPaddleKey(paddle),
+  ])
+  if (trials.status === "rejected") throw trials.reason
+  return Response.json({
+    dryRun,
+    ...trials.value,
+    paddleKey: paddleKey.status === "fulfilled" ? paddleKey.value : "unknown",
+  })
 }

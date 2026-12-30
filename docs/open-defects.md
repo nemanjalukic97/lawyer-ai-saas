@@ -336,7 +336,7 @@ Recorded 2026-12-29. The page is fixed; the mail is open.
 
 ## Checkout could not take a payment from 21 March to 29 December, and nothing said so
 
-Recorded 2026-12-29. Checkout is fixed; the silence is not.
+Recorded 2026-12-29. Checkout was fixed that day, the silence the day after.
 
 Production held an unusable `PADDLE_API_KEY`, so every checkout failed with "Authentication header included, but incorrectly formatted". The code and the header were fine. With a new key and a redeploy, the Paddle payment window opens on production.
 
@@ -346,13 +346,13 @@ Production held an unusable `PADDLE_API_KEY`, so every checkout failed with "Aut
 - **A changed variable needs a redeploy.** The first test with the new key failed because the old deployment was still serving.
 - **Nothing noticed.** The failure was written to the runtime log, which is kept for one hour, and shown to whoever clicked. No mail was sent.
 
-### Open: the new key expires in March 2027 and nothing in the app will say so
+### The new key expires in March 2027: two of three warnings are in the code
 
-Proposed, not built:
+1. **Built 2026-12-30.** When Paddle refuses the key or its permissions in the checkout or confirm route, or the key is missing, support gets one mail, at most one an hour, through `service_alerts` under the key `paddle` (`lib/paddleFailure.ts`).
+2. **Built 2026-12-30.** The daily trial job makes one read-only Paddle call with the same alert, so it does not wait for a customer to click. It answers `paddleKey` in the job's response. Paddle does not document what it returns for an expired key, so any refusal of this fixed request counts.
+3. **Open, set in Paddle, no code:** a mail for `api_key.expiring` (sent seven days before) and `api_key.expired`.
 
-1. When a Paddle call in the checkout or confirm route fails authentication or permission, or the key is missing, send one mail to support, at most one an hour, through the existing `service_alerts` limit under its own key. No migration is needed.
-2. Make one read-only Paddle call in the existing daily trial job, with the same alert. Without it the alert waits for a customer to click, which is how this stayed hidden.
-3. In Paddle, subscribe an email address to `api_key.expiring` (sent seven days before) and `api_key.expired`. No code. Whether this is already set up was not checked.
+Not covered: the daily check proves the key is accepted, not that it may create transactions; checkout reports that itself. If the daily job does not run, nothing says so. A wrong webhook secret or client-side token sends no alert.
 
 ### Open: no real payment has gone through the new billing code
 

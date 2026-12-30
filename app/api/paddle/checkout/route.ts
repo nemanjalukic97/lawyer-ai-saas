@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server"
 
 import { paddle } from "@/lib/paddle"
+import { alertPaddle, reportPaddleFailure } from "@/lib/paddleFailure"
 import { isPaidTier, planPriceIds } from "@/lib/paddlePlan"
 import { createClient } from "@/lib/supabase/server"
 
@@ -19,6 +20,7 @@ function extractTransactionId(transaction: unknown): string | null {
 export async function POST(req: NextRequest) {
   try {
     if (!paddle) {
+      alertPaddle("not_configured", "checkout")
       return Response.json(
         {
           error:
@@ -67,6 +69,7 @@ export async function POST(req: NextRequest) {
   } catch (error) {
     // Detailed logging for debugging 500s in the checkout flow
     console.error("Paddle checkout route error:", error)
+    reportPaddleFailure(error, "checkout")
     const errRecord = (error && typeof error === "object" ? (error as Record<string, unknown>) : null) ?? null
     const errorCode = typeof errRecord?.code === "string" ? (errRecord.code as string) : null
     const errorDetail =
