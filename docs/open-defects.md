@@ -237,7 +237,7 @@ Recorded 2026-12-23. gpt-6.2-sol is the decision for gpt-4o. Not done:
 - **Blocked on OpenAI credit, 2026-12-30:** choosing and measuring that replacement, and measuring the new citation rules (next entry).
 - **Document analysis, redline and source-preview translation have no comparison with gpt-4o.** They go through `callAI`, so they switched with the model string. Smoke test on gpt-6.2-sol, 2026-12-24, two short invented contracts: 6 of 6 calls finished within the token cap and parsed. Translation took 7 to 8 s, redline 23 and 28 s, document analysis 39 and 44 s with retrieval. The content of the answers was not assessed. A gpt-4o baseline can only be taken before the shutdown.
 
-## The limitation guard rejects correct answers: criterion, 2027-01-02
+## The limitation guard rejects correct answers: two misreadings fixed 2027-01-02, 41 of other kinds open
 
 The guard sends a draft back when it concludes "time-barred" without support, or states a limitation period that is not in the sources. It reads the draft with text patterns. Two misreadings are being fixed:
 
@@ -264,6 +264,37 @@ The other 70 of the 121 follow the guard's rules: 52 give no start date beside t
 5. Live: a prediction ships with an unsupported "time-barred" that the guard before the fix would have stopped.
 
 The remaining wrong rejections of other kinds are counted and listed, not fixed here.
+
+**Result, 2027-01-02.** Replay of the same stored answers through the guard before and after the fix, no model call. Today's log is reproduced exactly: 74 of 74 drafts that go through the guard.
+
+| Stored answers | Rejected before | Rejected after | Wrong before | Wrong after | Right rejections kept |
+| --- | --- | --- | --- | --- | --- |
+| Citation replay, gpt-6.2-sol | 11 | 0 | 11 | 0 | there were none |
+| December model runs, 557 | 121 | 111 | 51 | 41 | 70 of 70 |
+| Older gpt-4o, with a claim kind | 286 | 285 | not judged | not judged | 1 freed, read: right |
+| Older gpt-4o, without | 289 | 288 | not judged | not judged | the same answer |
+
+- **Freed answers:** 11 of today's drafts, 10 December answers and 1 older one. Each was read on its own and is right on limitation. No stored answer is newly rejected.
+- **The guard still catches the opposite:** in each of the 21 freed drafts and December answers the denial, or the notice period, was turned into the claim it was mistaken for. All 21 are sent back.
+- **Cost of the false alarms:** in today's run, 10 second calls, 142 seconds of waiting in all (about 14 s per answer) and about $0.25. In production neither misreading has happened yet: 0 of 1,301 logged answers, of which 3 are from gpt-6.2-sol.
+- **One new catch:** "nema osnova za zaključak da je zastarelo" is now sent back when the facts establish that the claim is barred and the defendant has invoked it. Before, it was read as agreement.
+- **Accepted gap:** a term from the case facts, repeated in a sentence that names neither limitation nor a limitation article, is no longer questioned. A "time-barred" conclusion is still checked on its own.
+
+**Still open: 41 wrong rejections of other kinds in the December runs**, 35 from gpt-6-luna (not used), 5 from gpt-6.2-sol with an earlier prompt, 1 from gpt-4o:
+
+| Misreading | Answers |
+| --- | --- |
+| "If it is found that five years have passed …" read as "five years have passed" | 13 |
+| The end date of a period, named as a date or a task, read as "has expired" | 6 |
+| A court decision or a comparison read as this answer's conclusion | 6 |
+| The computed elapsed time ("… and 29 days") read as a limitation period | 4 |
+| The computed elapsed time read as an expired period | 3 |
+| A term from another article (loan, repeated claim) read as a limitation period | 3 |
+| "Not barred under the 3-year period, the rest is open" read as "not barred" | 2 |
+| "Ten years have not passed" read as "ten years have passed" | 2 |
+| Other | 2 |
+
+**Found while reading, not changed:** the hedge list matches "moguć" inside "omogućava", so "omogućava zaključak da je potraživanje zastarelo" counts as hedged and passes. It is the whole-word rule again, in the other direction.
 
 ## New citation rules: measured 2027-01-02, kept, no credit
 

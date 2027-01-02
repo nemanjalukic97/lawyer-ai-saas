@@ -273,6 +273,8 @@ export type LimitationFacts = {
    * without it a barred conclusion must be conditioned on the defendant invoking it.
    */
   defenceRaised: boolean
+  /** Terms the case facts give for something other than limitation ("otkazni rok od 30 dana"), as value+unit. */
+  factTerms: string[]
 }
 
 export type Governing = {
@@ -327,6 +329,31 @@ const cmp = (a: { day: number; month: number; year: number }, b: { day: number; 
 
 /** The limitation-period section of the jurisdiction's obligations act (lib/limitationAnchor.ts), or null. */
 export type LimitationAnchorInput = { law: string; chunks: LegalChunk[] } | null
+
+/**
+ * The terms in the case facts that are not limitation periods: a notice, delivery or warranty term. One that
+ * the facts also give in a sentence about limitation is left out.
+ */
+function factTermsOf(caseText: string): string[] {
+  const keys = (about: boolean) =>
+    caseText.split(/\n+/).flatMap(splitSentences).filter((s) => LIMITATION_STEM.test(s) === about).flatMap((s) => extractPeriods(s).map((p) => `${p.value}${p.unit}`))
+  const limitation = new Set(keys(true))
+  return [...new Set(keys(false))].filter((k) => !limitation.has(k))
+}
+
+const OTHER_TERM = /(?<!\p{L})(?:otkazn|отказн|odpovedn|garantn|гарантн|garancijsk|notice)\p{L}*\s+(?:rok|рок|period)\p{L}*\s+(?:(?:od|од|of)\s+)?$/iu
+/**
+ * The answer repeats a term from the case facts (2027-01-02: "otkazni rok od 30 dana", read as a limitation
+ * period of 30 days). Only in a sentence that says nothing of limitation and cites no limitation article, or
+ * where the term carries its own name. "Rok zastarelosti od 30 dana" stays an unlisted limitation period.
+ */
+function isFactTerm(p: Period & { at: number }, sentence: string, f: LimitationFacts): boolean {
+  if (!f.factTerms.includes(`${p.value}${p.unit}`)) return false
+  const s = sentence.replace(/\*/g, "")
+  if (OTHER_TERM.test(s.slice(0, p.at))) return true
+  const articles = new Set(f.periods.map((x) => x.article))
+  return !LIMITATION_STEM.test(s) && ![...s.matchAll(CITED_ARTICLE)].some((m) => articles.has((m[1] ?? m[2] ?? "").toLowerCase()))
+}
 
 export function buildLimitationFacts(
   caseText: string,
@@ -497,6 +524,7 @@ export function buildLimitationFacts(
     governingMiss,
     jurisdiction: jurisdiction ?? null,
     defenceRaised: factsRaiseDefence(caseText),
+    factTerms: factTermsOf(caseText),
   }
 }
 
@@ -885,11 +913,59 @@ const IF_FOUND = /^[\s\-*•–]*(?:če|ako|ukoliko)\s+se\s+(?:izkaže|ugotovi|u
 const CITED_RULING = /(?<!\p{L})(?:sud|sodišč)\p{L}*[^.;:]{0,60}?(?:(?<!\p{L})broj\s+\p{L}{0,4}\s*\d|\d+\/\d{2,4})/iu
 /** An open question, not a conclusion: "da li / hoće li / je li …", Slovene "… presoditi, ali bo …". */
 const OPEN_QUESTION = /(?<!\p{L})li(?!\p{L})|(?:ugotov|presod|določ|odvis|jasn|znan|vprašanj|ocen|napoved)\p{L}*,?\s+(?:od\s+tega,?\s+)?ali(?!\p{L})/iu
+/**
+ * A denied conclusion is not the conclusion: "Nema osnova za zaključak da je potraživanje zastarelo", "ne može
+ * se isključiti da je petogodišnji rok istekao", "ni podlage za sklep, da je terjatev zastarala", "nor does it
+ * establish that the claim is time-barred" (2027-01-02: seven right drafts sent back). Read by grammar, not
+ * by a negative word nearby: the denial must govern the very "da / that" clause the match stands in, with no
+ * conjunction or comma between them. "Nema sumnje da je zastarelo" and "ne menja zaključak da je zastarelo"
+ * deny something else and still conclude.
+ */
+const CLAUSE_WORDS = "(?:(?!(?:da|that|li|i|a|pa|ali|nego|već|jer|iako|in|ker|vendar|ampak|temveč|and|but|because|although)\\s)[\\p{L}\\d.-]+\\s+)"
+const SURELY = "(?:(?:dovoljn|pravn|nikakv|valjan|pouzdan|sigur[an]|konačn|takv|jasn|zanesljiv|zadostn)\\p{L}*\\s+)?"
+const NO_BASIS = `(?:nema(?:mo|ju)?|ne\\s+(?:daj|pruž|postoj)\\p{L}*|bez)\\s+${SURELY}(?:osnov|podat|uporišt)\\p{L}*`
+const DENIAL = [
+  // Bosnian, Croatian, Montenegrin, Serbian
+  `${NO_BASIS}\\s+(?:za\\s+${SURELY}(?:zaključak|tvrdnju|ocj?enu|procj?enu|stav)|da\\s+se\\s+${SURELY}(?:zaključi|tvrdi|utvrdi))`,
+  `ne\\s+(?:dopušt|dozvoljav|omoguć|podržav|podupir|opravdav|potkreplj)\\p{L}*\\s+${SURELY}zaključak`,
+  `bez\\s+${SURELY}(?:tvrdnje|zaključka)`,
+  `(?:ne\\s+(?:može|mogu|možemo)|nije\\s+moguće|niti)\\s+${CLAUSE_WORDS}{0,6}?(?:zaključiti|tvrditi|utvrditi|potvrditi|isključiti(?:\\s+mogućnost)?)`,
+  "ne\\s+(?:pokazuj|ukazuj|upućuj|dokazuj|znač)\\p{L}*",
+  // Slovenian
+  `(?:ni|nima|nimajo|brez|ne\\s+(?:daj|nud)\\p{L}*)\\s+${SURELY}(?:podlage|osnove)\\s+za\\s+${SURELY}(?:sklep|zaključek|ugotovitev|trditev)`,
+  `ne\\s+(?:podpir|utemelj|omogoč|dopušč|potrj)\\p{L}*\\s+${SURELY}(?:sklepa|zaključka|ugotovitve|trditve)`,
+  `ni\\s+mogoče\\s+${CLAUSE_WORDS}{0,4}?(?:sklepati|zaključiti|ugotoviti|trditi|izključiti)`,
+  "ne\\s+(?:kaže|kažejo|pomeni|pomenijo|dokazuje|dokazujejo)",
+  // English
+  "no\\s+(?:(?:sufficient|legal|reliable|clear)\\s+)?(?:basis|grounds?)\\s+(?:to\\s+(?:conclude|find|say)|for\\s+(?:concluding|finding|saying|(?:the|a)\\s+(?:conclusion|finding)))",
+  "(?:(?:do|does|did)\\s+not|cannot|nor\\s+(?:do|does|did|can)(?:\\s+\\p{L}+){1,4}?)\\s+(?:\\p{L}+\\s+)?(?:establish|show|prove|support|conclude|mean|indicate|be\\s+(?:concluded|said|established))(?:\\s+(?:the|a)\\s+conclusion)?",
+].join("|")
+const DENIED = new RegExp(`(?<!\\p{L})(?:${DENIAL}),?\\s+(?:da|that)\\s+${CLAUSE_WORDS}*$`, "iu")
+/** "Nema osnova za odbijanje tužbe zbog zastarelosti", "… da se zahtev odbije kao zastareo". */
+const DENIED_DISMISSAL = new RegExp(`(?<!\\p{L})${NO_BASIS}\\s+(?:za\\s+odbi|da\\s+se\\s+${CLAUSE_WORDS}{0,4}?odbi)\\p{L}*\\s+${CLAUSE_WORDS}*$`, "iu")
+const NOT_BARRED_EN = /(?<!\p{L})not\s+(?:(?:yet|currently|be|become)\s+)*$/iu
+/** What the denial leaves standing: "… da je zastarelo, već po trogodišnjem roku", "… osim po opštem roku". */
+const STANDS_ELSEWHERE = /^[^.;:]*?(?<!\p{L})(?:već|nego|osim|ampak|temveč|razen|but|except)\s+(?:\p{L}+\s+)?(?:po|prema|na\s+osnovu|na\s+temelju|glede|under)(?!\p{L})/iu
+function denied(s: string, at: number, end: number): boolean {
+  const before = cyrillicToLatin(s.slice(0, at))
+  if (STANDS_ELSEWHERE.test(cyrillicToLatin(s.slice(end)))) return false
+  return DENIED.test(before) || DENIED_DISMISSAL.test(before) || (NOT_BARRED_EN.test(before) && /^(?:time|statute)-barred/i.test(s.slice(at, end)))
+}
+/** "Ne može se zaključiti da …", "nije moguće isključiti da …": the question is left open, the bar is not denied. */
+const LEFT_UNDECIDED = /(?<!\p{L})(?:ne\s+(?:može|mogu|možemo)|nije\s+moguće|ni\s+mogoče|niti|cannot)(?!\p{L})/iu
+/** The sentence denies that the claim is barred. */
+function deniesBarred(sentence: string): boolean {
+  const s = cyrillicToLatin(sentence)
+  return [BARRED_G, BARRED_OTHER_G].some((re) =>
+    [...s.matchAll(re)].some((m) => denied(s, m.index ?? 0, (m.index ?? 0) + m[0].length) && !LEFT_UNDECIDED.test(s.slice(0, m.index ?? 0))),
+  )
+}
+
 function barredInOtherWords(s: string): boolean {
   const condition = CONDITION.test(s) || COUNTERFACTUAL.test(s)
   for (const m of s.matchAll(BARRED_OTHER_G)) {
     const i = m.index ?? 0
-    if (DOUBTED.test(s.slice(0, i)) || NOT_CONCLUDED.test(s.slice(0, i)) || IF_FOUND.test(s)) continue
+    if (DOUBTED.test(s.slice(0, i)) || NOT_CONCLUDED.test(s.slice(0, i)) || IF_FOUND.test(s) || denied(s, i, i + m[0].length)) continue
     // An unnamed expiry under a condition is no conclusion (as UNNAMED_EXPIRY_G below).
     if (condition && /^(?:zastarn|limitation\s+period)/iu.test(m[0])) continue
     if (PRECEDENT_REL.test(s.slice(0, i)) || reportsRuling(s, i)) continue
@@ -930,7 +1006,7 @@ export function isUnhedgedBarred(sentence: string): boolean {
     const start = Math.max(s.lastIndexOf(",", i), s.lastIndexOf(";", i), s.lastIndexOf(":", i)) + 1
     const after = s.slice(i + m[0].length).search(/[,;:]/)
     const clause = s.slice(start, after < 0 ? s.length : i + m[0].length + after)
-    if (leftOpen(s, start, i, i + m[0].length)) continue
+    if (leftOpen(s, start, i, i + m[0].length) || denied(s, i, i + m[0].length)) continue
     if (!NEGATION.test(clause) && !HEDGE.test(clause)) return true
   }
   return false
@@ -1177,7 +1253,7 @@ export function checkLimitationIssues(content: string, f: LimitationFacts): Limi
     if (LIMITATION_STEM.test(masked) || /\brok\p{L}*|\bрок\p{L}*|zastaralni/iu.test(masked)) {
       for (const p of extractPeriods(masked)) {
         stated.add(`${p.value}${p.unit}`)
-        if (!allowed.has(`${p.value}${p.unit}`)) errors.push(`You stated a period of "${p.surface}", which is not among the listed limitation periods. Use only the listed periods.`)
+        if (!allowed.has(`${p.value}${p.unit}`) && !isFactTerm(p, masked, f)) errors.push(`You stated a period of "${p.surface}", which is not among the listed limitation periods. Use only the listed periods.`)
       }
     }
     // expired-period claims: "nakon isteka trogodišnjeg roka", "po preteku triletnega roka",
@@ -1213,13 +1289,13 @@ export function checkLimitationIssues(content: string, f: LimitationFacts): Limi
       if (p) expired.push({ p, surface: m[0], at: (m.index ?? 0) + m[0].length })
     }
     for (const m of s.matchAll(EXPIRED_VERB_ADJ)) {
-      if ((COUNTERFACTUAL.test(m[2]!) && !BEFORE_FILING.test(s.slice((m.index ?? 0) + m[0].length))) || CLAUSE_NEGATION.test(m[2]!) || isSupposed(s, m.index ?? 0) || isSupposed(s, (m.index ?? 0) + m[0].length - m[3]!.length)) continue
+      if ((COUNTERFACTUAL.test(m[2]!) && !BEFORE_FILING.test(s.slice((m.index ?? 0) + m[0].length))) || CLAUSE_NEGATION.test(m[2]!) || isSupposed(s, m.index ?? 0) || isSupposed(s, (m.index ?? 0) + m[0].length - m[3]!.length) || denied(s, m.index ?? 0, (m.index ?? 0) + m[0].length)) continue
       const p = extractPeriods(m[1]!)[0]
       const end = (m.index ?? 0) + m[0].length
       if (p && !endsAfterFiling(p, end)) expired.push({ p, surface: m[0].slice(0, 80), at: end })
     }
     for (const m of s.matchAll(EXPIRED_VERB_NUM)) {
-      if (CLAUSE_NEGATION.test(m[3]!) || isSupposed(s, m.index ?? 0) || isSupposed(s, (m.index ?? 0) + m[0].length - m[4]!.length)) continue
+      if (CLAUSE_NEGATION.test(m[3]!) || isSupposed(s, m.index ?? 0) || isSupposed(s, (m.index ?? 0) + m[0].length - m[4]!.length) || denied(s, m.index ?? 0, (m.index ?? 0) + m[0].length)) continue
       const p = extractPeriods(`${m[1]} ${m[2]}`)[0]
       const end = (m.index ?? 0) + m[0].length
       if (p && !endsAfterFiling(p, end)) expired.push({ p, surface: m[0].slice(0, 80), at: end })
@@ -1430,7 +1506,7 @@ export function checkLimitationIssues(content: string, f: LimitationFacts): Limi
   // 3-year period had run). Only when the answer concludes barred nowhere: "not barred under the
   // 5-year period, but barred under the 3-year one" is right.
   if (g && f.defenceRaised && !barredSentences.length && g.rule !== "none" && barredEstablished(g)) {
-    const nb = sents.find((s) => isUnhedgedNotBarred(s))
+    const nb = sents.find((s) => isUnhedgedNotBarred(s) || deniesBarred(s))
     if (nb) {
       const ranStatus = g.status.filter((s) => s.status === "run_all")
       const run = ranStatus.map((s) => unitWord(s.period)).join(", ")
@@ -1974,10 +2050,10 @@ const splitBodySentences = (body: string) => body.split(/(?<=[.!?])\s+(?=[\p{Lu}
  */
 function isLimitationReasoning(s: string, f: LimitationFacts): boolean {
   // A "not barred" conclusion goes too: the program-written statement replaces the outcome either way.
-  if (isBarredClaim(s) || isUnhedgedNotBarred(s)) return true
+  if (isBarredClaim(s) || isUnhedgedNotBarred(s) || deniesBarred(s)) return true
   let masked = maskElapsedRestatements(s, f.elapsedRows.map((r) => r.elapsed))
   for (const re of [ELAPSED_CUE, ELAPSED_VERB]) for (const m of s.matchAll(re)) masked = masked.replace(m[0], " ".repeat(m[0].length))
-  if ((LIMITATION_STEM.test(masked) || /\brok\p{L}*|\bрок\p{L}*|zastaralni/iu.test(masked)) && extractPeriods(masked).length) return true
+  if ((LIMITATION_STEM.test(masked) || /\brok\p{L}*|\bрок\p{L}*|zastaralni/iu.test(masked)) && extractPeriods(masked).some((p) => !isFactTerm(p, masked, f))) return true
   const anchorArticles = new Set(f.periods.map((p) => p.article))
   for (const m of s.matchAll(CITED_ARTICLE)) if (anchorArticles.has((m[1] ?? m[2] ?? "").toLowerCase())) return true
   return false
