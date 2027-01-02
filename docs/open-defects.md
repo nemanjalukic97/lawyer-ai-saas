@@ -280,7 +280,7 @@ The remaining wrong rejections of other kinds are counted and listed, not fixed 
 - **One new catch:** "nema osnova za zaključak da je zastarelo" is now sent back when the facts establish that the claim is barred and the defendant has invoked it. Before, it was read as agreement.
 - **Accepted gap:** a term from the case facts, repeated in a sentence that names neither limitation nor a limitation article, is no longer questioned. A "time-barred" conclusion is still checked on its own.
 
-**Still open: 41 wrong rejections of other kinds in the December runs**, 35 from gpt-6-luna (not used), 5 from gpt-6.2-sol with an earlier prompt, 1 from gpt-4o:
+**Still open: 41 wrong rejections of other kinds in the December runs**, 35 from gpt-6-luna, which is not used, 5 from gpt-6.2-sol with an earlier prompt and 1 from gpt-4o. **Live exposure is therefore about 6 of the 41.** They are false alarms: each costs a second call, and at worst the program-written text replaces a right answer.
 
 | Misreading | Answers |
 | --- | --- |
@@ -294,7 +294,69 @@ The remaining wrong rejections of other kinds are counted and listed, not fixed 
 | "Ten years have not passed" read as "ten years have passed" | 2 |
 | Other | 2 |
 
-**Found while reading, not changed:** the hedge list matches "moguć" inside "omogućava", so "omogućava zaključak da je potraživanje zastarelo" counts as hedged and passes. It is the whole-word rule again, in the other direction.
+**Found while reading:** "moguć" matched inside "omogućava", so a conclusion passed as hedged. Closed the same day with all the others, see the next entry.
+
+## Word stems matched inside other words in the limitation code: closed 2027-01-02
+
+The guard and the code that reads the case facts match word stems. Where a stem has no word boundary before it, it also matches inside a longer word. First seen as "če" inside "Sodišče", then "nije" inside "najvjerovatnije", now "moguć" inside "omogućava". Each was fixed alone; this entry is about all of them.
+
+**Today's state (master `416e25f`), before any change**, measured with no model call:
+
+- A parser over every pattern in the four files of the limitation code (`predictionLimitation`, `limitationTerms`, `limitationClaim`, `limitationDates`) finds 184 different patterns. 64 have a word that may start inside another word; 29 of those read only our own messages, a piece already matched, or are wrapped in a boundary when they are used.
+- **18 planted conclusions** that stand behind such a word, in Latin, Cyrillic, Slovenian and English: 18 are not read as conclusions.
+- **Facts read wrongly** because of it: the date of an appeal ("pritožba") taken as the date of the claim ("tožba"); "proističe" taken as "ističe", so the limitation defence counts as raised; "dobavljač" and "računar" taken as one delivery; "petnaestogodišnji" read as 5 years and "tridesetogodišnji" as 3.
+- `\b` is no boundary for Cyrillic letters, so a Cyrillic "рок" and Cyrillic months were never read.
+- Stored answers: 74 drafts of 2 January, 0 rejected; 557 December answers, 111 rejected, 41 of them wrongly; 607 older gpt-4o answers, 285 rejected with a claim kind and 288 without.
+
+**The change does not ship, or is reverted, if any of these holds:**
+
+1. A planted conclusion behind one of these words still passes, or a control sentence changes its reading.
+2. Any of the 74 drafts is rejected, or any stored answer is newly rejected although it is right on limitation. Every newly rejected answer is read one by one.
+3. A stored answer rejected today is freed although it breaks a rule. Every freed answer is read one by one.
+4. The facts read from a stored case change, except where the old reading was wrong.
+5. The parser still finds a pattern whose word may start inside another word, outside a short written list of intended compounds.
+6. Live: a right prediction is sent back, or a fallback is shown, because of a reading that the guard before this change did not have.
+
+**What was matched inside other words**, by what it did. All are whole words now, with their endings:
+
+| Read for | Words | Example of what it matched by mistake |
+| --- | --- | --- |
+| A hedge, so the conclusion passed (**permissive**) | moguć, mogao / mogla / moglo, možnost, eventual, morebit, rizik, tveganj, izbjeg, izogni, ukoliko, and the Cyrillic ones | omogućava, onemogućena, nemogućnost; pomogla, premogla; nezmožnost |
+| A question or condition, so the conclusion passed (**permissive**) | znan, jasn, ocen, ugotov, presod, določ, odvis, vprašanj, napoved before "ali" | priznanje, ali …; saznanja, ali …; jasna, ali … ("ali" is "but" there) |
+| A court decision, so the conclusion passed (**permissive**) | presud, odluk, sodb | none seen |
+| A named period, which hid the next one (**permissive**) | godišnji, letni | maloletni, dugogodišnja |
+| The case facts (**permissive**) | ističe, pozva, prigovor; isporuka, račun, dobava; tužba, tožba, podnet | proističe; dobavljač, računar, računalnik; pritožba, protivtužba, podnesak |
+| The number of years | peto, tro, tri, deseto | petnaestogodišnji read as 5, tridesetogodišnji as 3 |
+| A conclusion or a rule (strict) | zbog, zaradi, prigovor, ugodi, terjatev, nastupil, zavrn, zastar, time-barred | none seen |
+| "Not barred", "cannot be determined" | not, malo, utvrdi, oceni, dat | nije datiran |
+| Dates, articles, headings | months, rok, član, punoljet, opšti, šteta | student 2020, majke 1990; Члан 37 in Члан 37а; uopšte |
+
+Three whole words meant something else and are closed too: "ugovor" is the defence in Slovene and a contract elsewhere, "claims" is also a noun, "May" is also a month.
+
+**Result**, no model call:
+
+- **Planted conclusions: 18 of 18 are read** (0 before). All the facts above are read correctly, and whole-word hedges still hedge.
+- **Stored answers:**
+
+| Stored answers | Rejected before | Rejected after | Freed | Newly rejected |
+| --- | --- | --- | --- | --- |
+| Citation replay, 74 drafts | 0 | 0 | 0 | 0 |
+| December model runs, 557 | 111 | 111 | 0 | 0 |
+| Older gpt-4o, 607, with a claim kind | 285 | 286 | 0 | 1 |
+| The same 607 without | 288 | 288 | 0 | 0 |
+
+- **The one newly rejected answer was read and is wrong for its case:** it concludes "not barred" from a date of damage that the case does not give. "Omogućiti nastavak postupka" had hidden it.
+- **Case facts:** identical for every stored case. 20,007 sentences of the stored answers were compared by program; 87 are read differently: 62 in which date is the filing date ("podnio tužbu" and "поднијета" are read now, "podneskom" is not), 23 where "ugovor" is a contract, 2 conclusions. This comparison also caught two mistakes in the first version of the change that the counts did not show (Slovene "ugovor" alone, and a period's end taken for its start).
+- **The 21 inverted answers of the previous entry** are still all caught.
+
+**It cannot come back unnoticed:** `lib/limitationWords.test.ts` parses every pattern in the four files and fails when a word may start inside another word, or when `\b` is used beside letters.
+
+**Limits.** A stem still covers its endings ("zastar…" also reads "zastarela oprema", obsolete equipment). The stems' endings were checked against the 25,000 different words of the stored answers and their sources, not against a dictionary. Words glued together in badly scanned text ("predmetnatužba") are no longer read. The change has not run live.
+
+**Found, not changed:**
+
+- "Bez sumnje će prigovor zastarelosti uspeti" passes: "bez" counts as a doubt, but "bez sumnje" is the opposite. Permissive.
+- Slovene "Obstaja možnost, da je terjatev zastarala" is sent back although it is hedged: the hedge stands before the comma.
 
 ## New citation rules: measured 2027-01-02, kept, no credit
 

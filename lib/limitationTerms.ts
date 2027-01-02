@@ -149,10 +149,11 @@ export function establishedBarredText(lang: TermsLang, jurisdiction: string | nu
 
 /**
  * The facts state that the defendant has raised the limitation defence: "ističe prigovor
- * zastarelosti", "pozvao se na zastarjelost", "uveljavlja ugovor zastaranja", "raised limitation".
+ * zastarelosti", "pozvao se na zastarjelost", "uveljavlja ugovor zastaranja", "raised limitation". Whole words:
+ * "proističe iz propisa o zastarelosti" raises nothing (2027-01-02).
  */
 const DEFENCE_RE = new RegExp(
-  [
+  "(?<!\\p{L})(?:" + [
     "(?:prigovor|приговор)\\p{L}*\\s+(?:\\p{L}+\\s+){0,2}?(?:zastar|застар)",
     "(?:pozva|позва|poziva|позива|pozove|позове)\\p{L}*\\s+(?:se\\s+|се\\s+)?(?:na|на)\\s+(?:zastar|застар)",
     "(?:ističe|istakao|istakla|istaknuo|istaknula|istakne|истиче|истакао|истакла|истакне)\\s+(?:\\p{L}+\\s+){0,3}?(?:zastar|застар)",
@@ -161,7 +162,7 @@ const DEFENCE_RE = new RegExp(
     "(?:sklicuj|skliceval|sklical|uveljavlja|uveljavil)\\p{L}*\\s+(?:\\p{L}+\\s+){0,3}?(?:na\\s+)?zastaran",
     "(?:raised|raises|pleaded|pleads|invoked|invokes)\\s+(?:the\\s+)?(?:\\p{L}+\\s+){0,2}?limitation",
     "limitation\\s+defen[cs]e",
-  ].join("|"),
+  ].join("|") + ")",
   "giu",
 )
 const NEGATION_WORD = /(?<!\p{L})(nije|niti|ni|ne|није|нити|не|not|never|nikad|nikoli)(?!\p{L})/iu
@@ -169,7 +170,7 @@ const NEGATION_WORD = /(?<!\p{L})(nije|niti|ni|ne|није|нити|не|not|nev
 export function defenceRaised(caseText: string): boolean {
   for (const m of caseText.matchAll(DEFENCE_RE)) {
     const at = m.index ?? 0
-    const before = caseText.slice(Math.max(0, at - 80), at).split(/[,;:.!?]/).pop() ?? ""
+    const before = caseText.slice(Math.max(0, at - 80), at).replace(at > 80 && /\p{L}/u.test(caseText[at - 81]!) ? /^\p{L}+/u : /^/u, "").split(/[,;:.!?]/).pop() ?? ""
     // The negation may also follow the phrase: "ugovora zastaranja ni uveljavljala", "prigovor zastarelosti
     // nije istakao". Look at the rest of the matched word and the next two words, within the clause.
     const after = (caseText.slice(at + m[0].length, at + m[0].length + 60).split(/[,;:.!?]/)[0] ?? "").match(/^\p{L}*(?:\s+\p{L}+){0,2}/u)?.[0] ?? ""
@@ -178,14 +179,16 @@ export function defenceRaised(caseText: string): boolean {
   return false
 }
 
-const DELIVERY = "(?:isporuk|faktur|račun|dobav|испорук|фактур|рачун|deliver|invoice)"
+/** A delivery or an invoice in its cases: a "dobavljač", a "računar" and a "računalnik" are neither. */
+const DELIVERY =
+  "(?:isporu(?:k(?:[aeiou]|om|ama)|ci)|faktur(?:[aeiou]|om|ama|ami|ah)?|račun(?:[aeiu]|om|ima|ov|ih|oma)?|dobav(?:[aeiou]|ah|am|ama|ami)?|испору(?:к(?:[аеиоу]|ом|ама)|ци)|фактур(?:[аеиоу]|ом|ама)?|рачун(?:[аеиу]|ом|има)?|deliver(?:y|ies)|invoices?)(?!\\p{L})"
 /** One delivery or one invoice: "jedna isporuka", "faktura na 42.000 evra", "račun za 42.000 evrov". */
 const SINGLE_DELIVERY_RE = new RegExp(
   [
     `(?<!\\p{L})(?:jedn|једн)\\p{L}*\\s+${DELIVERY}`,
     "(?<!\\p{L})(?:jednokratn|једнократн|enkratn)\\p{L}*",
     `(?<!\\p{L})(?:en|ena|eno|single|one)\\s+${DELIVERY}`,
-    "(?<!\\p{L})(?:faktur|фактур|račun|рачун|invoice)\\p{L}*\\s+(?:na|za|на|за|br\\.|broj|бр\\.|број|št\\.|for|no\\.)\\s",
+    `(?<!\\p{L})${DELIVERY}\\s+(?:na|za|на|за|br\\.|broj|бр\\.|број|št\\.|for|no\\.)\\s`,
   ].join("|"),
   "iu",
 )
@@ -205,12 +208,19 @@ export function singleDelivery(caseText: string): boolean {
   return SINGLE_DELIVERY_RE.test(caseText) && !MULTI_DELIVERY_RE.test(caseText)
 }
 
-/** An invocation condition in an answer sentence: "ako se tuženi pozove na zastarelost", "if the defendant invokes limitation". */
+/**
+ * An invocation condition in an answer sentence: "ako se tuženi pozove na zastarelost", "if the defendant invokes
+ * limitation". "Ugovor" is the defence only in Slovene, told by its word for limitation ("… zastarana, če bo ugovoru
+ * ugodilo"); in BCS it is a contract ("Ako je ugovor raskinut …").
+ */
 const INVOKE_VERB =
-  /(?<!\p{L})(pozov\p{L}*|pozva\p{L}*|poziva\p{L}*|позов\p{L}*|позва\p{L}*|истакн\p{L}*|istakn\p{L}*|istak\p{L}*|ističe|uloži\p{L}*|sklicuj\p{L}*|skliceval\p{L}*|sklical\p{L}*|uveljav\p{L}*|invok\p{L}*|rais\p{L}*|plead\p{L}*|prigovor\p{L}*|приговор\p{L}*|ugovor\p{L}*)(?!\p{L})/iu
-const INVOKE_LIMITATION = /(zastar|застар|limitation)/iu
+  /(?<!\p{L})(pozov\p{L}*|pozva\p{L}*|poziva\p{L}*|позов\p{L}*|позва\p{L}*|истакн\p{L}*|istakn\p{L}*|istak\p{L}*|ističe|uloži\p{L}*|sklicuj\p{L}*|skliceval\p{L}*|sklical\p{L}*|uveljav\p{L}*|invok\p{L}*|rais\p{L}*|plead\p{L}*|prigovor\p{L}*|приговор\p{L}*)(?!\p{L})/iu
+const INVOKE_LIMITATION = /(?<!\p{L})(?:zastar\p{L}*|застар\p{L}*|limitation)(?!\p{L})/iu
 const INVOKE_CONDITION = /(?<!\p{L})(ako|ukoliko|ако|уколико|če|if|only if|samo ako|pod uslovom|pod uvjetom|pod pogojem|kad|kada|when)(?!\p{L})/iu
 
+const SL_OBJECTION = /(?<!\p{L})ugovor\p{L}*/iu
+const SL_LIMITATION = /(?<!\p{L})zastara[nl]\p{L}*/iu
+
 export function conditionsOnInvocation(s: string): boolean {
-  return INVOKE_VERB.test(s) && INVOKE_LIMITATION.test(s) && INVOKE_CONDITION.test(s)
+  return (INVOKE_VERB.test(s) || (SL_OBJECTION.test(s) && SL_LIMITATION.test(s))) && INVOKE_LIMITATION.test(s) && INVOKE_CONDITION.test(s)
 }
