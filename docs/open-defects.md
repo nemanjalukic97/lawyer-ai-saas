@@ -239,24 +239,39 @@ Recorded 2026-12-23. gpt-6.2-sol is the decision for gpt-4o. Not done:
 
 ## New citation rules shipped unmeasured: the revert criterion
 
-Written 2026-12-30, before the prompt was changed. **Measuring it is blocked on OpenAI credit**, together with choosing the gpt-4o-mini replacement (see "Still to do before gpt-4o and gpt-4o-mini shut down").
+Written 2026-12-30, before the prompt was changed. **Measuring it was blocked on OpenAI credit** until 2027-01-02, together with choosing the gpt-4o-mini replacement (see "Still to do before gpt-4o and gpt-4o-mini shut down").
 
 **State before the change (master `29c8c30`).** The 44 answers stored before 13 December 2026 (36 predictions, 8 analyses) were read by hand against the corpus on 2026-12-30. They hold 58 law citations: 14 SUPPORTS, **34 DOES NOT SUPPORT**, 10 CANNOT TELL.
 
-**Test, when credit returns.** Replay the inputs of the same 44 through the new prompt, on the measurement key, and read every citation by hand with the same three verdicts.
+**Restated 2027-01-02, before the run, on the set that will actually run.** Nemanja's decision: no other account's case facts or documents go to OpenAI again. They were sent once because that lawyer asked for an answer; measuring our prompt is a different purpose. This replaces "17 or fewer of 34".
 
-**Revert if DOES NOT SUPPORT is not clearly below 34.** "Clearly below" is fixed here as **17 or fewer**, half. A smaller drop would not show that the prompt did it: 5 of the 34 followed hand-written articles that left the corpus in September 2026, so 29 can be reached with no better prompt.
+**What is left out: 12 of the 44.** Nine answers belong to other accounts. Three more (28, 29, 30) are in our own account but hold another account's case, pasted in: 53 of 59 six-word runs are the same. No other input of ours shares text with another account.
 
-Two things would make a low count misleading, so they are read in the same run:
+| Stored answers | Inputs | Citations | SUPPORTS | DOES NOT SUPPORT | of which our old corpus text | DOES NOT SUPPORT in scope | CANNOT TELL |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Ours, replayed | 32 | 39 | 10 | 24 | 5 | **19** | 5 |
+| Left out, replaced by invented cases | 12 | 19 | 4 | 10 | 0 | 10 | 5 |
+| Total | 44 | 58 | 14 | 34 | 5 | 29 | 10 |
 
-- **The model and the corpus have changed too.** The 44 came from gpt-4o. Replay the old prompt (`29c8c30`) as well, on the same day, model and corpus. If old and new come out alike, the new prompt did not earn the drop.
-- **Fewer citations also means fewer wrong ones.** Report SUPPORTS and the number of named gaps beside the count. A sentence that names a gap but also says what the law is, or states a legal rule with no citation and no gap, counts as DOES NOT SUPPORT.
+**Corpus column.** Five failures (answer 20 four times, answer 15 article 215) followed hand-written articles that left the corpus in September 2026. They are out of the baseline, so their disappearance earns nothing. A new failure on those same inputs does count.
+
+**Invented cases.** The 10 left-out failures are replaced by seven cases with the same legal questions and invented facts and parties, in `scripts/corpus/citation-replay-synthetic-2027-01-02.json`. They were written from the failing sentences, not from the documents. They have no stored baseline, so they are judged only against the old prompt on the same day, and never added to the 19.
+
+**Both prompts run on every input**, with the same retrieved articles, model and day: the old one from `29c8c30`, the new one from production.
+
+**Revert the new prompt if any of these holds:**
+
+1. Our 32 inputs: DOES NOT SUPPORT is above **9** (half of 19, rounded down).
+2. Our 32 inputs: it is above the old prompt's count from the same day.
+3. Invented cases: it is above the old prompt's count from the same day.
+
+If the old prompt also comes in at 9 or fewer on our inputs, the new one stays but gets no credit for the drop: the model or the corpus earned it.
+
+**Counting.** One article in one sentence is one citation, a range is one, as on 2026-12-30. A sentence that names a gap and also says what the law is counts as DOES NOT SUPPORT. A legal rule stated with no citation and no gap is counted in its own column for both prompts, because the stored 19 never included it. SUPPORTS and named gaps are reported beside the count.
 
 The log's meaning changed with it: from this change `valid_citations` is true for an answer that cites nothing, and `metadata.cited_articles` holds how many articles were cited. Do not compare the valid share across the change.
 
 Left as it was: document drafting keeps its old Rule 1, whose sample (Article 30, Zakon o radu, written contract) does not match the stored Article 30 either. Drafting forbids citations inside the document, so it does not reach an answer.
-
-Some of the 44 inputs are other accounts' case facts and documents. Replaying them sends them to OpenAI again, so that is decided before the run.
 
 ## Document analysis runs close to the 60-second limit
 
