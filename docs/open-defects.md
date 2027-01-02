@@ -237,7 +237,7 @@ Recorded 2026-12-23. gpt-6.2-sol is the decision for gpt-4o. Not done:
 - **Blocked on OpenAI credit, 2026-12-30:** choosing and measuring that replacement, and measuring the new citation rules (next entry).
 - **Document analysis, redline and source-preview translation have no comparison with gpt-4o.** They go through `callAI`, so they switched with the model string. Smoke test on gpt-6.2-sol, 2026-12-24, two short invented contracts: 6 of 6 calls finished within the token cap and parsed. Translation took 7 to 8 s, redline 23 and 28 s, document analysis 39 and 44 s with retrieval. The content of the answers was not assessed. A gpt-4o baseline can only be taken before the shutdown.
 
-## New citation rules shipped unmeasured: the revert criterion
+## New citation rules: measured 2027-01-02, kept, no credit
 
 Written 2026-12-30, before the prompt was changed. **Measuring it was blocked on OpenAI credit** until 2027-01-02, together with choosing the gpt-4o-mini replacement (see "Still to do before gpt-4o and gpt-4o-mini shut down").
 
@@ -268,6 +268,26 @@ Written 2026-12-30, before the prompt was changed. **Measuring it was blocked on
 If the old prompt also comes in at 9 or fewer on our inputs, the new one stays but gets no credit for the drop: the model or the corpus earned it.
 
 **Counting.** One article in one sentence is one citation, a range is one, as on 2026-12-30. A sentence that names a gap and also says what the law is counts as DOES NOT SUPPORT. A legal rule stated with no citation and no gap is counted in its own column for both prompts, because the stored 19 never included it. SUPPORTS and named gaps are reported beside the count.
+
+**Result, 2027-01-02.** 39 inputs, both prompts, 78 answers, all from gpt-6.2-sol. Each citation was read against the stored article with the prompt's name hidden.
+
+| | Our 32 inputs, old prompt | Our 32 inputs, new prompt | 7 invented cases, old | 7 invented cases, new |
+| --- | --- | --- | --- | --- |
+| DOES NOT SUPPORT | **0** | **0** | **0** | **0** |
+| CANNOT TELL | 0 | 1 | 3 | 0 |
+| SUPPORTS | 164 | 113 | 41 | 18 |
+| Legal rule with no citation of its own | 0 | 4 | 0 | 3 |
+| Open questions named in the new wording | 0 | 39 | 0 | 12 |
+
+- **The new prompt stays, with no credit.** None of the three conditions for reverting holds. The old prompt also came to 0, so the drop from 19 was earned by the model and the corpus, not by the prompt.
+- **Corpus column:** answers 15 and 20 had no failure under either prompt. That is the corpus fix, not the prompt.
+- **What the new prompt changes:** about a third fewer citations, and a fixed wording for open questions. The old prompt also says when the sources do not cover a point, in its own words.
+- **The 7 uncited rules** are correct, and the article is cited in a neighbouring sentence. Counted as failures they would be 4 against 0 and 3 against 0, which would have meant reverting. They were given their own column before the run.
+- **Cost:** $4.17, from the balance ($27.98 before, $23.81 after): old prompt $2.07, new $2.10, retrieval under $0.01.
+
+Limits: one run per input and one reader. Eight of the 32 inputs are the same sales case. The claim kind was not sent, and keyword weights fell back to equal, for both prompts alike. Each prompt ran with the limitation guard of its own version.
+
+**Found in the run: the limitation guard rejects correct sentences.** It rejected 11 drafts and was wrong each time. Seven said there is no basis for concluding that the claim is time-barred, and were read as saying that it is. Four mentioned the 30-day notice period from the case facts, which was read as a limitation period. Each rejection costs a second model call. In one answer both drafts were rejected, so the user would have received the program's replacement text and a "low" confidence level. Not fixed.
 
 The log's meaning changed with it: from this change `valid_citations` is true for an answer that cites nothing, and `metadata.cited_articles` holds how many articles were cited. Do not compare the valid share across the change.
 
