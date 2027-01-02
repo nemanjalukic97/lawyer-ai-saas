@@ -237,6 +237,34 @@ Recorded 2026-12-23. gpt-6.2-sol is the decision for gpt-4o. Not done:
 - **Blocked on OpenAI credit, 2026-12-30:** choosing and measuring that replacement, and measuring the new citation rules (next entry).
 - **Document analysis, redline and source-preview translation have no comparison with gpt-4o.** They go through `callAI`, so they switched with the model string. Smoke test on gpt-6.2-sol, 2026-12-24, two short invented contracts: 6 of 6 calls finished within the token cap and parsed. Translation took 7 to 8 s, redline 23 and 28 s, document analysis 39 and 44 s with retrieval. The content of the answers was not assessed. A gpt-4o baseline can only be taken before the shutdown.
 
+## The limitation guard rejects correct answers: criterion, 2027-01-02
+
+The guard sends a draft back when it concludes "time-barred" without support, or states a limitation period that is not in the sources. It reads the draft with text patterns. Two misreadings are being fixed:
+
+1. **A denied conclusion read as the conclusion.** "Nema osnova za zaključak da je potraživanje zastarelo" was read as "zastarelo".
+2. **A period from the case facts read as a limitation period.** "Otkazni rok od 30 dana" was read as a limitation period of 30 days.
+
+**Today's state**, measured by replay with no model call, before any change:
+
+| Stored answers | Drafts | Rejected | Rejected wrongly |
+| --- | --- | --- | --- |
+| Citation replay, gpt-6.2-sol, 2027-01-02 | 88 calls, of which 11 rejected | 11 | 11 |
+| Model runs, 21-22 and 23 December 2026 | 557 | 121 | 51 |
+| Older gpt-4o audit answers, with a claim kind | 607 | 286 | not judged one by one |
+| The same 607 without a claim kind | 607 | 289 | not judged one by one |
+
+The other 70 of the 121 follow the guard's rules: 52 give no start date beside the conclusion, 13 conclude on a start date that the facts block lists as missing, 5 others.
+
+**The fix does not ship, or is reverted, if any of these holds:**
+
+1. An answer that breaks a rule is freed. Every freed answer is read one by one; an unchanged count is not proof.
+2. Any stored answer that passes today is rejected, unless reading it shows a real error.
+3. Any of the 11 wrong rejections remains.
+4. A planted violation passes: a real conclusion next to a denial, "nema sumnje da je zastarelo", "ne menja zaključak da je zastarelo", or a limitation period that the facts happen to mention.
+5. Live: a prediction ships with an unsupported "time-barred" that the guard before the fix would have stopped.
+
+The remaining wrong rejections of other kinds are counted and listed, not fixed here.
+
 ## New citation rules: measured 2027-01-02, kept, no credit
 
 Written 2026-12-30, before the prompt was changed. **Measuring it was blocked on OpenAI credit** until 2027-01-02, together with choosing the gpt-4o-mini replacement (see "Still to do before gpt-4o and gpt-4o-mini shut down").
