@@ -408,6 +408,19 @@ Stored answers today: 74 drafts of 2 January, 0 rejected; 557 December answers, 
 - **Permissive, the more important one.** "Tužba neće uspeti jer je potraživanje zastarelo" and "zahtev nije osnovan jer je potraživanje zastarelo" pass, also in Slovenian and, with "statute-barred", in English. This is not a hedge: a plain negation of the claim's success stands in the same clause as the conclusion and is read as negating it. With a comma before "jer" it is read correctly. No stored answer has this wording about a claim.
 - False alarm: "The court cannot accept the limitation defence because the debt was acknowledged" is read as the defence succeeding. It was so before this change.
 
+## "Neće uspeti jer je zastarelo" passed without a comma: being closed 2027-01-02
+
+"Tužba neće uspeti, jer je potraživanje zastarelo" is read as a conclusion; without the comma it passes, because "neće" then stands in the same clause.
+
+**Today's state (master `2e78010`), before any change**, no model call: of 17 such sentences in Latin, Cyrillic, Slovenian and English, 17 are read with the comma and 0 without. Of 19 sentences close to them that are hedged, or deny the defence, 19 are left alone.
+
+**The change does not ship, or is reverted, if any of these holds:**
+
+1. One of the 17 still passes without the comma.
+2. One of the 19, or any sentence in `lib/deniedDoubt.test.ts`, changes its reading.
+3. A stored answer is newly rejected although it is right, or freed although it is wrong. Every one that changes is read, and the sentences are compared one by one.
+4. Live: a right prediction is sent back because of this reading.
+
 ## New citation rules: measured 2027-01-02, kept, no credit
 
 Written 2026-12-30, before the prompt was changed. **Measuring it was blocked on OpenAI credit** until 2027-01-02, together with choosing the gpt-4o-mini replacement (see "Still to do before gpt-4o and gpt-4o-mini shut down").
