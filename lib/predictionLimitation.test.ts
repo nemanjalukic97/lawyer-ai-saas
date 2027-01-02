@@ -1323,3 +1323,78 @@ test("a barred conclusion after an open outcome section is still caught", () => 
   assert.ok(barredKinds(checkLimitationIssues(open + "Razmotriti poravnanje, s obzirom na to da je potraživanje zastarelo (čl. 371).", f)).length > 0)
   assert.deepEqual(barredKinds(checkLimitationIssues(open + "Razmotriti poravnanje.", f)), [])
 })
+
+/* 2027-01-02: a denied conclusion, and a term from the case facts, are not the guard's business. */
+
+const guardKinds = (answer: string, facts: string, j = "serbia") =>
+  checkLimitationIssues(answer, buildLimitationFacts(facts, A(j === "slovenia" ? [SLO_346] : [SRB_371, SRB_376]), NOW, null, j)).map((i) => i.kind)
+const NO_DATES = "Tuženi nije platio cenu isporučene opreme i istakao je prigovor zastarelosti."
+
+test("a denied barred conclusion is not read as the conclusion", () => {
+  for (const s of [
+    "Nema osnova za zaključak da je potraživanje zastarelo: nisu poznati datum podnošenja tužbe ni datum dospelosti.",
+    "Dostavljeni podaci ne daju osnov za zaključak da je glavnica zastarjela.",
+    "Zato nema osnova da se zaključi da je potraživanje zastarjelo.",
+    "Raspoloživi materijal ne dopušta zaključak da je potraživanje zastarjelo.",
+    "Ne može se procijeniti posljedica prigovora, niti zaključiti da je potraživanje zastarjelo.",
+    "Izjasniti se o datumu dospijeća, bez tvrdnje da je potraživanje zastarjelo.",
+    "Nema osnova za odbijanje tužbe zbog zastarelosti.",
+    "Нема основа за закључак да је потраживање застарело.",
+    "Nor does it establish that the claim is time-barred.",
+    "There is no basis to conclude that the claim is time-barred.",
+    "On these facts the claim is not time-barred.",
+  ]) assert.deepEqual(guardKinds(s, NO_DATES), [], s)
+  for (const s of ["Ni podlage za sklep, da je terjatev zastarana.", "Predloženi podatki ne dajejo podlage za zaključek, da je terjatev zastarala."])
+    assert.deepEqual(guardKinds(s, "Toženec ni plačal kupnine.", "slovenia"), [], s)
+})
+
+test("a denial of something else, or beside a real conclusion, still leaves the conclusion", () => {
+  for (const s of [
+    "Nema sumnje da je potraživanje zastarelo.",
+    "To ne menja zaključak da je potraživanje zastarelo.",
+    "Nema osnova za drugačiji zaključak, jer je potraživanje zastarelo.",
+    "Nema osnova za zaključak da je rok prekinut i potraživanje je zastarelo.",
+    "Nema osnova za zaključak da je rok prekinut, pa je potraživanje zastarelo.",
+    "Nema osnova za zaključak da je potraživanje zastarelo po opštem roku, već je zastarelo po trogodišnjem.",
+    "Nema osnova za zaključak da je potraživanje zastarelo osim po trogodišnjem roku.",
+    "Bez obzira na priznanje duga, sud će usvojiti prigovor zastarelosti.",
+    "Nema dokaza o prekidu. Potraživanje je zastarelo.",
+    "Nema osnova za zaključak da je potraživanje zastarelo. Sud će ipak odbiti tužbu kao zastarelu, jer je potraživanje zastarelo.",
+    "There is no doubt that the claim is time-barred.",
+    "The facts show no interruption and the claim is time-barred.",
+  ]) assert.ok(guardKinds(s, NO_DATES).includes("barred_no_basis"), s)
+  assert.ok(guardKinds("Ni dvoma, da je terjatev zastarana.", "Toženec ni plačal kupnine.", "slovenia").includes("barred_no_basis"))
+})
+
+test("an expiry that the sentence denies or leaves open is not an expiry claim", () => {
+  const facts = "Zajam je dospeo 1.6.2022. Tužba je podneta 15.10.2026. Tuženi je istakao prigovor zastarelosti."
+  for (const s of ["Navedeni datumi ne pokazuju da je desetogodišnji rok istekao.", "Ne može se isključiti da je desetogodišnji rok istekao."])
+    assert.deepEqual(guardKinds(s, facts), [], s)
+  assert.ok(guardKinds("Nema sumnje da je desetogodišnji rok istekao.", facts).includes("expired"))
+})
+
+test("denying a bar that the facts establish is the opposite error", () => {
+  const f = buildLimitationFacts("Zajam je dospeo 1.6.2012. Tužba je podneta 15.10.2026. Tuženi je istakao prigovor zastarelosti.", A([SRB_371, SRB_376]), NOW, governingSpec("serbia", "general"), "serbia", M("1.6.2012"))
+  assert.deepEqual(checkLimitationIssues("Nema osnova za zaključak da je potraživanje zastarelo (Član 371).", f).map((i) => i.kind), ["not_barred_run"])
+  // Left undecided is not a "not barred" conclusion.
+  assert.deepEqual(checkLimitationIssues("Nije moguće utvrditi da li će sud odbiti tužbu zbog zastarelosti (Član 371).", f), [])
+})
+
+test("a notice period from the case facts is not a limitation period; an unlisted limitation period still is", () => {
+  const facts = "Poslodavac je otkazao ugovor o radu zbog reorganizacije. Otkazni rok od 30 dana nije poštovan. Tuženi je istakao prigovor zastarelosti."
+  for (const s of [
+    "Navodni otkazni rok od 30 dana nije sam po sebi jak argument.",
+    "Nepoštovanje navedenog roka od 30 dana slabiji je argument.",
+    "Otkazni rok od 30 dana ne utiče na zastarelost zahteva.",
+  ]) assert.deepEqual(guardKinds(s, facts), [], s)
+  for (const s of [
+    "Rok zastarelosti od 30 dana teče od otkaza.",
+    "Zahtev zastareva u roku od 30 dana.",
+    "Rok od 30 dana teče od dospelosti (Član 371, Zakon o obligacionim odnosima).",
+    "Rok od 60 dana teče od otkaza.",
+  ]) assert.deepEqual(guardKinds(s, facts), ["period"], s)
+  // The facts themselves call it a limitation period.
+  assert.deepEqual(guardKinds("Rok od 30 dana je kratak.", "Tuženi tvrdi da je rok zastarelosti 30 dana."), ["period"])
+  // Not in the facts at all.
+  assert.deepEqual(guardKinds("Rok od 30 dana je kratak.", NO_DATES), ["period"])
+})
