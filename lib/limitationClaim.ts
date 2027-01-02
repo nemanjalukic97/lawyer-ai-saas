@@ -63,17 +63,18 @@ const START: Partial<Record<LimitationClaimKind, StartRule>> = { insurance: "nex
 /** Start rules one act states and the others do not. */
 const START_BY_JURISDICTION: Record<string, Partial<Record<LimitationClaimKind, StartRule>>> = { slovenia: { utilities: "next_calendar_year" } }
 
+/** Words of an article's own heading. Whole words ("uopšte" is not "opšti"); "odšteta" and "odškodnina" are named. */
 const STEMS: Record<LimitationClaimKind, RegExp> = {
-  general: /opšt|opšti|opć|opci|општ|splošn/iu,
-  periodic: /povremen|повремен|občasn/iu,
-  commercial: /promet|промет|gospodarsk|privred/iu,
-  rent: /zakup|закуп|najem/iu,
-  damages: /štet|штет|škod/iu,
-  periodic_right: /samog prava|самог права|zastara prava|same pravice/iu,
-  utilities: /jednogodišnj|једногодишњ|dvogodišnj|enoletn/iu,
-  court_established: /utvrđen|утврђен|ugotovljen/iu,
-  insurance: /osiguranj|осигурањ|zavarovaln/iu,
-  criminal_damages: /krivičn|кривичн|kaznen|kazniv/iu,
+  general: /(?<!\p{L})(?:opšt|opšti|opć|opci|општ|splošn)\p{L}*/iu,
+  periodic: /(?<!\p{L})(?:povremen|повремен|občasn)\p{L}*/iu,
+  commercial: /(?<!\p{L})(?:promet|промет|gospodarsk|privred)\p{L}*/iu,
+  rent: /(?<!\p{L})(?:zakup|закуп|najem)\p{L}*/iu,
+  damages: /(?<!\p{L})(?:(?:od)?štet|(?:од)?штет|(?:od)?škod)\p{L}*/iu,
+  periodic_right: /(?<!\p{L})(?:samog prava|самог права|zastara prava|same pravice)\p{L}*/iu,
+  utilities: /(?<!\p{L})(?:jednogodišnj|једногодишњ|dvogodišnj|enoletn)\p{L}*/iu,
+  court_established: /(?<!\p{L})(?:utvrđen|утврђен|ugotovljen)\p{L}*/iu,
+  insurance: /(?<!\p{L})(?:osiguranj|осигурањ|zavarovaln)\p{L}*/iu,
+  criminal_damages: /(?<!\p{L})(?:krivičn|кривичн|kaznen|kazniv)\p{L}*/iu,
 }
 
 const RULE: Record<LimitationClaimKind, GoverningRule> = {

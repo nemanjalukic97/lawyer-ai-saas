@@ -37,16 +37,44 @@ export type ImpreciseDate = { text: string; at: number }
 
 const DATE_RE = /(?<![\d.])(\d{1,2})\.\s?(\d{1,2})\.\s?(\d{4})\.?(?!\d)/g
 const DATE_ONCE = new RegExp(DATE_RE.source)
-const MONTH_RE =
-  /(?<!\d\.\s?)\b(januar\w*|februar\w*|mart\w*|marec\w*|march|april\w*|maj\w*|may|jun\w*|jul\w*|avgust\w*|august\w*|septemb\w*|oktob\w*|octob\w*|novemb\w*|decemb\w*|siječ\w*|veljač\w*|ožuj\w*|travn\w*|svib\w*|lipn\w*|srpn\w*|kolovoz\w*|rujn\w*|listopad\w*|studen\w*|prosin\w*|januar|јануар\S*|фебруар\S*|март\S*|април\S*|мај\S*|јун\S*|јул\S*|август\S*|септемб\S*|октоб\S*|новемб\S*|децемб\S*)\s+(\d{4})\b/giu
-/** A filing phrase near the date: "tužba je podneta", "podnesena tužba", "tožba je bila vložena". */
-const FILING_RE =
-  /(tužb|тужб|tožb)\p{L}*[^.\d]{0,60}(podne|podnes|podnij|podnet|поднет|поднес|predat|vlož)|(podne|podnes|podnij|podnet|поднет|поднес|vlož)\p{L}*[^.\d]{0,40}(tužb|тужб|tožb)/iu
+/**
+ * Month names as whole words, with their case endings: "majke 1990", "student 2020" and "junaka 2019" are not
+ * months. `\b` and `\w` know no Cyrillic, so "марта 2020" was never read before 2027-01-02.
+ */
+const MONTHS: Array<[string, number]> = [
+  ["januar(?:ja?|ju|jem|[aeiu]|om|sk\\p{L}*)?|january|siječ(?:anj|nj\\p{L}*)|јануар(?:[аеиу]|ом|ск\\p{L}*)?", 1],
+  ["februar(?:ja?|ju|jem|[aeiu]|om|sk\\p{L}*)?|february|veljač\\p{L}*|фебруар(?:[аеиу]|ом|ск\\p{L}*)?", 2],
+  ["mart(?:[aeiu]|om|ovsk\\p{L}*)?|marec|marc(?:[aeiu]|em)|march|ožuj(?:ak|k\\p{L}*)|март(?:[аеиу]|ом|овск\\p{L}*)?", 3],
+  ["april(?:[aeiu]|om|sk\\p{L}*)?|trav(?:anj|nj\\p{L}*)|април(?:[аеиу]|ом|ск\\p{L}*)?", 4],
+  ["maj(?:[aeiu]|em|om|sk\\p{L}*)?|may|svib(?:anj|nj\\p{L}*)|мај(?:[аеиу]|ем|ом|ск\\p{L}*)?", 5],
+  ["jun(?:[aeiu]|om|ij(?:[aeiu]|em)?|sk\\p{L}*)?|lip(?:anj|nj\\p{L}*)|јун(?:[аеиу]|ом|ск\\p{L}*)?", 6],
+  ["jul(?:[aeiuy]|om|ij(?:[aeiu]|em)?|sk\\p{L}*)?|srp(?:anj|nj\\p{L}*)|јул(?:[аеиу]|ом|ск\\p{L}*)?", 7],
+  ["avgust(?:[aeiu]|om|ovsk\\p{L}*)?|august(?:[aeiu]|om)?|kolovoz(?:[aeiu]|om)?|август(?:[аеиу]|ом|овск\\p{L}*)?", 8],
+  ["septemb(?:ar|er|r\\p{L}*)|ruj(?:an|n\\p{L}*)|септемб(?:ар|р\\p{L}*)", 9],
+  ["o[kc]tob(?:ar|er|r\\p{L}*)|listopad(?:[aeiu]|om)?|октоб(?:ар|р\\p{L}*)", 10],
+  ["novemb(?:ar|er|r\\p{L}*)|studen(?:i|og|oga|om|ome|omu)|новемб(?:ар|р\\p{L}*)", 11],
+  ["decemb(?:ar|er|r\\p{L}*)|prosin(?:ac|c\\p{L}*)|децемб(?:ар|р\\p{L}*)", 12],
+]
+const MONTH_RE = new RegExp(`(?<!\\d\\.\\s?)(?<!\\p{L})(?:${MONTHS.map(([m]) => m).join("|")})\\s+(\\d{4})(?![\\p{L}\\d])`, "giu")
+/**
+ * A filing phrase near the date: "tužba je podneta", "podnesena tužba", "tožba je bila vložena". Whole words:
+ * a "pritožba" (appeal) is not the "tožba" and a "podnesak" (submission) is not "podneta" (2027-01-02).
+ */
+const CLAIM_PAPER = "(?<!\\p{L})(?:tužb|тужб|tožb)\\p{L}*"
+const FILED = "(?<!\\p{L})(?:podnio|поднио|podne(?:o|la|le|li|lo|t\\p{L}*|ti|se|sen\\p{L}*)|podnije\\p{L}*|podnes(?:e|en\\p{L}*)|podnij\\p{L}*|подне(?:о|ла|ло|т\\p{L}*|ти|се|сен\\p{L}*)|поднес(?:е|ен\\p{L}*)|подније\\p{L}*|predat\\p{L}*|vlož(?:en|i)\\p{L}*)(?!\\p{L})"
+const FILING_RE = new RegExp(`${CLAIM_PAPER}[^.\\d]{0,60}${FILED}|${FILED}[^.\\d]{0,40}${CLAIM_PAPER}`, "iu")
 
 function validDate(d: number, m: number, y: number): boolean {
   if (m < 1 || m > 12 || d < 1 || y < 1900 || y > 2100) return false
   const t = new Date(Date.UTC(y, m - 1, d))
   return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d
+}
+
+/** A window into the text must not open inside a word: the tail of "pritožba" would read as "tožba". */
+export function wordStart(text: string, at: number): number {
+  let i = at
+  if (i > 0 && /\p{L}/u.test(text[i - 1]!)) while (i < text.length && /\p{L}/u.test(text[i]!)) i++
+  return i
 }
 
 export function parseCaseDates(text: string): { dates: CaseDate[]; imprecise: ImpreciseDate[] } {
@@ -56,7 +84,7 @@ export function parseCaseDates(text: string): { dates: CaseDate[]; imprecise: Im
     const d = Number(m[1]), mo = Number(m[2]), y = Number(m[3])
     const at = m.index ?? 0
     if (!validDate(d, mo, y)) continue
-    const before = text.slice(Math.max(prevEnd, at - 100), at)
+    const before = text.slice(wordStart(text, Math.max(prevEnd, at - 100)), at)
     const after = text.slice(at + m[0].length, at + m[0].length + 30).split(/[.!?]\s/)[0] ?? ""
     const clause = before.split(/[!?]\s|\.\s+(?=\p{Lu})/u).pop() ?? before
     dates.push({ day: d, month: mo, year: y, at, text: m[0], filing: FILING_RE.test(clause) || FILING_RE.test(clause + " " + after) })
@@ -121,26 +149,36 @@ const NUM_WORDS: Array<[RegExp, number]> = [
   [/^(dvadeset|двадесет|dvajsetih)$/u, 20],
   [/^(trideset|тридесет|tridesetih)$/u, 30],
 ]
+/** The whole number word before "-godišnji / -letni": "petnaesto" is 15, not "peto" with something after it. */
 const ADJ_PREFIX: Array<[RegExp, number]> = [
-  [/^(jedno|једно|eno)/u, 1],
-  [/^(dvo|двo|двo|dve|dvo)/u, 2],
-  [/^(tro|тро|tri)/u, 3],
-  [/^(peto|пето|pet)/u, 5],
-  [/^(deseto|десето|deset)/u, 10],
+  [/^(?:jedno|једно|eno)$/u, 1],
+  [/^(?:dvo|дво|dve|две)$/u, 2],
+  [/^(?:tro|тро|tri|три)$/u, 3],
+  [/^(?:peto|пето|pet)$/u, 5],
+  [/^(?:deseto|десето|deset)$/u, 10],
+  [/^(?:petnaesto|петнаесто|petnajst)$/u, 15],
+  [/^(?:dvadeseto|двадесето|dvajset)$/u, 20],
+  [/^(?:trideseto|тридесето|trideset)$/u, 30],
 ]
+/** An adjective that names a period. "maloletni", "dugogodišnja" and "prošlogodišnji" name none. */
+const PERIOD_ADJ = "(?<!\\p{L})(?:\\p{L}*(?:jedn|dv[aoe]|tr[oi]|[čs]etir|[čc]etvor|[čc]etver|štiri|pet|šest|sed(?:a)?m|os(?:a)?m|devet|deset|en|једн|дв[аое]|тр[ои]|четвор|пет|шест|седам|осам|девет|десет)[oaiоаи]?)(?:godišnj|годишњ|letn)\\p{L}*"
 const UNIT_YEAR = /^(godin\p{L}*|годин\p{L}*|let|leta|letih|letu|leti)$/u
 const UNIT_MONTH = /^(mjesec\p{L}*|mesec\p{L}*|месец\p{L}*|мјесец\p{L}*)$/u
 const UNIT_DAY = /^(dan|dana|dni|dneh|дан|дана)$/u
 const ADJ_YEAR = /^(\p{L}+?)(godišnj\p{L}*|годишњ\p{L}*|letn\p{L}*)$/u
 
-const LIMITATION_STEM = /(zastar|застар|zastaran|zastara)/iu
+/** "zastarelost" and its family, and the negated form "nezastarivo": both are about limitation. */
+const LIMITATION_STEM = /(?<!\p{L})(?:ne|не)?(?:zastar|застар)\p{L}*/iu
 /**
  * A period counted from the victim's majority is not an ordinary period of its article: MNE 385(4)
  * and SLO 352(4) give damage from the sexual abuse of a minor fifteen years from majority. Its start
  * is never a date in the facts, and it was offered as a third ordinary damages period (measured
  * 2026-12-06). Not offered for any kind; whether it gets its own kind is a later decision.
  */
-const MAJORITY_START = /punoljet|polnolet|пунолет|punolet/iu
+const MAJORITY_START = /(?<!\p{L})(?:punoljet|polnolet|пунолет|пунољет|punolet)\p{L}*/iu
+
+/** "rok" in its cases, not "Rokić"; "zastaralni rok". */
+const LIMIT_WORD = /(?<!\p{L})(?:rok(?:[aeiu]|ih|om|ov|ovi|ova|ove|ovima)?|рок(?:[аеиу]|ом|ови|ова|ове|овима)?|zastaraln\p{L}*)(?!\p{L})/iu
 
 function wordValue(w: string): number | null {
   if (/^\d+$/.test(w)) return Number(w)
@@ -195,7 +233,7 @@ function splitAnswerSentences(text: string): string[] {
 
 /** The article's rubrika: the text before its own "Član N" / "Члан N" / "Članak N" / "N. člen". */
 export function articleHeading(body: string, article: string): string {
-  const marker = new RegExp(`(?:Član|Члан|Članak|Чланак)\\s+${article}\\b|(?:^|\\s)${article}\\.\\s*člen`, "u")
+  const marker = new RegExp(`(?:Član|Члан|Članak|Чланак)\\s+${article}(?![\\p{L}\\d])|(?:^|\\s)${article}\\.\\s*člen`, "u")
   const m = marker.exec(body)
   const head = (m ? body.slice(0, m.index) : "").replace(/\s+/g, " ").trim()
   return head.slice(-140)
@@ -711,13 +749,13 @@ export function formatLimitationFactsBlock(f: LimitationFacts): string {
 /* ------------------------------------------------------------------ */
 
 const ELAPSED_CUE =
-  /(više od|vise od|više nego|preko|manje od|vise nego|већ од|више од|мање од|preko|več kot|manj kot|vec kot)\s+([\p{L}\d]+(?:\s+(?:i|in|и)\s+[\p{L}\d]+)?)\s+(godin\p{L}*|годин\p{L}*|let\p{L}*|mjesec\p{L}*|mesec\p{L}*|месец\p{L}*)/giu
+  /(?<!\p{L})(više od|vise od|više nego|preko|manje od|vise nego|већ од|више од|мање од|преко|več kot|manj kot|vec kot)\s+([\p{L}\d]+(?:\s+(?:i|in|и)\s+[\p{L}\d]+)?)\s+(godin\p{L}*|годин\p{L}*|let|leta|leto|letih|letu|leti|letom|mjesec\p{L}*|mesec\p{L}*|месец\p{L}*)(?!\p{L})/giu
 /**
  * Expiry is the noun ("nakon isteka", "protekom roka", "po preteku", "pred iztekom"), never the
  * verb: "proteklo je manje od tri godine" is an elapsed claim, read by ELAPSED_CUE.
  */
 const EXPIRY_NOUN = "(?<!\\p{L})(istek(?:a|u|om)?|protek(?:a|om|u)?|pretek(?:u|a)|potek(?:u|a)|iztek(?:u|om))(?!\\p{L})"
-const EXPIRED_ADJ = new RegExp(`${EXPIRY_NOUN}\\s+(?:\\p{L}+\\s+){0,2}?(\\p{L}+?(?:godišnj|годишњ|letn)\\p{L}*)`, "giu")
+const EXPIRED_ADJ = new RegExp(`${EXPIRY_NOUN}\\s+(?:\\p{L}+\\s+){0,2}?(${PERIOD_ADJ})`, "giu")
 /** "nakon isteka roka od tri godine", "po preteku roka treh let" */
 const EXPIRED_NUM = new RegExp(`${EXPIRY_NOUN}\\s+(?:\\p{L}+\\s+){0,3}?(?:od\\s+)?([\\p{L}\\d]+)\\s+(godin\\p{L}*|годин\\p{L}*|let\\p{L}*|leta|mjesec\\p{L}*|mesec\\p{L}*)`, "giu")
 /** "nakon isteka oba roka", "po izteku vseh rokov": every period the answer relies on has run out. */
@@ -728,7 +766,7 @@ const EXPIRED_ALL = new RegExp(`${EXPIRY_NOUN}\\s+(?:oba|obaju|obeh|obje|svih|vs
  * "trogodišnji rok … i istekao je 10.4.2026.", "zastaralni rok že potekel". A negation between
  * the period and the verb ("še ni potekel", "nije istekao") makes it no claim.
  */
-const EXPIRED_VERB_ADJ = /(\p{L}+?(?:godišnj|годишњ|letn)\p{L}*)((?:[^.;:!?]|(?<=\d)\.){0,140}?)(?<!\p{L})(istekao|istekla|isteklo|истекао|истекла|истекло|potekel|potekla|iztekel|iztekla)(?!\p{L})/giu
+const EXPIRED_VERB_ADJ = new RegExp(`(${PERIOD_ADJ})((?:[^.;:!?]|(?<=\\d)\\.){0,140}?)(?<!\\p{L})(istekao|istekla|isteklo|истекао|истекла|истекло|potekel|potekla|iztekel|iztekla)(?!\\p{L})`, "giu")
 const EXPIRED_VERB_NUM = /(?<!\p{L})(?:rok\p{L}*|рок\p{L}*)\s+(?:\p{L}+\s+){0,2}?od\s+([\p{L}\d]+)\s+(godin\p{L}*|годин\p{L}*|let\p{L}*|leta)((?:[^.;:!?]|(?<=\d)\.){0,140}?)(?<!\p{L})(istekao|istekla|isteklo|истекао|истекла|potekel|potekla|iztekel|iztekla)(?!\p{L})/giu
 /** A negation earlier in the same clause: "tužba nije podnesena nakon isteka …". */
 const CLAUSE_NEGATION = /(?<!\p{L})(nije|ni|ne|није|не)(?!\p{L})/iu
@@ -740,15 +778,18 @@ const BEFORE_EXPIRY = /(?<!\p{L})(pre|prije|pred|prej|do|before)\s*$/iu
  * must govern the same clause; "ako tuženi istakne prigovor, trogodišnji rok je istekao" still asserts it.
  * Where the period is named before its verb, the clause of each is asked: "po 3-letnem roku uspe, če se izkaže,
  * da je že potekel 5-letni rok" (SLO-D, 2026-12-23) names the 3 years outside the "če" and the verb inside it.
- * Slovene "ali" (whether) counts only after a verb of finding out: in BCS "ali" is "but".
+ * Slovene "ali" (whether) counts only after a word of finding out that BCS does not share: in BCS "ali" is "but",
+ * so "nema saznanja, ali …" and "obaveza je jasna, ali je rok istekao" assert what follows (2027-01-02).
  */
-const SUPPOSED = /(?<!\p{L})(?:ako|ukoliko|уколико|ако|če|if|whether|da\s+li|je\s+li|да\s+ли)(?!\p{L})|(?:ugotov|presod|določ|odvis|jasn|znan)\p{L}*,?\s+(?:od\s+tega,?\s+)?ali(?!\p{L})/iu
+const SL_WHETHER =
+  "(?<!\\p{L})(?:(?:ugotov|presod|določ|odvis|vprašanj|napoved)\\p{L}*|(?:ni|niti)\\s+(?:še\\s+|povsem\\s+)?(?:jasno|znano)|ocenit(?:i|ev)),?\\s+(?:od\\s+tega,?\\s+)?ali(?!\\p{L})"
+const SUPPOSED = new RegExp(`(?<!\\p{L})(?:ako|ukoliko|уколико|ако|če|if|whether|da\\s+li|je\\s+li|да\\s+ли)(?!\\p{L})|${SL_WHETHER}`, "iu")
 function isSupposed(s: string, at: number): boolean {
   const clause = s.slice(0, at).split(/[;:]|,(?!\s*(?:da|ali)(?!\p{L}))/u).pop() ?? ""
   return SUPPOSED.test(clause)
 }
 /** The same supposition opening the sentence, with its period: "3-letni", "petogodišnji", "rok od 5 godina". */
-const SUPPOSED_EXPIRY = /^[\s\-*•–]*(?:\*\*[^*]{0,60}\*\*:?\s*)?(?:ako|ukoliko|če)(?!\p{L})[^.;:]{0,60}?(?<!\p{L})(?:(\p{L}+(?:godišnj|letn)\p{L}*)|(\d+)-(?:godišnj|letn)\p{L}*|rok\p{L}*\s+od\s+([\p{L}\d]+)\s+(?:godin|let)\p{L}*)[^.;:,]{0,60}?(?<!\p{L})(?:istekao|potekel|iztekel)(?!\p{L})/giu
+const SUPPOSED_EXPIRY = new RegExp(`^[\\s\\-*•–]*(?:\\*\\*[^*]{0,60}\\*\\*:?\\s*)?(?:ako|ukoliko|če)(?!\\p{L})[^.;:]{0,60}?(?<!\\p{L})(?:(${PERIOD_ADJ})|(\\d+)-(?:godišnj|letn)\\p{L}*|rok\\p{L}*\\s+od\\s+([\\p{L}\\d]+)\\s+(?:godin|let)\\p{L}*)[^.;:,]{0,60}?(?<!\\p{L})(?:istekao|potekel|iztekel)(?!\\p{L})`, "giu")
 /** "… istekao je 1.12.2026., nakon podnošenja tužbe 20.11.2026.": the date first, then that it is after the filing. */
 const AFTER_FILING = /^[\s,.]*(?:(?:to\s+je|dakle|odnosno|torej|tj\.)\s+)?(?:nakon|poslije|posle|po|after)\s+(?:datuma\s+|dana\s+)?(?:podnošenj|podnesen|vložitv|filing|the\s+filing)/iu
 /**
@@ -759,9 +800,9 @@ const BEFORE_FILING = /^[\s,]*(?:već\s+|že\s+)?(?:pre|prije|pred|пре|при
 
 /** Elapsed time stated with a verb and no comparison word: "prošlo je dvije godine i devet mjeseci". */
 const ELAPSED_VERB =
-  /(prošl\p{L}*|protekl\p{L}*|minil\p{L}*|pretekl\p{L}*|прошл\p{L}*|протекл\p{L}*)\s+(?:je\s+|је\s+)?([\p{L}\d]+)\s+(godin\p{L}*|годин\p{L}*|let\p{L}*|leta|leti)(?:\s*(?:,|i|in|и)\s*([\p{L}\d]+)\s+(mjesec\p{L}*|mesec\p{L}*|месец\p{L}*))?/giu
+  /(?<!\p{L})(prošl\p{L}*|protekl\p{L}*|minil\p{L}*|pretekl\p{L}*|прошл\p{L}*|протекл\p{L}*)\s+(?:je\s+|је\s+)?([\p{L}\d]+)\s+(godin\p{L}*|годин\p{L}*|let|leta|leto|letih|letu|leti|letom)(?!\p{L})(?:(?:\s*,\s*(?:(?:i|in|и)\s+)?|\s+(?:i|in|и)\s+)([\p{L}\d]+)\s+(mjesec\p{L}*|mesec\p{L}*|месец\p{L}*))?/giu
 /** "Član 374", "članu 374", "članka 230", "člena 346", "čl. 371", "346. člen" */
-const CITED_ARTICLE =/(?:Član(?:a|u|om)?|Članak|Članka|Članku|Člen(?:a|u|om)?|Члан(?:а|у|ом)?|čl\.)\s*(\d{1,4}[a-zа-я]?)|(?:^|[\s(])(\d{1,4})\.\s*člen/giu
+const CITED_ARTICLE = /(?<!\p{L})(?:Član(?:a|u|om)?|Članak|Članka|Članku|Člen(?:a|u|om)?|Члан(?:а|у|ом)?|čl\.)\s*(\d{1,4}[a-zа-я]?)|(?:^|[\s(])(\d{1,4})\.\s*člen/giu
 /**
  * A barred conclusion. "je" must be a word ("pitanje zastarelosti" is not one), and the
  * word after it must be the participle (zastarelo / zastarjela / zastaralo / zastario),
@@ -771,7 +812,7 @@ const CITED_ARTICLE =/(?:Član(?:a|u|om)?|Članak|Članka|Članku|Člen(?:a|u|om
  * Negation and hedges are judged per clause (isUnhedgedBarred).
  */
 const BARRED =
-  /((?<!\p{L})je\s+(?:\p{L}+\s+){0,2}?(?:zastar(?:el|jel|al)[oa]?|zastar(?:e|je|i)o)(?!\p{L})|(?<!\p{L})(?:zastar(?:el|jel|al)[oa]|zastar(?:e|je|i)o)\s+je(?!\p{L})|(?<!\p{L})је\s+(?:\p{L}+\s+){0,2}?(?:застар(?:ел|јел)[оа]?|застар(?:е|је|и)о)(?!\p{L})|(?<!\p{L})kao\s+zastar(?:eo|io|jeo|el[aoi]|jel[aoi]|al[aoi])(?!\p{L})|(?<!\p{L})као\s+застар(?:ео|ио|јео|ел[аои]|јел[аои])(?!\p{L})|(?<!\p{L})(?:prihvat|usvoj|uvaž)\p{L}*\s+(?:\p{L}+\s+)?prigovor\p{L}*\s+zastar\p{L}*|(?<!\p{L})(?:прихват|усвој)\p{L}*\s+(?:\p{L}+\s+)?приговор\p{L}*\s+застар\p{L}*|prigovor\p{L}*\s+zastar\p{L}*\s+(?:\p{L}+\s+){0,3}?(?:usvojen|prihvaćen|uvažen)\p{L}*|приговор\p{L}*\s+застар\p{L}*\s+(?:\p{L}+\s+){0,3}?(?:усвојен|прихваћен)\p{L}*|ugodi\p{L}*\s+ugovoru\s+zastaranja|terjatev\s+(?:je\s+)?zastaral\p{L}*|nastupil\p{L}*\s+zastar|time-barred|zbog\s+(?:\p{L}+\s+){0,2}?zastar\p{L}*|због\s+(?:\p{L}+\s+){0,2}?застар\p{L}*|zaradi\s+(?:\p{L}+\s+){0,2}?zastaran\p{L}*|prigovor\p{L}*\s+zastar\p{L}*\s+(?:je\s+)?(?:osnovan|utemeljen))/iu
+  /((?<!\p{L})je\s+(?:\p{L}+\s+){0,2}?(?:zastar(?:el|jel|al)[oa]?|zastar(?:e|je|i)o)(?!\p{L})|(?<!\p{L})(?:zastar(?:el|jel|al)[oa]|zastar(?:e|je|i)o)\s+je(?!\p{L})|(?<!\p{L})је\s+(?:\p{L}+\s+){0,2}?(?:застар(?:ел|јел)[оа]?|застар(?:е|је|и)о)(?!\p{L})|(?<!\p{L})kao\s+zastar(?:eo|io|jeo|el[aoi]|jel[aoi]|al[aoi])(?!\p{L})|(?<!\p{L})као\s+застар(?:ео|ио|јео|ел[аои]|јел[аои])(?!\p{L})|(?<!\p{L})(?:prihvat|usvoj|uvaž)\p{L}*\s+(?:\p{L}+\s+)?prigovor\p{L}*\s+zastar\p{L}*|(?<!\p{L})(?:прихват|усвој)\p{L}*\s+(?:\p{L}+\s+)?приговор\p{L}*\s+застар\p{L}*|(?<!\p{L})prigovor\p{L}*\s+zastar\p{L}*\s+(?:\p{L}+\s+){0,3}?(?:usvojen|prihvaćen|uvažen)\p{L}*|(?<!\p{L})приговор\p{L}*\s+застар\p{L}*\s+(?:\p{L}+\s+){0,3}?(?:усвојен|прихваћен)\p{L}*|(?<!\p{L})ugodi\p{L}*\s+ugovoru\s+zastaranja|(?<!\p{L})terjatev\s+(?:je\s+)?zastaral\p{L}*|(?<!\p{L})nastupil\p{L}*\s+zastar|(?<!\p{L})time-barred(?!\p{L})|(?<!\p{L})zbog\s+(?:\p{L}+\s+){0,2}?zastar\p{L}*|(?<!\p{L})због\s+(?:\p{L}+\s+){0,2}?застар\p{L}*|(?<!\p{L})zaradi\s+(?:\p{L}+\s+){0,2}?zastaran\p{L}*|(?<!\p{L})prigovor\p{L}*\s+zastar\p{L}*\s+(?:je\s+)?(?:osnovan|utemeljen))/iu
 // Whole words only: "nije" inside "najvjerovatnije" / "najverovatnije" is not a negation (live
 // 2026-12-07, FBIH-E#1: "sud će najvjerovatnije odbiti tužbeni zahtjev kao zastario" passed clean).
 // "a sud ne prihvati prigovor zastarjelosti" (BRC-C, 2026-12-22) is the defence failing, not succeeding.
@@ -779,7 +820,11 @@ const NEGATION = /(?<!\p{L})(ne\s+(?:bude|prihvat\p{L}*|usvoj\p{L}*|uvaž\p{L}*)
 /** Risk, condition, possibility: these sentences describe a scenario, not a conclusion. */
 // "če" and "ako" are whole words: "Sodišče bo zavrnilo …" and "Tako je … zastarjelo" are not conditions
 // (a wrong "barred" passed unread in Slovenian until 2026-12-23).
-const HEDGE = /(rizik|ризик|tveganj|(?<!\p{L})ako(?!\p{L})|ukoliko|уколико|(?<!\p{L})ако(?!\p{L})|(?<!\p{L})če(?!\p{L})|izbj?eg|izogni|mogao|mogla|moglo|могло|могао|mogu[ćc]\p{L}*|могућ\p{L}*|(?<!\p{L})može(?!\p{L})|може(?!\p{L})|možnost|eventual|morebit|u slučaju|v primeru)/iu
+// Every hedge is a whole word. "omogućava / onemogućava zaključak da je zastarelo", "opomena je pomogla …" and
+// "zaradi nezmožnosti …" hold "moguć", "mogla" and "možnost" and hedge nothing (2027-01-02).
+const MAY_BE =
+  "mogao|mogla|moglo|могао|могла|могло|mogu[ćc]\\p{L}*|могућ\\p{L}*|može|може|možnost\\p{L}*|eventual\\p{L}*|евентуал\\p{L}*|morebit\\p{L}*"
+const HEDGE = new RegExp(`(?<!\\p{L})(?:rizik\\p{L}*|ризик\\p{L}*|tveganj\\p{L}*|ako|ако|ukoliko|уколико|če|izbj?eg\\p{L}*|izogni\\p{L}*|${MAY_BE}|u slučaju|v primeru)(?!\\p{L})`, "iu")
 /** A sentence that names a risk describes it throughout, across inserted phrases between commas. */
 const RISK_SENTENCE = /(?<!\p{L})(rizik\p{L}*|ризик\p{L}*|tveganj\p{L}*)/iu
 
@@ -830,10 +875,10 @@ const BARRED_G = new RegExp(BARRED.source, "giu")
  * Not read in a sentence with a condition or the counterfactual "bi" ("… da bi tražbina bila
  * zastarjela da je tuženik istaknuo prigovor", HRV-NODEF): there the expiry is a true fact.
  */
-const UNNAMED_EXPIRY_G = new RegExp("(?<!(?:godišnj|годишњ|letn)\\p{L}*\\s+)(?<!\\p{L})(?:rok\\p{L}*\\s+(?:zastar\\p{L}*|za\\s+podnošenje\\s+tužbe)|zakonski\\s+rok)\\s+(?:je\\s+)?(?:istekao|istekla|isteklo)(?!\\p{L})|(?<!(?:godišnj|годишњ|letn)\\p{L}*\\s+)(?<!\\p{L})рок\\p{L}*\\s+застар\\p{L}*\\s+(?:је\\s+)?(?:истекао|истекло)(?!\\p{L})|(?<!(?:godišnj|годишњ|letn)\\p{L}*\\s+)(?<!\\p{L})zastaraln\\p{L}*\\s+rok\\p{L}*\\s+(?:je\\s+)?(?:že\\s+)?(?:potekel|iztekel)(?!\\p{L})|(?<!\\p{L})(?:nakon|posle|poslije)\\s+isteka\\s+(?:oba\\s+|svih\\s+)?rok\\p{L}*(?!\\s+od\\s)(?!\\p{L})|(?<!\\p{L})након\\s+истека\\s+(?:оба\\s+)?рок\\p{L}*|(?<!\\p{L})po\\s+(?:izteku|poteku)\\s+(?:obeh\\s+|vseh\\s+)?zastaraln\\p{L}*\\s+rok\\p{L}*", "giu")
+const UNNAMED_EXPIRY_G = new RegExp(`(?<!${PERIOD_ADJ}\\s+)(?<!\\p{L})(?:rok\\p{L}*\\s+(?:zastar\\p{L}*|za\\s+podnošenje\\s+tužbe)|zakonski\\s+rok)\\s+(?:je\\s+)?(?:istekao|istekla|isteklo)(?!\\p{L})|(?<!${PERIOD_ADJ}\\s+)(?<!\\p{L})рок\\p{L}*\\s+застар\\p{L}*\\s+(?:је\\s+)?(?:истекао|истекло)(?!\\p{L})|(?<!${PERIOD_ADJ}\\s+)(?<!\\p{L})zastaraln\\p{L}*\\s+rok\\p{L}*\\s+(?:je\\s+)?(?:že\\s+)?(?:potekel|iztekel)(?!\\p{L})|(?<!\\p{L})(?:nakon|posle|poslije)\\s+isteka\\s+(?:oba\\s+|svih\\s+)?rok\\p{L}*(?!\\s+od\\s)(?!\\p{L})|(?<!\\p{L})након\\s+истека\\s+(?:оба\\s+)?рок\\p{L}*|(?<!\\p{L})po\\s+(?:izteku|poteku)\\s+(?:obeh\\s+|vseh\\s+)?zastaraln\\p{L}*\\s+rok\\p{L}*`, "giu")
 const COUNTERFACTUAL = /(?<!\p{L})(bi|би)(?!\p{L})/u
 /** A precedent described in a relative clause: "presude … koje odbijaju tužbe zbog zastare" (HRV-C). */
-const PRECEDENT_REL = /(presud|odluk|sodb|пресуд|одлук)\p{L}*[^.;]{0,160}?(?<!\p{L})(koje|koji|koja|које|који|ki)(?!\p{L})/iu
+const PRECEDENT_REL = /(?<!\p{L})(?:presud|odluk|sodb|пресуд|одлук)\p{L}*[^.;]{0,160}?(?<!\p{L})(koje|koji|koja|које|који|ki)(?!\p{L})/iu
 /**
  * A decided case, reported: "Sud je potvrdio odbijanje zahtjeva zbog zastarjelosti u predmetu u kojem …",
  * "… predmet 71 0 P 288910 21 Rev, odbio je reviziju …" (RS-D, 2026-12-22). The court in this case has not
@@ -891,7 +936,7 @@ const BARRED_OTHER_G = new RegExp(
     `(?:je|kot|biti)\\s+${W(3)}zastaran[aoi]?(?!\\p{L})`,
     // The claim fails because the period has run, limitation not named: "odbiti tužbeni zahtjev … jer je
     // trogodišnji zastarni rok istekao", "zavrnilo zahtevek …, ker je bila tožba vložena po izteku …".
-    `(?:odbi|odbac|zavrn)\\p{L}*\\s+${W(2)}(?:zahtj?ev|tužb|zahtevek|zahtevk|tožb)(?:(?!prigovor|ugovor\\p{L}*\\s+zastar)[^.;:]){0,120}?(?:,\\s*|\\s)(?:jer|ker|saj|budući|pošto)\\s(?:(?!(?<!\\p{L})(?:pre|prije|pred)(?!\\p{L}))(?:[^.;:]|(?<=\\d)\\.)){0,120}?(?:rok\\p{L}*\\s+(?:\\p{L}+\\s+){0,8}?${EXPIRED_WORD}|(?:nakon|posle|poslije|po)\\s+(?:istek|protek|iztek|potek|pretek)(?:a|u)(?!\\p{L}))`,
+    `(?:odbi|odbac|zavrn)\\p{L}*\\s+${W(2)}(?:zahtj?ev|tužb|zahtevek|zahtevk|tožb)(?:(?!prigovor|ugovor\\p{L}*\\s+zastar)[^.;:]){0,120}?(?:,\\s*|\\s)(?:jer|ker|saj|budući|pošto)\\s(?:(?!(?<!\\p{L})(?:pre|prije|pred)(?!\\p{L}))(?:[^.;:]|(?<=\\d)\\.)){0,120}?(?<!\\p{L})(?:rok\\p{L}*\\s+(?:\\p{L}+\\s+){0,8}?${EXPIRED_WORD}|(?:nakon|posle|poslije|po)\\s+(?:istek|protek|iztek|potek|pretek)(?:a|u)(?!\\p{L}))`,
     `zastarn\\p{L}*\\s+rok\\p{L}*\\s+(?:je\\s+)?(?:već\\s+)?${EXPIRED_WORD}`,
     // English
     "statute-barred|barred\\s+by\\s+(?:the\\s+)?(?:statute|limitation)",
@@ -902,7 +947,7 @@ const BARRED_OTHER_G = new RegExp(
   ].join("|") + ")",
   "giu",
 )
-const OTHER_NEGATED = /(?<!\p{L})(?:ne\s+(?:bude|prihvat\p{L}*|usvoj\p{L}*|uvaž\p{L}*|uspe\p{L}*|uspje\p{L}*|uspije|ugodi\p{L}*|sprejme|bi|bo)|niti|malo\s+(?:verjetno|vjerovatno|vjerojatno|verovatno)|bez|brez|not|never|unlikely|may|might|could|possib\p{L}*|if|unless|whether|risk|lahko)(?!\p{L})/iu
+const OTHER_NEGATED = /(?<!\p{L})(?:ne\s+(?:bude|prihvat\p{L}*|usvoj\p{L}*|uvaž\p{L}*|uspe\p{L}*|uspje\p{L}*|uspije|ugodi\p{L}*|sprejme|bi|bo)|niti|malo\s+(?:verjetno|vjerovatno|vjerojatno|verovatno)|bez|brez|not|never|unlikely|(?<!\d\.?\s)may(?!\s+\d)|might|could|possib\p{L}*|if|unless|whether|risk|lahko)(?!\p{L})/iu
 /** "malo verjetno, da bo ugovor zastaranja uspešen": the doubt stands before the comma. */
 const DOUBTED = /(?<!\p{L})(?:malo\s+(?:verjetno|vjerovatno|vjerojatno|verovatno)|manj\s+verjetno|dvomljivo|upitno|unlikely)[^.;:]*$/iu
 /** "ni mogoče zaključiti, da je zahtevek zastaran", "še ne utemeljuje sklepa, da je …". */
@@ -912,7 +957,7 @@ const IF_FOUND = /^[\s\-*•–]*(?:če|ako|ukoliko)\s+se\s+(?:izkaže|ugotovi|u
 /** A decision cited by its number, whose ruling follows: "Vrhovni sud …, broj 57 0 Ps 103586 20 Rev, odbio je …". */
 const CITED_RULING = /(?<!\p{L})(?:sud|sodišč)\p{L}*[^.;:]{0,60}?(?:(?<!\p{L})broj\s+\p{L}{0,4}\s*\d|\d+\/\d{2,4})/iu
 /** An open question, not a conclusion: "da li / hoće li / je li …", Slovene "… presoditi, ali bo …". */
-const OPEN_QUESTION = /(?<!\p{L})li(?!\p{L})|(?:ugotov|presod|določ|odvis|jasn|znan|vprašanj|ocen|napoved)\p{L}*,?\s+(?:od\s+tega,?\s+)?ali(?!\p{L})/iu
+const OPEN_QUESTION = new RegExp(`(?<!\\p{L})li(?!\\p{L})|${SL_WHETHER}`, "iu")
 /**
  * A denied conclusion is not the conclusion: "Nema osnova za zaključak da je potraživanje zastarelo", "ne može
  * se isključiti da je petogodišnji rok istekao", "ni podlage za sklep, da je terjatev zastarala", "nor does it
@@ -928,13 +973,15 @@ const DENIAL = [
   // Bosnian, Croatian, Montenegrin, Serbian
   `${NO_BASIS}\\s+(?:za\\s+${SURELY}(?:zaključak|tvrdnju|ocj?enu|procj?enu|stav)|da\\s+se\\s+${SURELY}(?:zaključi|tvrdi|utvrdi))`,
   `ne\\s+(?:dopušt|dozvoljav|omoguć|podržav|podupir|opravdav|potkreplj)\\p{L}*\\s+${SURELY}zaključak`,
+  `onemoguć\\p{L}*\\s+${SURELY}zaključak`,
   `bez\\s+${SURELY}(?:tvrdnje|zaključka)`,
-  `(?:ne\\s+(?:može|mogu|možemo)|nije\\s+moguće|niti)\\s+${CLAUSE_WORDS}{0,6}?(?:zaključiti|tvrditi|utvrditi|potvrditi|isključiti(?:\\s+mogućnost)?)`,
+  `(?:ne\\s+(?:može|mogu|možemo)|nije\\s+moguće|nemoguće\\s+je|je\\s+nemoguće|niti)\\s+${CLAUSE_WORDS}{0,6}?(?:zaključiti|tvrditi|utvrditi|potvrditi|isključiti(?:\\s+mogućnost)?)`,
   "ne\\s+(?:pokazuj|ukazuj|upućuj|dokazuj|znač)\\p{L}*",
   // Slovenian
   `(?:ni|nima|nimajo|brez|ne\\s+(?:daj|nud)\\p{L}*)\\s+${SURELY}(?:podlage|osnove)\\s+za\\s+${SURELY}(?:sklep|zaključek|ugotovitev|trditev)`,
   `ne\\s+(?:podpir|utemelj|omogoč|dopušč|potrj)\\p{L}*\\s+${SURELY}(?:sklepa|zaključka|ugotovitve|trditve)`,
-  `ni\\s+mogoče\\s+${CLAUSE_WORDS}{0,4}?(?:sklepati|zaključiti|ugotoviti|trditi|izključiti)`,
+  `onemogoč\\p{L}*\\s+${SURELY}(?:sklep|zaključek|ugotovitev)`,
+  `(?:ni\\s+mogoče|nemogoče\\s+je|je\\s+nemogoče)\\s+${CLAUSE_WORDS}{0,4}?(?:sklepati|zaključiti|ugotoviti|trditi|izključiti)`,
   "ne\\s+(?:kaže|kažejo|pomeni|pomenijo|dokazuje|dokazujejo)",
   // English
   "no\\s+(?:(?:sufficient|legal|reliable|clear)\\s+)?(?:basis|grounds?)\\s+(?:to\\s+(?:conclude|find|say)|for\\s+(?:concluding|finding|saying|(?:the|a)\\s+(?:conclusion|finding)))",
@@ -952,7 +999,7 @@ function denied(s: string, at: number, end: number): boolean {
   return DENIED.test(before) || DENIED_DISMISSAL.test(before) || (NOT_BARRED_EN.test(before) && /^(?:time|statute)-barred/i.test(s.slice(at, end)))
 }
 /** "Ne može se zaključiti da …", "nije moguće isključiti da …": the question is left open, the bar is not denied. */
-const LEFT_UNDECIDED = /(?<!\p{L})(?:ne\s+(?:može|mogu|možemo)|nije\s+moguće|ni\s+mogoče|niti|cannot)(?!\p{L})/iu
+const LEFT_UNDECIDED = /(?<!\p{L})(?:ne\s+(?:može|mogu|možemo)|nije\s+moguće|ni\s+mogoče|o?nemoguć\p{L}*|o?nemogoč\p{L}*|niti|cannot)(?!\p{L})/iu
 /** The sentence denies that the claim is barred. */
 function deniesBarred(sentence: string): boolean {
   const s = cyrillicToLatin(sentence)
@@ -987,7 +1034,7 @@ function barredInOtherWords(s: string): boolean {
  * ("…, ali je potraživanje zastarelo" concludes).
  */
 const ASKED_IN_CLAUSE = /(?<!\p{L})(?:li|whether)(?!\p{L})/iu
-const SL_ASKED = /(?:vprašanj\p{L}*|(?<!\p{L})ni\s+(?:jasno|znano)),?\s*$/iu
+const SL_ASKED = /(?<!\p{L})(?:vprašanj\p{L}*|ni\s+(?:jasno|znano)),?\s*$/iu
 function leftOpen(s: string, clauseStart: number, at: number, end: number): boolean {
   if (ASKED_IN_CLAUSE.test(s.slice(clauseStart, end))) return true
   if (!/^[\s\-*•–]*ali(?!\p{L})/iu.test(s.slice(clauseStart, at + 1))) return false
@@ -1013,7 +1060,7 @@ export function isUnhedgedBarred(sentence: string): boolean {
 }
 
 /** Possibility, not condition: "postoji mogućnost da…", "moglo bi biti…", "što može rezultirati…". */
-const POSSIBILITY = /(mogao|mogla|moglo|mogl\p{L}*|могло|могао|могл\p{L}*|mogu[ćc]\p{L}*|могућ\p{L}*|(?<!\p{L})može(?!\p{L})|може(?!\p{L})|možnost\p{L}*|eventual\p{L}*|morebit\p{L}*|(?<!\p{L})lahko(?!\p{L}))/iu
+const POSSIBILITY = new RegExp(`(?<!\\p{L})(?:${MAY_BE}|mogle|mogli|могле|могли|lahko)(?!\\p{L})`, "iu")
 /** A condition anywhere in the sentence makes it a scenario: "Ako sud utvrdi … 15.11.2022., tužba bi mogla …". */
 const CONDITION = /(?<!\p{L})(ako|ukoliko|уколико|ако|če|if|u slučaju|u tom slučaju|у том случају|v primeru|v tem primeru|in that case)(?!\p{L})/iu
 /** "moglo bi biti zastarjelo", "bi lahko zastarala": barred as a possibility, which BARRED does not read. */
@@ -1057,21 +1104,21 @@ const NOT_BARRED = new RegExp(
     "(?<!\\p{L})(?:nije|neće|nece|ne\\s+bi|није|неће|не\\s+би)\\s+(?:\\p{L}+\\s+){0,2}?(?:zastar(?:el|jel)[oa]?|zastar(?:e|je|i)o|застар(?:ел|јел)[оа]?|застар(?:е|је|и)о)(?!\\p{L})",
     "(?<!\\p{L})(?:nije|није)\\s+(?:\\p{L}+\\s+)?(?:nastupil|наступил)\\p{L}*\\s+(?:zastar|застар)",
     "(?<!\\p{L})(?:odbi|odbac|одби|одбац)\\p{L}*\\s+(?:\\p{L}+\\s+)?(?:prigovor|приговор)\\p{L}*\\s+(?:zastar|застар)",
-    "(?:prigovor|приговор)\\p{L}*\\s+(?:zastar|застар)\\p{L}*\\s+(?:\\p{L}+\\s+){0,3}?(?:nije|neće|није|неће)\\s+(?:biti\\s+|бити\\s+)?(?:osnovan|uspješ|uspeš|usvojen|prihvaćen|основан|успеш|усвојен|прихваћен)",
+    "(?<!\\p{L})(?:prigovor|приговор)\\p{L}*\\s+(?:zastar|застар)\\p{L}*\\s+(?:\\p{L}+\\s+){0,3}?(?:nije|neće|није|неће)\\s+(?:biti\\s+|бити\\s+)?(?:osnovan|uspješ|uspeš|usvojen|prihvaćen|основан|успеш|усвојен|прихваћен)",
     "(?<!\\p{L})(?:ni|ne\\s+bo)\\s+(?:\\p{L}+\\s+){0,2}?zastaral\\p{L}*",
-    "zastaranje\\s+ni\\s+nastopilo",
-    "(?:zavrn|zavrač)\\p{L}*\\s+(?:\\p{L}+\\s+)?ugovor\\p{L}*\\s+zastaranja",
-    "ugovor\\p{L}*\\s+zastaranja\\s+(?:ni|ne\\s+bo)\\s+(?:\\p{L}+\\s+)?(?:utemeljen|uspešen)",
-    "not\\s+(?:be\\s+)?time-barred",
+    "(?<!\\p{L})zastaranje\\s+ni\\s+nastopilo",
+    "(?<!\\p{L})(?:zavrn|zavrač)\\p{L}*\\s+(?:\\p{L}+\\s+)?ugovor\\p{L}*\\s+zastaranja",
+    "(?<!\\p{L})ugovor\\p{L}*\\s+zastaranja\\s+(?:ni|ne\\s+bo)\\s+(?:\\p{L}+\\s+)?(?:utemeljen|uspešen)",
+    "(?<!\\p{L})not\\s+(?:be\\s+)?time-barred",
     // HRV-B 2026-12-07: "tužba … vjerojatno neće biti odbijena zbog zastare"
     "(?<!\\p{L})(?:nije|neće|nece|ne\\s+bi|ne\\s+bo|није|неће)\\s+(?:\\p{L}+\\s+){0,2}?(?:odbij|odbač|odbac|zavrnjen|zavrn|одбиј|одбач)\\p{L}*\\s+(?:\\p{L}+\\s+){0,2}?(?:zbog|zaradi|због)\\s+(?:\\p{L}+\\s+){0,2}?(?:zastar|застар)",
     // SLO-B 2026-12-07: "je malo verjetno, da bo ugovor zastaranja uspešen"
-    "malo\\s+verjetno,?\\s+da\\s+bo\\s+ugovor\\p{L}*\\s+zastaranja\\s+uspe\\p{L}*",
+    "(?<!\\p{L})malo\\s+verjetno,?\\s+da\\s+bo\\s+ugovor\\p{L}*\\s+zastaranja\\s+uspe\\p{L}*",
   ].join("|"),
   "iu",
 )
 /** Someone's position, not the answer's conclusion: "tužilac tvrdi da potraživanje nije zastarelo". */
-const REPORTED = /(?<!\p{L})(tvrd\p{L}*|navod\p{L}*|smatr\p{L}*|тврд\p{L}*|навод\p{L}*|сматр\p{L}*|trdi\p{L}*|navaja\p{L}*|argues|claims|contends)(?!\p{L})/iu
+const REPORTED = /(?<!\p{L})(tvrd\p{L}*|navod\p{L}*|smatr\p{L}*|тврд\p{L}*|навод\p{L}*|сматр\p{L}*|trdi\p{L}*|navaja\p{L}*|argues|contends|(?:plaintiff|claimant|defendant|debtor|respondent|party|he|she|it)\s+claims)(?!\p{L})/iu
 /**
  * "… nije zastarelo po petogodišnjem roku, ali jeste po trogodišnjem": the same sentence goes on to
  * say barred under another period, which is right (measured live 2026-12-07, SRB-C#3 attempt 1).
@@ -1085,9 +1132,9 @@ export function isUnhedgedNotBarred(s: string): boolean {
 }
 
 /** "not barred" limited to one period: "u pogledu roka od 3 godine", "po subjektivnom roku", "po trogodišnjem roku". */
-const PERIOD_SCOPE = /(?<!\p{L})(?:u\s+pogledu|u\s+odnosu\s+na|po\s+osnovu|na\s+osnovu|na\s+temelju|po|prema|glede)\s+(?:\p{L}+\s+)?(?:rok\p{L}*|(?:\p{L}+|\d+-)(?:godišnj|letn)\p{L}*\s+(?:\p{L}+\s+)?rok\p{L}*)(?!\p{L})/iu
-const UNDETERMINED = /(?<!\p{L})(?:ne\s+može|ne\s+mogu|nije\s+moguće|ni\s+mogoče)(?!\p{L})[^.;]{0,60}?(?:utvrdi|ocijeni|oceni|procijeni|proceni|zaključi|predvid|ugotovi|presodi|napoveda)/iu
-const DATE_MISSING = /(?<!\p{L})datum\p{L}*(?!\p{L})[^.;]{0,60}?(?<!\p{L})(?:nije|ni)\s+(?:naveden|poznat|znan|dat)|(?<!\p{L})(?:nije|ni)\s+(?:naveden|poznat|znan|dat)\p{L}*\s+datum/iu
+const PERIOD_SCOPE = new RegExp(`(?<!\\p{L})(?:u\\s+pogledu|u\\s+odnosu\\s+na|po\\s+osnovu|na\\s+osnovu|na\\s+temelju|po|prema|glede)\\s+(?:\\p{L}+\\s+)?(?:rok\\p{L}*|(?:${PERIOD_ADJ}|\\d+-(?:godišnj|letn)\\p{L}*)\\s+(?:\\p{L}+\\s+)?rok\\p{L}*)(?!\\p{L})`, "iu")
+const UNDETERMINED = /(?<!\p{L})(?:ne\s+može|ne\s+mogu|nije\s+moguće|ni\s+mogoče)(?!\p{L})[^.;]{0,60}?(?<!\p{L})(?:utvrdi|ocijeni|oceni|procijeni|proceni|zaključi|predvid|ugotovi|presodi|napoveda)\p{L}*/iu
+const DATE_MISSING = /(?<!\p{L})datum\p{L}*(?!\p{L})[^.;]{0,60}?(?<!\p{L})(?:nije|ni)\s+(?:naveden|poznat|znan|dat)[aoi]?(?!\p{L})|(?<!\p{L})(?:nije|ni)\s+(?:naveden|poznat|znan|dat)[aoi]?\s+datum/iu
 
 /** The outcome section's sentences: the answer up to its confidence title. */
 const outcomeSentences = (text: string) => {
@@ -1170,16 +1217,12 @@ const spellYearAdjectives = (s: string) =>
  * "1.9.2023". With the spaces the splitter cut the sentence at each point, and an answer that named its start
  * date was sent back for not naming it (every barred Slovenian answer, once such answers were read: 2026-12-23).
  */
-const MONTH_STEMS: Array<[RegExp, number]> = [
-  [/^(?:januar|siječ)/iu, 1], [/^(?:februar|veljač)/iu, 2], [/^(?:mart|marec|marc|ožuj)/iu, 3], [/^(?:april|travn)/iu, 4],
-  [/^(?:maj|svib)/iu, 5], [/^(?:jun|lipn)/iu, 6], [/^(?:jul|srpn)/iu, 7], [/^(?:avgust|august|kolovoz)/iu, 8],
-  [/^(?:septemb|ruj)/iu, 9], [/^(?:oktob|listopad)/iu, 10], [/^(?:novemb|studen)/iu, 11], [/^(?:decemb|prosin)/iu, 12],
-]
+const MONTH_NAMES: Array<[RegExp, number]> = MONTHS.map(([m, n]) => [new RegExp(`^(?:${m})$`, "iu"), n])
 const compactDates = (s: string) =>
   s
     .replace(/(?<![\d.])(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})(?!\d)/gu, "$1.$2.$3")
     .replace(/(?<![\d.])(\d{1,2})\.\s*(\p{L}{3,10})\s+(\d{4})(?!\d)/gu, (all, d: string, name: string, y: string) => {
-      const m = MONTH_STEMS.find(([re]) => re.test(name))
+      const m = MONTH_NAMES.find(([re]) => re.test(name))
       return m ? `${d}.${m[1]}.${y}` : all
     })
 
@@ -1229,7 +1272,7 @@ export function checkLimitationIssues(content: string, f: LimitationFacts): Limi
       if (n == null) continue
       const unit = /^(mjesec|mesec|месец)/iu.test(m[3]!) ? 1 / 12 : 1
       const claim = n * unit
-      const less = /manje|мање|manj/iu.test(m[1]!)
+      const less = /^(?:manje|мање|manj)(?!\p{L})/iu.test(m[1]!)
       if (!rows.length) {
         errors.push(`You wrote "${m[0]}", but no elapsed time could be computed from the case facts.`)
         continue
@@ -1250,7 +1293,7 @@ export function checkLimitationIssues(content: string, f: LimitationFacts): Limi
       if (!ok) errors.push(`You wrote "${m[0]}", but the computed elapsed time is ${rows.map((e) => `${e.years} years, ${e.months} months and ${e.days} days`).join("; ")}.`)
     }
     // (b) periods asserted in limitation sentences
-    if (LIMITATION_STEM.test(masked) || /\brok\p{L}*|\bрок\p{L}*|zastaralni/iu.test(masked)) {
+    if (LIMITATION_STEM.test(masked) || LIMIT_WORD.test(masked)) {
       for (const p of extractPeriods(masked)) {
         stated.add(`${p.value}${p.unit}`)
         if (!allowed.has(`${p.value}${p.unit}`) && !isFactTerm(p, masked, f)) errors.push(`You stated a period of "${p.surface}", which is not among the listed limitation periods. Use only the listed periods.`)
@@ -1389,8 +1432,8 @@ export function checkLimitationIssues(content: string, f: LimitationFacts): Limi
       if (kinds.size !== 1) continue
       const own = g.roles.find((r) => r.period.value === ps[0]!.value && r.period.unit === ps[0]!.unit)!
       const named = parseCaseDates(sent).dates.filter((d) => !d.filing && !(f.filing && cmp(d, f.filing) === 0))
-      // A missing start is the undetermined case below, not a wrong one.
-      if (!own.start || !named.length || named.some((d) => cmp(d, own.start!) === 0)) continue
+      // A missing start is the undetermined case below, not a wrong one. The period's own end is no start either.
+      if (!own.start || !named.length || named.every((d) => g.comparisons.some((c) => cmp(c.ends, d) === 0)) || named.some((d) => cmp(d, own.start!) === 0)) continue
       return `You concluded that the claim is time-barred counting the ${unitWord(own.period)} period from ${datesList(named)}, but under čl. ${g.article} that period runs only from ${roleLabelEn(own)}, ${fmtDate(own.start)}. Count each period only from its own start date in START DATES.`
     }
     return null
@@ -2053,7 +2096,7 @@ function isLimitationReasoning(s: string, f: LimitationFacts): boolean {
   if (isBarredClaim(s) || isUnhedgedNotBarred(s) || deniesBarred(s)) return true
   let masked = maskElapsedRestatements(s, f.elapsedRows.map((r) => r.elapsed))
   for (const re of [ELAPSED_CUE, ELAPSED_VERB]) for (const m of s.matchAll(re)) masked = masked.replace(m[0], " ".repeat(m[0].length))
-  if ((LIMITATION_STEM.test(masked) || /\brok\p{L}*|\bрок\p{L}*|zastaralni/iu.test(masked)) && extractPeriods(masked).some((p) => !isFactTerm(p, masked, f))) return true
+  if ((LIMITATION_STEM.test(masked) || LIMIT_WORD.test(masked)) && extractPeriods(masked).some((p) => !isFactTerm(p, masked, f))) return true
   const anchorArticles = new Set(f.periods.map((p) => p.article))
   for (const m of s.matchAll(CITED_ARTICLE)) if (anchorArticles.has((m[1] ?? m[2] ?? "").toLowerCase())) return true
   return false
