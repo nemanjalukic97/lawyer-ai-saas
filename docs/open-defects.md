@@ -296,6 +296,27 @@ The remaining wrong rejections of other kinds are counted and listed, not fixed 
 
 **Found while reading, not changed:** the hedge list matches "moguć" inside "omogućava", so "omogućava zaključak da je potraživanje zastarelo" counts as hedged and passes. It is the whole-word rule again, in the other direction.
 
+## Word stems matched inside other words in the limitation code: being closed 2027-01-02
+
+The guard and the code that reads the case facts match word stems. Where a stem has no word boundary before it, it also matches inside a longer word. First seen as "če" inside "Sodišče", then "nije" inside "najvjerovatnije", now "moguć" inside "omogućava". Each was fixed alone; this entry is about all of them.
+
+**Today's state (master `416e25f`), before any change**, measured with no model call:
+
+- A parser over every pattern in the four files of the limitation code (`predictionLimitation`, `limitationTerms`, `limitationClaim`, `limitationDates`) finds 184 different patterns. 64 have a word that may start inside another word; 29 of those read only our own messages, a piece already matched, or are wrapped in a boundary when they are used.
+- **18 planted conclusions** that stand behind such a word, in Latin, Cyrillic, Slovenian and English: 18 are not read as conclusions.
+- **Facts read wrongly** because of it: the date of an appeal ("pritožba") taken as the date of the claim ("tožba"); "proističe" taken as "ističe", so the limitation defence counts as raised; "dobavljač" and "računar" taken as one delivery; "petnaestogodišnji" read as 5 years and "tridesetogodišnji" as 3.
+- `\b` is no boundary for Cyrillic letters, so a Cyrillic "рок" and Cyrillic months were never read.
+- Stored answers: 74 drafts of 2 January, 0 rejected; 557 December answers, 111 rejected, 41 of them wrongly; 607 older gpt-4o answers, 285 rejected with a claim kind and 288 without.
+
+**The change does not ship, or is reverted, if any of these holds:**
+
+1. A planted conclusion behind one of these words still passes, or a control sentence changes its reading.
+2. Any of the 74 drafts is rejected, or any stored answer is newly rejected although it is right on limitation. Every newly rejected answer is read one by one.
+3. A stored answer rejected today is freed although it breaks a rule. Every freed answer is read one by one.
+4. The facts read from a stored case change, except where the old reading was wrong.
+5. The parser still finds a pattern whose word may start inside another word, outside a short written list of intended compounds.
+6. Live: a right prediction is sent back, or a fallback is shown, because of a reading that the guard before this change did not have.
+
 ## New citation rules: measured 2027-01-02, kept, no credit
 
 Written 2026-12-30, before the prompt was changed. **Measuring it was blocked on OpenAI credit** until 2027-01-02, together with choosing the gpt-4o-mini replacement (see "Still to do before gpt-4o and gpt-4o-mini shut down").
