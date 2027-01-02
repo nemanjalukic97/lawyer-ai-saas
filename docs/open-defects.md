@@ -237,6 +237,19 @@ Recorded 2026-12-23. gpt-6.2-sol is the decision for gpt-4o. Not done:
 - **Blocked on OpenAI credit, 2026-12-30:** choosing and measuring that replacement, and measuring the new citation rules (next entry).
 - **Document analysis, redline and source-preview translation have no comparison with gpt-4o.** They go through `callAI`, so they switched with the model string. Smoke test on gpt-6.2-sol, 2026-12-24, two short invented contracts: 6 of 6 calls finished within the token cap and parsed. Translation took 7 to 8 s, redline 23 and 28 s, document analysis 39 and 44 s with retrieval. The content of the answers was not assessed. A gpt-4o baseline can only be taken before the shutdown.
 
+## Replacing gpt-4o-mini in the prediction's search phrases: being measured 2027-01-02
+
+Only `lib/distillCaseInstitutes.ts` is live: one call in every prediction, which turns the facts into a short search phrase. If it fails, the prediction still runs, on the statutes found from the facts alone. That failure is silent for the lawyer. The other five uses are one-off translation scripts (four article builders and the template translator), not run by the app.
+
+**What is measured.** 28 invented cases, four in each of the seven jurisdictions, each with its governing articles fixed before any model ran and checked to exist in our corpus. Three runs per model. Then the app's own retrieval with the phrase, and whether a governing article is among the statutes the prediction gets. gpt-4o-mini runs on the same cases, because after 14 January it cannot.
+
+**A replacement is accepted only if all of these hold:**
+
+1. No failed, cut-off, empty or unreadable answer in 84 calls, and no call over the 4-second limit that exists today.
+2. The phrase leads to no legal area (and is thrown away) no more often than with gpt-4o-mini.
+3. A governing article reaches the prediction in at least as many of the 84 runs as with gpt-4o-mini.
+4. No case where gpt-4o-mini finds it in all three runs and the replacement in none, unless the phrase is read and is right.
+
 ## The limitation guard rejects correct answers: two misreadings fixed 2027-01-02, 41 of other kinds open
 
 The guard sends a draft back when it concludes "time-barred" without support, or states a limitation period that is not in the sources. It reads the draft with text patterns. Two misreadings are being fixed:
