@@ -351,12 +351,62 @@ Three whole words meant something else and are closed too: "ugovor" is the defen
 
 **It cannot come back unnoticed:** `lib/limitationWords.test.ts` parses every pattern in the four files and fails when a word may start inside another word, or when `\b` is used beside letters.
 
-**Limits.** A stem still covers its endings ("zastar…" also reads "zastarela oprema", obsolete equipment). The stems' endings were checked against the 25,000 different words of the stored answers and their sources, not against a dictionary. Words glued together in badly scanned text ("predmetnatužba") are no longer read. The change has not run live.
+**Limits.** A stem still covers its endings ("zastar…" also reads "zastarela oprema", obsolete equipment). The stems' endings were checked against the 25,000 different words of the stored answers and their sources, not against a dictionary. The change has not run live.
+
+**A consequence of this fix, open: glued words in badly scanned text are no longer read.** "predmetnatužba podnesena 30.10.2012." gave the filing date before, because "tužb" matched inside the longer word; now it does not. If a lawyer pastes such text, the filing date can be missed, and elapsed time is then counted to today, which the facts block says. Seen only in court decisions from our corpus; no stored case is affected.
 
 **Found, not changed:**
 
-- "Bez sumnje će prigovor zastarelosti uspeti" passes: "bez" counts as a doubt, but "bez sumnje" is the opposite. Permissive.
-- Slovene "Obstaja možnost, da je terjatev zastarala" is sent back although it is hedged: the hedge stands before the comma.
+- "Bez sumnje će prigovor zastarelosti uspeti" passes. Closed the same day, see the next entry.
+- **Open, false alarm.** Slovenian "Obstaja možnost, da je terjatev zastarala" is sent back although it is hedged: the hedge stands before the comma, and the guard reads hedges clause by clause. Cost: a second model call.
+
+## A hedge negated into certainty passed the limitation guard: closed 2027-01-02
+
+The guard lets a "time-barred" sentence through when its clause holds a doubt, a possibility, a risk or a negation. "Bez sumnje", "nije sporno" and "ne može se osporiti" hold one of those words and mean the opposite: the sentence concludes.
+
+**Today's state (master `9c1b7ec`), before any change**, no model call: of 59 written conclusions of this kind, in Latin, Cyrillic, Slovenian and English, 12 are read. Of 31 sentences close to them that are really hedged or denied ("nije bez sumnje", "nema rizika da …", "ne može se zaključiti da …"), all 31 are left alone.
+
+**Correction to the previous entry.** "Bez sumnje će prigovor zastarelosti uspeti" passes for two reasons, not one. The word order "će prigovor zastarelosti uspeti" is not read at all, also without "bez". Both are closed here.
+
+Stored answers today: 74 drafts of 2 January, 0 rejected; 557 December answers, 111 rejected; 607 older gpt-4o answers, 286 rejected with a claim kind and 288 without.
+
+**The change does not ship, or is reverted, if any of these holds:**
+
+1. One of the 59 conclusions still passes.
+2. One of the 31 hedged or denied sentences is read as a conclusion.
+3. A stored answer is newly rejected although it is right on limitation, or freed although it breaks a rule. Every one that changes is read, and the sentences are compared one by one, not only the verdicts.
+4. Live: a right prediction is sent back because of a reading that the guard before this change did not have.
+
+**How it works now.** The denied doubt is blanked out before the sentence is read, so any other hedge or negation in it still counts: "bez sumnje potraživanje nije zastarelo" stays "not barred".
+
+| Class | Examples |
+| --- | --- |
+| Doubt denied | bez sumnje, bez dvojbe, nema dileme, nije sporno, nije upitno, ne može biti sumnje; brez dvoma, ni dvomljivo; not disputed, never in doubt |
+| Cannot be denied or avoided | ne može se osporiti / poreći / izbeći; ni mogoče zanikati; cannot be denied; ništa drugo nego |
+| More than a possibility | nije samo moguće nego …; nije rizik nego izvesnost; not merely possible but certain |
+| Risk or possibility excluded | bez rizika, nema rizika za tuženog, bez mogućnosti naplate; brez tveganja |
+| The claim cannot succeed, and why | ne može uspeti jer je …, ne može opstati zbog …; ne more uspeti ker …; cannot recover because … |
+| Regardless | bez obzira na, brez ozira na |
+
+**Result**, no model call:
+
+| | Before | After |
+| --- | --- | --- |
+| The 59 conclusions read | 12 | 59 |
+| The 31 hedged or denied sentences left alone | 31 | 31 |
+| A second set, written after the fix: 25 conclusions read | 11 | 25 |
+| The same set: 31 hedged or denied left alone | 29 | 30 |
+| Stored answers rejected: 74 drafts / 557 / 607 with kind / 607 without | 0 / 111 / 286 / 288 | the same |
+| Stored sentences read differently, of 20,007 | | 0 |
+
+- **The second set found two gaps** in the first version ("sporno nije da", "ne more biti utemeljen"), and **the replay one false alarm**: "će sud odbiti prigovor zastarjelosti i razmatrati osnovanost zahtjeva" was read as the defence succeeding. All three are fixed.
+- One of the 59 was replaced: "Sud smatra da će prigovor … uspeti" reports a view, which the guard leaves alone on purpose.
+- **What the replay does not show:** none of these wordings decides a stored answer, so the replay proves that nothing breaks, not how often this would have helped. The written sentences prove the catch. Both sets are in `lib/deniedDoubt.test.ts`. Not run live.
+
+**Found, recorded, not changed** (the guard is closed for now):
+
+- **Permissive, the more important one.** "Tužba neće uspeti jer je potraživanje zastarelo" and "zahtev nije osnovan jer je potraživanje zastarelo" pass, also in Slovenian and, with "statute-barred", in English. This is not a hedge: a plain negation of the claim's success stands in the same clause as the conclusion and is read as negating it. With a comma before "jer" it is read correctly. No stored answer has this wording about a claim.
+- False alarm: "The court cannot accept the limitation defence because the debt was acknowledged" is read as the defence succeeding. It was so before this change.
 
 ## New citation rules: measured 2027-01-02, kept, no credit
 

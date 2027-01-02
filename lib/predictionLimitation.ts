@@ -825,6 +825,50 @@ const NEGATION = /(?<!\p{L})(ne\s+(?:bude|prihvat\p{L}*|usvoj\p{L}*|uvaž\p{L}*)
 const MAY_BE =
   "mogao|mogla|moglo|могао|могла|могло|mogu[ćc]\\p{L}*|могућ\\p{L}*|može|може|možnost\\p{L}*|eventual\\p{L}*|евентуал\\p{L}*|morebit\\p{L}*"
 const HEDGE = new RegExp(`(?<!\\p{L})(?:rizik\\p{L}*|ризик\\p{L}*|tveganj\\p{L}*|ako|ако|ukoliko|уколико|če|izbj?eg\\p{L}*|izogni\\p{L}*|${MAY_BE}|u slučaju|v primeru)(?!\\p{L})`, "iu")
+/**
+ * A doubt that is itself negated is certainty: "bez sumnje", "nije sporno da", "ne može se osporiti da", "ne more
+ * biti dvoma, da", "not in dispute" (2027-01-02: 47 of 59 such conclusions passed as hedged or denied). The phrase
+ * is blanked out, at its own length, before the sentence is read, so any other hedge or negation still counts:
+ * "bez sumnje potraživanje nije zastarelo", "nije sporno da bi mogla". Not masked, because the doubt stays or the
+ * bar is what is denied: "nije bez sumnje", "nije isključeno", "nema rizika da …", "nema mogućnosti da prigovor …".
+ */
+const BETWEEN =
+  "(?:(?:se|je|su|biti|bilo|bila|više|uopšte|uopće|nimalo|ni|imalo|nikakv\\p{L}*|ikakv\\p{L}*|svak\\p{L}*|ozbiljn\\p{L}*|razumn\\p{L}*|trunke|pravno|činjenično|među|između|strankama|stranaka|ovdje|ovde|stoga|zato|dakle|sploh|noben\\p{L}*|vsak\\p{L}*|kakršn\\p{L}*|resn\\p{L}*|med|tu)\\s+){0,4}"
+const DOUBT = "(?:sumnj|dvojb|dilem|sporn|upitn|neizvj?esn|dvom|vprašljiv|pomislek)\\p{L}*|sporan|upitan|neizvj?estan|nesigurno"
+const CANNOT = "(?:ne\\s+(?:može|mogu|možemo|more|moremo|morejo|bi\\s+(?:se\\s+)?mog\\p{L}*)|nije\\s+moguće|nemoguće\\s+je|ni\\s+mogoče|nemogoče\\s+je)"
+const PLAIN_HEDGE = `(?:${MAY_BE}|rizik\\p{L}*|tveganj\\p{L}*|možno|mogoče|possib\\p{L}*|(?:a\\s+)?(?:mere\\s+)?risk)`
+const BUT = "(?:nego|već|temveč|ampak|but)"
+const FAILS_BECAUSE = "(?=[^.;:,]*?\\s(?:jer|ker|pošto|budući|zbog|zaradi|because|since|due)\\s)"
+const CERTAINTY_G = new RegExp(
+  "(?<!\\p{L})(?:" +
+    [
+      // the doubt denied
+      `(?<!(?:nije|ni|nisu|niso|ne)\\s+)(?:bez|brez)\\s+${BETWEEN}(?:${DOUBT})`,
+      `(?:nema|nije|nisu|ni|niso|niti|${CANNOT}|ne\\s+(?:postoji|treba|bi\\s+trebalo))\\s+${BETWEEN}(?:${DOUBT})`,
+      `(?:${DOUBT})\\s+(?:nije|ni|nema),?(?=\\s+da\\s)`,
+      "(?<!not\\s+)without\\s+(?:(?:any|a|reasonable|serious)\\s+){0,2}(?:doubt|question)",
+      "(?:not|never|cannot)\\s+(?:(?:be|been|in|open\\s+to|seriously|reasonably|a\\s+matter\\s+of)\\s+){0,3}(?:doubt\\p{L}*|disput\\p{L}*|question\\p{L}*|contested|denied|avoided|uncertain)",
+      "could\\s+not\\s+be\\s+(?:any\\s+)?(?:clearer|more\\s+(?:certain|obvious))",
+      // "regardless of": "bez" denies nothing
+      "bez\\s+obzira|brez\\s+ozira",
+      // the conclusion cannot be denied or avoided
+      `${CANNOT}\\s+${BETWEEN}(?:ospor|poreć|poric|negira|izbj?eć|zaobić|dovesti\\s+u\\s+pitanje|zanika|oporeka|izpodbi|izogni)\\p{L}*`,
+      `${CANNOT}\\s+${BETWEEN}(?:\\p{L}+\\s+)?(?:ništa\\s+drugo|drugačij\\p{L}*|drukčij\\p{L}*|nič\\s+drugega|drugače)\\s+(?:\\p{L}+\\s+)?(?:nego|osim|već|kot)`,
+      // more than a possibility
+      `(?:nije|nisu|ni|niso|not)\\s+(?:samo|tek|le|zgolj|only|merely|just)\\s+${PLAIN_HEDGE}(?:,|\\s+${BUT})`,
+      `(?:nije|nisu|ni|niso|not)\\s+${PLAIN_HEDGE},?\\s+${BUT}\\s+(?:(?:i|je|a)\\s+)?(?:izvj?es|sigur|gotov|neizbj?ež|certain)\\p{L}*`,
+      // no risk, no possibility of something else
+      "(?:bez|brez|nema|ni)\\s+" + BETWEEN + "(?:rizik|tveganj)\\p{L}*(?!\\p{L})(?!,?\\s+(?:da|od|zbog|zaradi|odbij\\p{L}*|odbac\\p{L}*|zavrn\\p{L}*)(?!\\p{L}))",
+      "(?:bez|brez|nema|ni)\\s+" + BETWEEN + "(?:mogućnost|možnost)\\p{L}*\\s+(?:za\\s+)?(?:naplat|osporav|produž|izterjav|poplačil|plačil)\\p{L}*",
+      // the claim cannot succeed, and the reason follows
+      `(?:${CANNOT}|cannot)\\s+(?:(?:se|više|biti|be)\\s+){0,2}(?:usp|opsta|ostvar|naplat|usvoj|prihva|osnovan|utemeljen|izterja|ugoden|succeed|upheld|recover)\\p{L}*${FAILS_BECAUSE}`,
+    ].join("|") +
+    ")(?!\\p{L})",
+  "giu",
+)
+/** The sentence in Latin, without the doubts it denies. Same length, so positions hold. */
+const withoutDeniedDoubt = (s: string) => cyrillicToLatin(s).replace(CERTAINTY_G, (m) => " ".repeat(m.length))
+
 /** A sentence that names a risk describes it throughout, across inserted phrases between commas. */
 const RISK_SENTENCE = /(?<!\p{L})(rizik\p{L}*|ризик\p{L}*|tveganj\p{L}*)/iu
 
@@ -910,6 +954,8 @@ const BARRED_OTHER_G = new RegExp(
   [
     // Bosnian, Croatian, Montenegrin, Serbian
     `${DEFENCE}\\s+${W(3)}(?:će\\s+${W(2)}(?:biti\\s+${W(2)})?|bit\\s+će\\s+${W(2)})(?:uspje|uspe|osnovan|prihvaćen|usvojen|uvažen)\\p{L}*`,
+    // "će prigovor zastarelosti uspeti"; not "će sud odbiti prigovor zastarjelosti i razmatrati osnovanost …"
+    `će\\s+(?:(?!\\p{L}*(?:ti|ći)\\s)\\p{L}+\\s+){0,2}?${DEFENCE}\\s+(?:(?!(?:i|ili|a|ali|da|jer|kao|ne)\\s)\\p{L}+\\s+){0,2}?(?:uspje|uspe|osnovan(?!ost)|prihvaćen|usvojen|uvažen)\\p{L}*`,
     `usp(?:je|e|ije|io|eo)\\p{L}*\\s+(?:s|sa|u)\\s+${W(2)}prigovor\\p{L}*\\s+zastar`,
     `nastupil\\p{L}*\\s+(?:je\\s+)?${W(1)}zastar(?:a|jelost|elost)(?!\\p{L})`,
     `zastar(?:a|jelost|elost)\\s+je\\s+${W(2)}nastupil`,
@@ -1042,7 +1088,7 @@ function leftOpen(s: string, clauseStart: number, at: number, end: number): bool
 }
 
 export function isUnhedgedBarred(sentence: string): boolean {
-  const s = cyrillicToLatin(sentence)
+  const s = withoutDeniedDoubt(sentence)
   if (!RISK_SENTENCE.test(s) && barredInOtherWords(s)) return true
   if (RISK_SENTENCE.test(s)) return false
   const matches = [...s.matchAll(BARRED_G)]
@@ -1074,7 +1120,8 @@ const CONFIDENCE_TITLE = /^[\s*#]*(?:\d\)\s*)?(?:NIVO POUZDANOSTI|RAZINA POUZDAN
  * Measured 2026-12-06: "Stoga, postoji mogućnost da sud prihvati prigovor zastarelosti." (RS-E#1) and
  * "…što može rezultirati odbacivanjem tužbe zbog zastarjelosti." (FBIH-E#2) passed as neutral.
  */
-function leansBarred(s: string): boolean {
+function leansBarred(sentence: string): boolean {
+  const s = withoutDeniedDoubt(sentence)
   if (RISK_SENTENCE.test(s) || CONDITION.test(s)) return false
   for (const re of [BARRED_G, BARRED_POSSIBLE]) {
     for (const m of s.matchAll(re)) {
@@ -1124,7 +1171,8 @@ const REPORTED = /(?<!\p{L})(tvrd\p{L}*|navod\p{L}*|smatr\p{L}*|тврд\p{L}*|�
  * say barred under another period, which is right (measured live 2026-12-07, SRB-C#3 attempt 1).
  */
 const THEN_BARRED = /(?<!\p{L})(?:ali|a|međutim|али|а|међутим|vendar|toda|pa|but)\s+(?:\p{L}+\s+){0,4}?(?:jeste|јесте|je\s+(?:\p{L}+\s+){0,2}?zastar|је\s+(?:\p{L}+\s+){0,2}?застар|je\s+pa|is\s+(?:time-)?barred)/iu
-export function isUnhedgedNotBarred(s: string): boolean {
+export function isUnhedgedNotBarred(sentence: string): boolean {
+  const s = withoutDeniedDoubt(sentence)
   const m = NOT_BARRED.exec(s)
   if (!m) return false
   if (THEN_BARRED.test(s.slice((m.index ?? 0) + m[0].length))) return false
@@ -1308,7 +1356,7 @@ export function checkLimitationIssues(content: string, f: LimitationFacts): Limi
       if (/(?<!\p{L})(?:poče|zače)\p{L}*\s+(?:i|in)\s+$/iu.test(s.slice(0, i))) return true
       if (BEFORE_EXPIRY.test(s.slice(Math.max(0, i - 12), i))) return true
       const clause = s.slice(0, i).split(/[,;:]/).pop() ?? ""
-      return CLAUSE_NEGATION.test(clause) || isSupposed(s, i)
+      return CLAUSE_NEGATION.test(withoutDeniedDoubt(clause)) || isSupposed(s, i)
     }
     // The period's own end, named and said to fall after the filing: it had not run when the claim was
     // filed (FBIH-C, 2026-12-22). Dates may be split by the sentence splitter ("15. 6. 2026"), so read on.
@@ -1332,13 +1380,13 @@ export function checkLimitationIssues(content: string, f: LimitationFacts): Limi
       if (p) expired.push({ p, surface: m[0], at: (m.index ?? 0) + m[0].length })
     }
     for (const m of s.matchAll(EXPIRED_VERB_ADJ)) {
-      if ((COUNTERFACTUAL.test(m[2]!) && !BEFORE_FILING.test(s.slice((m.index ?? 0) + m[0].length))) || CLAUSE_NEGATION.test(m[2]!) || isSupposed(s, m.index ?? 0) || isSupposed(s, (m.index ?? 0) + m[0].length - m[3]!.length) || denied(s, m.index ?? 0, (m.index ?? 0) + m[0].length)) continue
+      if ((COUNTERFACTUAL.test(m[2]!) && !BEFORE_FILING.test(s.slice((m.index ?? 0) + m[0].length))) || CLAUSE_NEGATION.test(withoutDeniedDoubt(m[2]!)) || isSupposed(s, m.index ?? 0) || isSupposed(s, (m.index ?? 0) + m[0].length - m[3]!.length) || denied(s, m.index ?? 0, (m.index ?? 0) + m[0].length)) continue
       const p = extractPeriods(m[1]!)[0]
       const end = (m.index ?? 0) + m[0].length
       if (p && !endsAfterFiling(p, end)) expired.push({ p, surface: m[0].slice(0, 80), at: end })
     }
     for (const m of s.matchAll(EXPIRED_VERB_NUM)) {
-      if (CLAUSE_NEGATION.test(m[3]!) || isSupposed(s, m.index ?? 0) || isSupposed(s, (m.index ?? 0) + m[0].length - m[4]!.length) || denied(s, m.index ?? 0, (m.index ?? 0) + m[0].length)) continue
+      if (CLAUSE_NEGATION.test(withoutDeniedDoubt(m[3]!)) || isSupposed(s, m.index ?? 0) || isSupposed(s, (m.index ?? 0) + m[0].length - m[4]!.length) || denied(s, m.index ?? 0, (m.index ?? 0) + m[0].length)) continue
       const p = extractPeriods(`${m[1]} ${m[2]}`)[0]
       const end = (m.index ?? 0) + m[0].length
       if (p && !endsAfterFiling(p, end)) expired.push({ p, surface: m[0].slice(0, 80), at: end })
