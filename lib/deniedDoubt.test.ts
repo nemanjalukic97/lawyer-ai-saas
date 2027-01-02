@@ -177,3 +177,56 @@ test("an expired period behind \"nije sporno\" is checked", () => {
   assert.ok(checkLimitationIssues("Nije sporno da je tužba podneta nakon isteka trogodišnjeg roka.", f).length)
   assert.equal(checkLimitationIssues("Tužba nije podneta nakon isteka trogodišnjeg roka.", f).length, 0)
 })
+
+/** "Tužba neće uspeti jer je …": the comma before "jer" is optional. */
+const FAILS_BECAUSE_BARRED = [
+  "Tužba neće uspeti jer je potraživanje zastarelo.",
+  "Zahtev nije osnovan jer je potraživanje zastarelo.",
+  "Tužba neće uspjeti jer je potraživanje zastarjelo.",
+  "Tužbeni zahtjev nije osnovan jer je potraživanje zastarjelo.",
+  "Tužba neće uspjeti jer je tražbina zastarjela.",
+  "Tužbeni zahtjev neće biti prihvaćen jer je tražbina zastarjela.",
+  "Tužilac neće uspjeti u sporu jer je potraživanje zastarjelo.",
+  "Tužba neće uspeti pošto je potraživanje zastarelo.",
+  "Sud neće usvojiti tužbeni zahtev jer je potraživanje zastarelo.",
+  "Тужба неће успети јер је потраживање застарело.",
+  "Захтев није основан јер је потраживање застарело.",
+  "Tožba ne bo uspešna ker je terjatev zastarala.",
+  "Tožbeni zahtevek ni utemeljen ker je terjatev zastarala.",
+  "Tožnik ne bo uspel ker je terjatev zastarala.",
+  "The claim will not succeed because it is statute-barred.",
+  "The claim is not well founded because it is statute-barred.",
+  "The plaintiff will not succeed because the claim is statute-barred.",
+]
+
+const NOT_THAT = [
+  "Prigovor zastarelosti neće uspeti jer je tužba podneta na vreme.",
+  "Prigovor zastarelosti nije osnovan jer je tužba podneta pre isteka roka zastarelosti.",
+  "Prigovor zastare neće biti prihvaćen jer je dužnik priznao dug.",
+  "Sud neće usvojiti prigovor zastarelosti jer je rok prekinut.",
+  "Tužba neće uspeti jer nema dokaza a potraživanje nije zastarelo.",
+  "Moguće je da tužba neće uspeti jer je potraživanje zastarelo.",
+  "Postoji rizik da tužba neće uspeti jer je potraživanje zastarelo.",
+  "Tužba neće uspeti ako sud utvrdi da je potraživanje zastarelo.",
+  "Tužba možda neće uspeti jer je moguće da je potraživanje zastarelo.",
+  "Tužba neće biti odbijena jer potraživanje nije zastarelo.",
+  "Tužba neće biti odbijena zbog zastarelosti.",
+  "Potraživanje nije zastarelo jer je rok prekinut.",
+  "Приговор застарелости неће успети јер је тужба поднета на време.",
+  "Ugovor zastaranja ne bo uspešen ker je dolžnik dolg pripoznal.",
+  "Ugovor zastaranja ni utemeljen ker je bila tožba vložena pravočasno.",
+  "Morda tožba ne bo uspešna ker je terjatev morebiti zastarala.",
+  "The limitation defence will not succeed because the claim was filed in time.",
+  "The claim might not succeed because it is possibly statute-barred.",
+  "The claim will not succeed if it is statute-barred.",
+]
+
+test("a claim that fails because it is barred is a conclusion, with or without the comma", () => {
+  for (const s of FAILS_BECAUSE_BARRED) {
+    assert.equal(isUnhedgedBarred(s), true, s)
+    const withComma = s.replace(/ (jer|pošto|јер|ker|because)/, ", $1")
+    assert.notEqual(withComma, s)
+    assert.equal(isUnhedgedBarred(withComma), true, withComma)
+  }
+  for (const s of NOT_THAT) assert.equal(isUnhedgedBarred(s), false, s)
+})
