@@ -358,6 +358,23 @@ Three whole words meant something else and are closed too: "ugovor" is the defen
 - "Bez sumnje će prigovor zastarelosti uspeti" passes: "bez" counts as a doubt, but "bez sumnje" is the opposite. Permissive.
 - Slovene "Obstaja možnost, da je terjatev zastarala" is sent back although it is hedged: the hedge stands before the comma.
 
+## A hedge negated into certainty passed the limitation guard: being closed 2027-01-02
+
+The guard lets a "time-barred" sentence through when its clause holds a doubt, a possibility, a risk or a negation. "Bez sumnje", "nije sporno" and "ne može se osporiti" hold one of those words and mean the opposite: the sentence concludes.
+
+**Today's state (master `9c1b7ec`), before any change**, no model call: of 59 written conclusions of this kind, in Latin, Cyrillic, Slovenian and English, 12 are read. Of 31 sentences close to them that are really hedged or denied ("nije bez sumnje", "nema rizika da …", "ne može se zaključiti da …"), all 31 are left alone.
+
+**Correction to the previous entry.** "Bez sumnje će prigovor zastarelosti uspeti" passes for two reasons, not one. The word order "će prigovor zastarelosti uspeti" is not read at all, also without "bez". Both are closed here.
+
+Stored answers today: 74 drafts of 2 January, 0 rejected; 557 December answers, 111 rejected; 607 older gpt-4o answers, 286 rejected with a claim kind and 288 without.
+
+**The change does not ship, or is reverted, if any of these holds:**
+
+1. One of the 59 conclusions still passes.
+2. One of the 31 hedged or denied sentences is read as a conclusion.
+3. A stored answer is newly rejected although it is right on limitation, or freed although it breaks a rule. Every one that changes is read, and the sentences are compared one by one, not only the verdicts.
+4. Live: a right prediction is sent back because of a reading that the guard before this change did not have.
+
 ## New citation rules: measured 2027-01-02, kept, no credit
 
 Written 2026-12-30, before the prompt was changed. **Measuring it was blocked on OpenAI credit** until 2027-01-02, together with choosing the gpt-4o-mini replacement (see "Still to do before gpt-4o and gpt-4o-mini shut down").
