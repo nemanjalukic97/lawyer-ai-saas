@@ -233,11 +233,11 @@ In only 3 of the 41 rows is the stored number among the row's own headings. A mo
 
 Recorded 2026-12-23. gpt-6.2-sol is the decision for gpt-4o. Not done:
 
-- **gpt-4o-mini has no replacement chosen** and stops the same day. It is used by `lib/distillCaseInstitutes.ts` in every prediction, and by the article builders and the template translator.
+- **gpt-4o-mini: measured 2027-01-02, next entry, not decided.** It stops the same day. It is used by `lib/distillCaseInstitutes.ts` in every prediction, and by the article builders and the template translator.
 - **Blocked on OpenAI credit, 2026-12-30:** choosing and measuring that replacement, and measuring the new citation rules (next entry).
 - **Document analysis, redline and source-preview translation have no comparison with gpt-4o.** They go through `callAI`, so they switched with the model string. Smoke test on gpt-6.2-sol, 2026-12-24, two short invented contracts: 6 of 6 calls finished within the token cap and parsed. Translation took 7 to 8 s, redline 23 and 28 s, document analysis 39 and 44 s with retrieval. The content of the answers was not assessed. A gpt-4o baseline can only be taken before the shutdown.
 
-## Replacing gpt-4o-mini in the prediction's search phrases: being measured 2027-01-02
+## Replacing gpt-4o-mini in the prediction's search phrases: measured 2027-01-02, not decided
 
 Only `lib/distillCaseInstitutes.ts` is live: one call in every prediction, which turns the facts into a short search phrase. If it fails, the prediction still runs, on the statutes found from the facts alone. That failure is silent for the lawyer. The other five uses are one-off translation scripts (four article builders and the template translator), not run by the app.
 
@@ -249,6 +249,28 @@ Only `lib/distillCaseInstitutes.ts` is live: one call in every prediction, which
 2. The phrase leads to no legal area (and is thrown away) no more often than with gpt-4o-mini.
 3. A governing article reaches the prediction in at least as many of the 84 runs as with gpt-4o-mini.
 4. No case where gpt-4o-mini finds it in all three runs and the replacement in none, unless the phrase is read and is right.
+
+**Result**, 336 calls, $0.10, 28 invented cases:
+
+| | gpt-4o-mini | gpt-6-luna, no reasoning | gpt-6-luna, low | gpt-6.1-terra, no reasoning |
+| --- | --- | --- | --- | --- |
+| Failed, cut off, empty or unreadable | 0 | 0 | 0 | 0 |
+| Time, middle / slowest (limit 4 s) | 1.0 / 1.8 s | 1.1 / 2.0 s | 2.1 / **4.04 s** | 1.8 / 2.7 s |
+| Phrase thrown away, no legal area, of 84 | 42 | **44** | **43** | **46** |
+| Governing article reaches the prediction, of 84 | 42 | 55 | 57 | 55 |
+| Governing article found in all three runs by gpt-4o-mini and never by this model | | none | none | none |
+
+**No candidate passes all four.** gpt-6-luna without reasoning misses only rule 2, by 2 of 84. It also passes rules 1, 3 and 4. With low reasoning one call ran over the limit and it changes its phrase between runs in 20 of 28 cases, against 6 without.
+
+- The reasoning setting must be sent: gpt-6-luna's default is medium, and the call has 4 seconds and 120 output tokens. `max_tokens` must become `max_completion_tokens`.
+- **Limits:** invented cases, one short text each; the retrieval ran on production's statutes, the model calls from a laptop. No finished prediction was compared. 11 of the 28 cases are found from the facts alone.
+- The translation scripts were not measured. They stop working on 14 January if run again as they are.
+
+## Half of the prediction's search phrases are thrown away
+
+Found 2027-01-02 in the measurement above, older than it. `lib/predictionRag.ts` searches with the phrase only if a word list recognises its legal area. For 42 of 84 phrases it does not, with gpt-4o-mini, and the phrase is dropped without a trace on the page. Among the dropped: "primanje mita", "prevara", "pravo na nužni dio", "materijalni nedostaci prodane stvari", "varstvo in vzgoja otroka". The case type the lawyer chose is known at that point and is not used.
+
+Measured, not built: if the chosen case type stood in when no area is recognised, a governing article would reach the prediction in 54 of 84 runs instead of 42 with gpt-4o-mini, and in 64 instead of 55 with gpt-6-luna without reasoning. The extra search takes time in those predictions; that was not measured.
 
 ## The limitation guard rejects correct answers: two misreadings fixed 2027-01-02, 41 of other kinds open
 
