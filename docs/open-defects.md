@@ -405,10 +405,10 @@ Stored answers today: 74 drafts of 2 January, 0 rejected; 557 December answers, 
 
 **Found, recorded, not changed** (the guard is closed for now):
 
-- **Permissive, the more important one.** "Tužba neće uspeti jer je potraživanje zastarelo" and "zahtev nije osnovan jer je potraživanje zastarelo" pass, also in Slovenian and, with "statute-barred", in English. This is not a hedge: a plain negation of the claim's success stands in the same clause as the conclusion and is read as negating it. With a comma before "jer" it is read correctly. No stored answer has this wording about a claim.
+- "Tužba neće uspeti jer je potraživanje zastarelo" passes without a comma. Closed the same day, see the next entry.
 - False alarm: "The court cannot accept the limitation defence because the debt was acknowledged" is read as the defence succeeding. It was so before this change.
 
-## "Neće uspeti jer je zastarelo" passed without a comma: being closed 2027-01-02
+## "Neće uspeti jer je zastarelo" passed without a comma: closed 2027-01-02
 
 "Tužba neće uspeti, jer je potraživanje zastarelo" is read as a conclusion; without the comma it passes, because "neće" then stands in the same clause.
 
@@ -420,6 +420,14 @@ Stored answers today: 74 drafts of 2 January, 0 rejected; 557 December answers, 
 2. One of the 19, or any sentence in `lib/deniedDoubt.test.ts`, changes its reading.
 3. A stored answer is newly rejected although it is right, or freed although it is wrong. Every one that changes is read, and the sentences are compared one by one.
 4. Live: a right prediction is sent back because of this reading.
+
+**Result**, no model call: 17 of 17 read without the comma, 19 of 19 left alone, every sentence in `lib/deniedDoubt.test.ts` unchanged, stored answers rejected 0 / 111 / 286 / 288 as before, 0 of 20,007 stored sentences read differently. Only the claim's failure counts: "prigovor zastarelosti neće uspeti jer …" denies the bar and is not matched. No stored answer has the wording, so the replay shows that nothing broke, not how often this helps.
+
+**Found, not changed:** "Tužba neće uspeti zbog zastarelosti" still passes. It has no "jer" and no comma to be optional, so it is outside this change.
+
+## The changed limitation guard has never run on a live prediction
+
+Recorded 2027-01-02. PR 57, 58 and 59, and the optional comma, were proven on stored answers and written sentences only. OpenAI credit is back, so **the first real prediction in production is the guard's first real test.** What to read on that one: how many attempts it took, which checks sent the first draft back and whether they were right, whether the answer is the program-written fallback, and the total time against the limit. Close this entry with what it showed.
 
 ## New citation rules: measured 2027-01-02, kept, no credit
 

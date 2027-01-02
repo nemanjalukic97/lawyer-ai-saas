@@ -839,6 +839,13 @@ const CANNOT = "(?:ne\\s+(?:može|mogu|možemo|more|moremo|morejo|bi\\s+(?:se\\s
 const PLAIN_HEDGE = `(?:${MAY_BE}|rizik\\p{L}*|tveganj\\p{L}*|možno|mogoče|possib\\p{L}*|(?:a\\s+)?(?:mere\\s+)?risk)`
 const BUT = "(?:nego|već|temveč|ampak|but)"
 const FAILS_BECAUSE = "(?=[^.;:,]*?\\s(?:jer|ker|pošto|budući|zbog|zaradi|because|since|due)\\s)"
+// "tužba neće uspeti jer je potraživanje zastarelo": the comma before "jer" is often left out. The claim is what
+// fails; "prigovor zastarelosti neće uspeti jer …" denies the bar and is not matched.
+const THE_DEFENCE = "(?:prigovor|ugovor\\p{L}*\\s+zastaran|defen[cs]e|objection)"
+const WILL_FAIL_BECAUSE =
+  `(?<!(?<!\\p{L})${THE_DEFENCE}[^.;:,]*)(?:neće|nije|nisu|ne\\s+bo|ni|niso|(?:will|is)\\s+not)\\s+(?:(?:se|biti|be|well)\\s+){0,2}` +
+  `(?:usp|opsta|usvoj|prihva|osnovan|utemeljen|ugoden|succeed|upheld|founded)\\p{L}*` +
+  `(?=(?:(?!(?<!\\p{L})${THE_DEFENCE})[^.;:,])*?\\s(?:jer|ker|pošto|budući|because|since)\\s)`
 const CERTAINTY_G = new RegExp(
   "(?<!\\p{L})(?:" +
     [
@@ -862,6 +869,7 @@ const CERTAINTY_G = new RegExp(
       "(?:bez|brez|nema|ni)\\s+" + BETWEEN + "(?:mogućnost|možnost)\\p{L}*\\s+(?:za\\s+)?(?:naplat|osporav|produž|izterjav|poplačil|plačil)\\p{L}*",
       // the claim cannot succeed, and the reason follows
       `(?:${CANNOT}|cannot)\\s+(?:(?:se|više|biti|be)\\s+){0,2}(?:usp|opsta|ostvar|naplat|usvoj|prihva|osnovan|utemeljen|izterja|ugoden|succeed|upheld|recover)\\p{L}*${FAILS_BECAUSE}`,
+      WILL_FAIL_BECAUSE,
     ].join("|") +
     ")(?!\\p{L})",
   "giu",
